@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react'
 import {
-  GlassActionButton,
   GlassBadge,
   GlassButton,
   GlassButtonGroup,
@@ -16,10 +15,13 @@ import {
   GlassButtonGroupSeparator,
   GlassCard,
   GlassCounter,
+  GlassSlideToConfirm,
   GlassStyles,
+  GlassSwap,
   GlassTabs,
   type GlassTabOption,
 } from '@/components/liquid-glass'
+import { sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
   GlassDialog,
@@ -432,6 +434,15 @@ function ServerInspectorContent({
   const handleActionConnect = async () => {
     onRecordRecent(srv)
     const url = `steam://connect/${encodeURIComponent(srv.ip)}`
+    if (!reduceMotion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      sweepPage({
+        at: { x: 0.5, y: 0.85 },
+        from: 'bottom',
+        colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
+        work: new Promise<void>((resolve) => window.setTimeout(resolve, 260)),
+        change: () => {},
+      })
+    }
     await new Promise<void>((resolve) => window.setTimeout(resolve, reduceMotion ? 60 : 280))
     window.location.href = url
     toast.success({ title: 'Подключение через Steam', description: srv.ip })
@@ -643,37 +654,32 @@ function ServerInspectorContent({
         )}
       </div>
 
-      {/* Connect + Copy (Official GlassActionButton + GlassButton) */}
-      <div className="grid grid-cols-[1.25fr_1fr] items-center gap-2.5">
-        <GlassActionButton
-          material="clear"
+      {/* Swipe-to-Connect (Official GlassSlideToConfirm) + Copy */}
+      <div className="flex flex-col gap-2">
+        <GlassSlideToConfirm
+          key={srv.ip}
           size="md"
+          hint
+          shimmer
           pendingLabel="Запуск..."
-          successLabel="Готово"
-          resetAfter={1600}
-          resetKey={srv.ip}
-          onAction={handleActionConnect}
-          sweep={
-            reduceMotion
-              ? undefined
-              : {
-                  colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
-                }
-          }
-          className="w-full justify-center text-white"
+          successLabel="Готово!"
+          resetAfter={1800}
+          fillClassName="bg-white/25 text-white"
+          onConfirm={handleActionConnect}
+          className="w-full"
         >
-          Подключиться
-        </GlassActionButton>
+          Свайпни для входа
+        </GlassSlideToConfirm>
 
         <GlassButton
-          size="md"
+          size="sm"
           material="clear"
           onClick={() => void handleCopy()}
           className={`w-full justify-center ${
             copyState === 'success' ? 'border border-white/50 bg-white/20 text-white' : 'text-neutral-200'
           }`}
         >
-          {copyState === 'success' ? '✓ Скопировано' : 'Копировать'}
+          {copyState === 'success' ? '✓ Скопировано: connect ' + srv.ip : 'Копировать connect'}
         </GlassButton>
       </div>
 
@@ -1449,21 +1455,24 @@ export default function App() {
                 material="clear"
                 className="sticky top-4 hidden rounded-3xl p-4 min-[900px]:block"
               >
-                <ServerInspectorContent
-                  srv={selectedMatch.srv}
-                  matchedTags={selectedMatch.matchedTags}
-                  matchedPlayers={selectedMatch.matchedPlayers}
-                  similarServers={similarServers}
-                  isFav={favSet.has(selectedMatch.srv.ip)}
-                  reduceMotion={settings.reduceMotion}
-                  onToggleFav={toggleFavorite}
-                  onSelectSimilar={handleSelectServer}
-                  onOpenEmbed={setEmbedServer}
-                  onRecordRecent={recordRecent}
-                  onFilterCountry={handleFilterCountry}
-                  onFilterMap={handleFilterMap}
-                  onToggleTag={toggleChip}
-                />
+                <GlassSwap>
+                  <ServerInspectorContent
+                    key={selectedMatch.srv.ip}
+                    srv={selectedMatch.srv}
+                    matchedTags={selectedMatch.matchedTags}
+                    matchedPlayers={selectedMatch.matchedPlayers}
+                    similarServers={similarServers}
+                    isFav={favSet.has(selectedMatch.srv.ip)}
+                    reduceMotion={settings.reduceMotion}
+                    onToggleFav={toggleFavorite}
+                    onSelectSimilar={handleSelectServer}
+                    onOpenEmbed={setEmbedServer}
+                    onRecordRecent={recordRecent}
+                    onFilterCountry={handleFilterCountry}
+                    onFilterMap={handleFilterMap}
+                    onToggleTag={toggleChip}
+                  />
+                </GlassSwap>
               </GlassCard>
             )}
           </div>

@@ -213,6 +213,16 @@ export function matchesPreset(
   }
 }
 
+export function getOnlineTrend(history?: number[], currentPlayers?: number): number | null {
+  if (!Array.isArray(history) || history.length < 3) return null
+  const current = typeof currentPlayers === 'number' ? currentPlayers : history[history.length - 1]
+  const windowSlice = history.length >= 6 ? history.slice(-6, -3) : history.slice(0, -1)
+  if (!windowSlice.length) return null
+  const avg = windowSlice.reduce((sum, n) => sum + n, 0) / windowSlice.length
+  const delta = Math.round(current - avg)
+  return Math.abs(delta) >= 2 ? delta : null
+}
+
 export function buildAddServerIssueUrl(): string {
   const url = new URL('https://github.com/OneZelAO/CSmonitoring/issues/new')
   url.searchParams.set('title', '[Добавить сервер] IP:PORT — Название')

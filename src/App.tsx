@@ -15,6 +15,7 @@ import {
   GlassButtonGroupSeparator,
   GlassCard,
   GlassCounter,
+  GlassLayer,
   GlassSlideToConfirm,
   GlassStyles,
   GlassSwap,
@@ -22,7 +23,6 @@ import {
   type GlassTabOption,
 } from '@/components/liquid-glass'
 import { sweepPage } from '@/components/liquid-glass/glass-sweep'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -41,11 +41,13 @@ import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { scoreServer, type BotStatus, type ServerItem } from './search'
 import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
+import { MapPreview } from './components/MapPreview'
 import {
   QUICK_PRESETS,
   buildAddServerIssueUrl,
   findSimilarServers,
   findWatchlistHits,
+  getOnlineTrend,
   getServerTier,
   hashSeedIp,
   loadRecentServers,
@@ -360,6 +362,18 @@ const CommandRow = memo(function CommandRow({
       </button>
       <span className="text-right font-mono text-xs font-bold text-white">
         {srv.players}/{srv.max_players}
+        {(() => {
+          const trend = getOnlineTrend(srv.history, srv.players)
+          if (!trend) return null
+          return (
+            <span
+              className={`ml-1 text-[9px] font-semibold ${trend > 0 ? 'text-[#7ee787]' : 'text-[#ffa198]'}`}
+              title={`Изменение онлайна: ${trend > 0 ? '+' : ''}${trend}`}
+            >
+              {trend > 0 ? `↑${trend}` : `↓${Math.abs(trend)}`}
+            </span>
+          )
+        })()}
       </span>
       <button
         type="button"
@@ -545,22 +559,27 @@ function ServerInspectorContent({
         </div>
       )}
 
-      {/* Map + Online progress + Sparkline */}
-      <div className="rounded-2xl border border-white/8 bg-black/35 p-3">
-        <div className="mb-2 flex items-center justify-between text-xs">
-          <button
-            type="button"
-            onClick={() => onFilterMap(srv.map)}
-            title={`Фильтр по карте: ${srv.map}`}
-            className="truncate font-mono text-neutral-200 transition hover:text-white hover:underline"
-          >
-            🗺 {srv.map}
-          </button>
+      {/* Map Preview + Online progress + Sparkline */}
+      <div className="rounded-2xl border border-white/8 bg-black/35 p-2.5">
+        <MapPreview mapName={srv.map} onClick={() => onFilterMap(srv.map)} />
+        <div className="mt-2 mb-1.5 flex items-center justify-between text-xs">
+          <span className="text-[11px] text-neutral-400">
+            Онлайн
+            {(() => {
+              const trend = getOnlineTrend(srv.history, srv.players)
+              if (!trend) return null
+              return (
+                <span className={`ml-1.5 font-mono text-[10px] font-bold ${trend > 0 ? 'text-[#7ee787]' : 'text-[#ffa198]'}`}>
+                  {trend > 0 ? `↑ +${trend}` : `↓ ${trend}`}
+                </span>
+              )
+            })()}
+          </span>
           <span className="font-mono font-bold tabular-nums text-white">
             {srv.players} / {srv.max_players}
           </span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
           <div
             className={`h-full rounded-full transition-[width] duration-300 ${
               !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-white/90' : 'bg-white/65'
@@ -752,10 +771,21 @@ export default function App() {
   const [activePage, setActivePage] = useState<ActivePage>('servers')
   const [modesOpen, setModesOpen] = useState(false)
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
+  const [isTurbo, setIsTurbo] = useState(false)
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
 
   const toolbarRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 820px), (max-height: 650px)')
+    const sync = () => setIsTurbo(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  const effectiveReduceMotion = settings.reduceMotion || isTurbo
 
   const fetchServersBase = useCallback(async (showToastMsg = false) => {
     setRefreshing(true)
@@ -1116,51 +1146,84 @@ export default function App() {
     toggleChip(mapName)
   }, [toggleChip])
 
+  const handleLuckyPick = useCallback(() => {
+    const pool = matches.filter(({ srv }) => {
+      const isFake = Boolean(srv.fake_bots || srv.bot_status === 'fake')
+      return !isFake && srv.players > 0 && (srv.max_players === 0 || srv.players < srv.max_players)
+    })
+    const candidates = pool.length > 0 ? pool : matches
+    if (!candidates.length) return
+    const pick = candidates[Math.floor(Math.random() * candidates.length)].srv
+    setSelectedIp(pick.ip)
+    if (activePage !== 'servers') setActivePage('servers')
+    if (window.innerWidth < 900) setMobileInspectorOpen(true)
+    toast.success({ title: '🎲 Подобран живой сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
+    window.requestAnimationFrame(() => {
+      document.querySelector(`.cmd-row[data-ip="${CSS.escape(pick.ip)}"]`)?.scrollIntoView({ block: 'center' })
+    })
+  }, [matches, activePage])
+
   return (
-    <div className={settings.reduceMotion ? 'reduce-motion' : ''}>
+    <div className={effectiveReduceMotion ? 'reduce-motion' : ''}>
       <GlassStyles />
       <GlassToaster side="bottom" align="center" />
 
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 px-3 pt-4 pb-24 sm:px-5">
-        {/* 1. Top Official GlassCard Toolbar */}
-        <GlassCard material="clear" className="rounded-3xl p-3 sm:p-3.5">
-          {/* Row 1: Brand + Search + Mix + Settings */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-3 px-3 pt-3 pb-24 sm:px-5">
+        {/* 1. Compact Official GlassCard Toolbar */}
+        <GlassCard material="clear" className="rounded-3xl p-2.5 sm:p-3">
+          {/* Row 1: Brand + Native Instant Search + Mix + Lucky + Settings */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+              <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
                 CS 1.6 <span className="text-neutral-300">Поиск</span>
               </h1>
-              <span className="hidden rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1.5">
+              <span className="hidden rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1">
                 <GlassCounter value={matches.length} follow className="font-mono font-bold text-white" />
                 <span>/</span>
                 <GlassCounter value={servers.length} follow className="font-mono text-neutral-300" />
                 <span>•</span>
                 <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
-                <span>игр.</span>
               </span>
             </div>
 
-            <div className="flex w-full items-center gap-2 lg:w-auto lg:min-w-[380px] lg:flex-1 lg:max-w-[520px]">
-              <div ref={toolbarRef} className="min-w-0 flex-1">
-                <GlassInput
-                  size="md"
-                  material="clear"
-                  start={<SearchIcon />}
+            <div className="flex w-full items-center gap-1.5 lg:w-auto lg:min-w-[360px] lg:flex-1 lg:max-w-[540px]">
+              <div
+                ref={toolbarRef}
+                data-glass-host=""
+                className="relative flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-sm text-white"
+              >
+                {!effectiveReduceMotion && (
+                  <GlassLayer material="clear" tint={0.74} blur={3.5} swell={false} droplet="none" />
+                )}
+                <span className="relative z-10 flex shrink-0 items-center text-neutral-400">
+                  <SearchIcon />
+                </span>
+                <input
+                  type="text"
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value)
                     if (activePage !== 'servers') setActivePage('servers')
                   }}
-                  clearLabel="Очистить"
-                  placeholder="Поиск ( / ): паблик, @ник_друга, de_dust2, IP..."
-                  className="w-full text-white placeholder:text-neutral-500"
+                  placeholder="Поиск ( / ): паблик, @ник, de_dust2, IP..."
+                  className="relative z-10 h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:font-normal placeholder:text-neutral-500"
                 />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Очистить"
+                    onClick={() => setQuery('')}
+                    className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/12 text-xs text-neutral-300 hover:bg-white/25 hover:text-white"
+                  >
+                    ×
+                  </button>
+                )}
               </div>
               <GlassButton
-                size="md"
+                size="sm"
                 material="clear"
                 className="shrink-0 text-white"
                 onClick={() => {
@@ -1173,7 +1236,16 @@ export default function App() {
                 🎲 Микс
               </GlassButton>
               <GlassButton
-                size="md"
+                size="sm"
+                material="clear"
+                className="shrink-0 text-white"
+                onClick={handleLuckyPick}
+                title="Выбрать случайный живой сервер"
+              >
+                🎯 Везёт
+              </GlassButton>
+              <GlassButton
+                size="sm"
                 material="clear"
                 className={`shrink-0 ${
                   settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
@@ -1463,7 +1535,7 @@ export default function App() {
                     matchedPlayers={selectedMatch.matchedPlayers}
                     similarServers={similarServers}
                     isFav={favSet.has(selectedMatch.srv.ip)}
-                    reduceMotion={settings.reduceMotion}
+                    reduceMotion={effectiveReduceMotion}
                     onToggleFav={toggleFavorite}
                     onSelectSimilar={handleSelectServer}
                     onOpenEmbed={setEmbedServer}
@@ -1546,7 +1618,7 @@ export default function App() {
               matchedPlayers={selectedMatch.matchedPlayers}
               similarServers={similarServers}
               isFav={favSet.has(selectedMatch.srv.ip)}
-              reduceMotion={settings.reduceMotion}
+              reduceMotion={effectiveReduceMotion}
               onToggleFav={toggleFavorite}
               onSelectSimilar={handleSelectServer}
               onOpenEmbed={(s) => {

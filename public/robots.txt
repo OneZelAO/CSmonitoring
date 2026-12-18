@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /?embed=1
+
+Sitemap: https://onezelao.github.io/CSmonitoring/sitemap.xml

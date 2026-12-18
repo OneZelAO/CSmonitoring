@@ -761,6 +761,45 @@ def verify_with_a2s(
         list(pool.map(lambda s: _probe_single_a2s(s, prev_cache), servers))
 
 
+def load_custom_servers(path: str = "custom_servers.txt") -> List[Dict[str, Any]]:
+    """Load manually submitted servers from custom_servers.txt."""
+    if not os.path.exists(path):
+        return []
+    rows: List[Dict[str, Any]] = []
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            for raw_line in fh:
+                line = raw_line.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                parts = line.split()
+                ip_port = parts[0].strip()
+                if ":" not in ip_port:
+                    continue
+                host, port_s = ip_port.rsplit(":", 1)
+                if not host or not port_s.isdigit():
+                    continue
+                port = int(port_s)
+                if not (1 <= port <= 65535):
+                    continue
+                country = parts[1].upper() if len(parts) > 1 and parts[1].upper() in ALLOWED_COUNTRY_SET else "RU"
+                rows.append(
+                    build_server_record(
+                        ip_port=f"{host}:{port}",
+                        name=f"CS 1.6 Server ({host}:{port})",
+                        map_name="unknown",
+                        players=0,
+                        max_players=32,
+                        country=country,
+                        rank=9999,
+                        source="Custom",
+                    )
+                )
+    except Exception as exc:
+        print(f"[WARN] Failed to read {path}: {exc}", file=sys.stderr)
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Multi-source CS 1.6 server scraper.")
     parser.add_argument("--output", type=str, default=os.environ.get("OUTPUT_FILE", DEFAULT_OUTPUT))
@@ -780,6 +819,9 @@ def main() -> int:
                     merge_server(servers_by_ip, row)
         except Exception as exc:
             print(f"[WARN] Source {fn.__name__} failed unexpectedly: {exc}", file=sys.stderr)
+
+    for row in load_custom_servers():
+        merge_server(servers_by_ip, row)
 
     servers = list(servers_by_ip.values())
     if not servers:

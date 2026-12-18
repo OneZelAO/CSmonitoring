@@ -31,6 +31,20 @@ import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { sanitizeUserText, scoreServer, type BotStatus, type ServerItem } from './search'
+import { ConsoleGuideModal, PulseModal, WatchlistModal } from './components/ExtraModals'
+import {
+  QUICK_PRESETS,
+  REVIEW_QUICK_TAGS,
+  buildAddServerIssueUrl,
+  findWatchlistHits,
+  loadRecentServers,
+  loadWatchlistNicks,
+  matchesPreset,
+  pushRecentServer,
+  saveWatchlistNicks,
+  type PresetId,
+  type RecentServerEntry,
+} from './lib/features'
 
 // =============================================================================
 // КОНФИГ ВРЕМЕННЫХ ОТЗЫВОВ (Firebase Firestore REST API, без регистрации)
@@ -349,6 +363,7 @@ interface InspectorContentProps {
   onToggleFav: (ip: string) => void
   onOpenReviews: (srv: ServerItem) => void
   onOpenEmbed: (srv: ServerItem) => void
+  onRecordRecent: (srv: ServerItem) => void
 }
 
 function ServerInspectorContent({
@@ -361,6 +376,7 @@ function ServerInspectorContent({
   onToggleFav,
   onOpenReviews,
   onOpenEmbed,
+  onRecordRecent,
 }: InspectorContentProps) {
   const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
@@ -382,6 +398,7 @@ function ServerInspectorContent({
     const reduced = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     if (reduced) {
+      onRecordRecent(srv)
       window.location.href = url
       setConnectState('success')
       toast.success({ title: 'Подключение через Steam', description: srv.ip })
@@ -389,6 +406,7 @@ function ServerInspectorContent({
       return
     }
 
+    onRecordRecent(srv)
     const started = sweepPage({
       ...sweepFrom(e.currentTarget, 'bottom'),
       colors: ['#B4F01E', '#32D74B', '#1A1A1F', '#B4F01E'],
@@ -408,6 +426,7 @@ function ServerInspectorContent({
 
   const handleCopy = async () => {
     await copyConnectCommand(srv.ip)
+    onRecordRecent(srv)
     setCopyState('success')
     toast.success({ title: 'Команда скопирована', description: `connect ${srv.ip}` })
     window.setTimeout(() => setCopyState('idle'), 1600)
@@ -672,6 +691,13 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('filters')
   const [embedServer, setEmbedServer] = useState<ServerItem | null>(null)
+  const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(loadRecentServers)
+  const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
+  const [activePreset, setActivePreset] = useState<PresetId | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [pulseOpen, setPulseOpen] = useState(false)
+  const [watchlistOpen, setWatchlistOpen] = useState(false)
+  const prevWatchHitsRef = useRef<Set<string>>(new Set())
 
   const toolbarRef = useRef<HTMLElement | null>(null)
   const chipsRef = useRef<HTMLDivElement | null>(null)
@@ -718,6 +744,11 @@ export default function App() {
         setSelectedIp(targetIp)
         if (window.innerWidth < 900) setMobileInspectorOpen(true)
       }
+    } else if (hash.startsWith('#preset=')) {
+      const presetId = decodeURIComponent(hash.slice('#preset='.length)).trim() as PresetId
+      if (QUICK_PRESETS.some((p) => p.id === presetId)) {
+        setActivePreset(presetId)
+      }
     }
     const poll = window.setInterval(() => {
       void fetchServersBase(false)
@@ -732,6 +763,34 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('cs_monitor_favs', JSON.stringify(favorites))
   }, [favorites])
+
+  useEffect(() => {
+    saveWatchlistNicks(watchlistNicks)
+  }, [watchlistNicks])
+
+  const watchlistHits = useMemo(
+    () => findWatchlistHits(servers, watchlistNicks),
+    [servers, watchlistNicks],
+  )
+
+  useEffect(() => {
+    const nextKeys = new Set(watchlistHits.map((h) => `${h.ip}:${h.playerName}`))
+    if (prevWatchHitsRef.current.size > 0) {
+      const newlyOnline = watchlistHits.filter((h) => !prevWatchHitsRef.current.has(`${h.ip}:${h.playerName}`))
+      if (newlyOnline.length > 0) {
+        const first = newlyOnline[0]
+        toast.success({
+          title: `Друг в сети: ${first.playerName}`,
+          description: `${first.serverName} (${first.map})`,
+        })
+      }
+    }
+    prevWatchHitsRef.current = nextKeys
+  }, [watchlistHits])
+
+  const recordRecent = useCallback((srv: ServerItem) => {
+    setRecentServers((prev) => pushRecentServer(prev, srv))
+  }, [])
 
   useEffect(() => {
     setVisibleLimit(PAGE_BATCH_SIZE)
@@ -802,6 +861,7 @@ export default function App() {
   }, [settings.reduceMotion])
 
   const favSet = useMemo(() => new Set(favorites), [favorites])
+  const recentSet = useMemo(() => new Set(recentServers.map((r) => r.ip)), [recentServers])
   const queryRaw = deferredQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
 
@@ -813,6 +873,7 @@ export default function App() {
   const matches = useMemo(() => {
     const filtered = servers.filter((srv) => {
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
+      if (!matchesPreset(srv, activePreset, recentSet)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
       if (settings.hideFull && srv.max_players > 0 && srv.players >= srv.max_players) return false
       const bStatus = getBotStatus(srv)
@@ -833,7 +894,7 @@ export default function App() {
       .filter((item) => item.score > 0)
 
     scored.sort((a, b) => {
-      if (settings.sortBy === 'players') {
+      if (activePreset === 'night_rush' || settings.sortBy === 'players') {
         if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players
       } else if (settings.sortBy === 'slots') {
         const freeA = Math.max(0, (a.srv.max_players || 0) - a.srv.players)
@@ -847,7 +908,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, countryTab, favSet, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const spotlightServers = useMemo(() => matches.slice(0, 3), [matches])
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
@@ -944,6 +1005,7 @@ export default function App() {
         if (window.innerWidth < 900) {
           setMobileInspectorOpen(true)
         } else {
+          recordRecent(selectedMatch.srv)
           window.location.href = `steam://connect/${encodeURIComponent(selectedMatch.srv.ip)}`
           toast.success({ title: 'Подключение через Steam', description: selectedMatch.srv.ip })
         }
@@ -952,6 +1014,7 @@ export default function App() {
 
       if (e.code === 'KeyC' && selectedMatch) {
         void copyConnectCommand(selectedMatch.srv.ip).then(() => {
+          recordRecent(selectedMatch.srv)
           toast.success({ title: 'Команда скопирована', description: `connect ${selectedMatch.srv.ip}` })
         })
       }
@@ -1119,7 +1182,7 @@ export default function App() {
         {/* 1. Top Glass Toolbar */}
         <header ref={toolbarRef} className="glass-toolbar rounded-3xl p-3.5 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
                 CS 1.6 <span className="text-[#B4F01E]">Поиск</span>
               </h1>
@@ -1130,6 +1193,28 @@ export default function App() {
                 <span>• Онлайн:</span>
                 <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
               </span>
+              <div className="css-glass-pill-group">
+                <button type="button" className="css-glass-pill-item" onClick={() => setPulseOpen(true)}>
+                  📊 Пульс
+                </button>
+                <span className="css-glass-pill-sep" aria-hidden="true" />
+                <button type="button" className="css-glass-pill-item" onClick={() => setWatchlistOpen(true)}>
+                  👥 Друзья{watchlistHits.length > 0 ? ` (${watchlistHits.length})` : ''}
+                </button>
+                <span className="css-glass-pill-sep" aria-hidden="true" />
+                <button type="button" className="css-glass-pill-item" onClick={() => setGuideOpen(true)}>
+                  📖 Гайд
+                </button>
+                <span className="css-glass-pill-sep" aria-hidden="true" />
+                <a
+                  href={buildAddServerIssueUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="css-glass-pill-item text-[#B4F01E]"
+                >
+                  + Сервер
+                </a>
+              </div>
             </div>
 
             <div className="flex w-full items-center gap-2 lg:w-auto lg:min-w-[440px] lg:flex-1 lg:max-w-[560px]">
@@ -1192,6 +1277,37 @@ export default function App() {
                 )
               })}
             </div>
+          </div>
+
+          {/* Quick "Where to play" Presets */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/8 pt-2.5">
+            <span className="mr-1 text-[11px] font-semibold text-neutral-500">Куда зайти:</span>
+            {QUICK_PRESETS.map((preset) => {
+              const isAct = activePreset === preset.id
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.description}
+                  onClick={() => {
+                    const next = isAct ? null : preset.id
+                    setActivePreset(next)
+                    if (next) {
+                      window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
+                    } else if (window.location.hash.startsWith('#preset=')) {
+                      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                    }
+                  }}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    isAct
+                      ? 'border-[#B4F01E]/60 bg-[#B4F01E]/20 text-[#B4F01E]'
+                      : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
           </div>
         </header>
 
@@ -1322,6 +1438,7 @@ export default function App() {
                   onToggleFav={toggleFavorite}
                   onOpenReviews={openReviews}
                   onOpenEmbed={setEmbedServer}
+                  onRecordRecent={recordRecent}
                 />
               </aside>
             )}
@@ -1370,6 +1487,7 @@ export default function App() {
                 setMobileInspectorOpen(false)
                 setEmbedServer(s)
               }}
+              onRecordRecent={recordRecent}
             />
           )}
           <GlassDialogFooter>
@@ -1589,6 +1707,25 @@ export default function App() {
                     👎 Минус
                   </GlassButton>
                 </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {REVIEW_QUICK_TAGS.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        setComment((prev) => {
+                          const cur = prev.trim()
+                          if (cur.includes(tag)) return cur
+                          const next = cur ? `${cur}, ${tag}` : tag
+                          return next.slice(0, 120)
+                        })
+                      }
+                      className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-neutral-300 hover:border-[#B4F01E]/50 hover:text-[#B4F01E]"
+                    >
+                      + {tag}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   maxLength={120}
                   value={comment}
@@ -1630,6 +1767,10 @@ export default function App() {
             <div className="my-3 flex flex-col gap-3 text-xs">
               {[
                 {
+                  label: 'Живой <iframe> виджет (300×90)',
+                  code: `<iframe src="${window.location.origin}${window.location.pathname}?embed=1&server=${encodeURIComponent(embedServer.ip)}" width="300" height="90" loading="lazy" style="border:0;border-radius:16px;overflow:hidden"></iframe>`,
+                },
+                {
                   label: 'Markdown (Telegram / Discord / GitHub)',
                   code: `[🎮 ${embedServer.name} (${embedServer.ip})](${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(embedServer.ip)})`,
                 },
@@ -1667,6 +1808,36 @@ export default function App() {
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
+
+      <ConsoleGuideModal open={guideOpen} onOpenChange={setGuideOpen} />
+
+      <PulseModal
+        open={pulseOpen}
+        onOpenChange={setPulseOpen}
+        servers={servers}
+        onFilterByMap={(mapName) => setQuery(mapName)}
+      />
+
+      <WatchlistModal
+        open={watchlistOpen}
+        onOpenChange={setWatchlistOpen}
+        watchlistNicks={watchlistNicks}
+        watchlistHits={watchlistHits}
+        recentServers={recentServers}
+        onAddNick={(n) =>
+          setWatchlistNicks((prev) =>
+            prev.some((x) => x.toLowerCase() === n.toLowerCase()) ? prev : [...prev, n],
+          )
+        }
+        onRemoveNick={(n) => setWatchlistNicks((prev) => prev.filter((x) => x !== n))}
+        onSelectServer={handleSelectServer}
+        onClearRecent={() => {
+          setRecentServers([])
+          try {
+            localStorage.removeItem('csmon:v1:recent')
+          } catch {}
+        }}
+      />
     </div>
   )
 }

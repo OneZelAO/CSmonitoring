@@ -9,11 +9,7 @@ import {
   type MouseEvent,
 } from 'react'
 import {
-  GlassBadge,
   GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassButtonGroupSeparator,
   GlassCard,
   GlassCounter,
   GlassLayer,
@@ -113,8 +109,6 @@ const HIDE_BOTS_TABS: readonly GlassTabOption<HideBotsMode>[] = [
   { value: 'fake_and_possible', label: 'Без ботов' },
 ]
 
-const HLTV_NAME_RE = /\b(hltv|gotv|demo|dem|rec|record|recorder|tv|spec|spectator|stats|bot_tv|auto\s*demo|pov)\b/i
-
 function getBotStatus(srv: ServerItem): BotStatus | null {
   if (srv.bot_status) return srv.bot_status
   if (srv.fake_bots) return 'fake'
@@ -184,15 +178,6 @@ function formatTimeHHMM(isoStr?: string): string {
   const d = new Date(isoStr)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-}
-
-function formatDuration(sec: number): string {
-  const s = Math.max(0, Math.floor(sec))
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const r = s % 60
-  if (h > 0) return `${h}ч ${String(m).padStart(2, '0')}м`
-  return `${m}:${String(r).padStart(2, '0')}`
 }
 
 function matchesCountryTab(country: string, tab: CountryTab, ip: string, favSet: Set<string>): boolean {
@@ -422,8 +407,6 @@ interface InspectorContentProps {
 
 function ServerInspectorContent({
   srv,
-  matchedTags,
-  matchedPlayers,
   similarServers,
   isFav,
   reduceMotion,
@@ -431,20 +414,13 @@ function ServerInspectorContent({
   onSelectSimilar,
   onOpenEmbed,
   onRecordRecent,
-  onFilterCountry,
   onFilterMap,
-  onToggleTag,
 }: InspectorContentProps) {
-  const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
-
-  useEffect(() => {
-    setCopyState('idle')
-  }, [srv.ip])
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
-  const isFull = isOnline && srv.players >= srv.max_players
-  const isTop = isOnline && !isFull && pct >= 80
+  const trend = getOnlineTrend(srv.history, srv.players)
 
   const handleActionConnect = async () => {
     onRecordRecent(srv)
@@ -466,284 +442,194 @@ function ServerInspectorContent({
   const handleCopy = async () => {
     await copyConnectCommand(srv.ip)
     onRecordRecent(srv)
-    setCopyState('success')
     toast.success({ title: 'Команда скопирована', description: `connect ${srv.ip}` })
-    window.setTimeout(() => setCopyState('idle'), 1600)
   }
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span
-            className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${
-              isOnline
-                ? 'bg-white/85 shadow-[0_0_10px_rgba(255,255,255,0.45)]'
-                : 'bg-[#FF453A] shadow-[0_0_10px_rgba(255,69,58,0.65)]'
-            }`}
-          />
-          <h2 className="break-words text-base font-extrabold leading-snug text-white">{srv.name}</h2>
+      {/* Header: Status dot + Name + "⋯" Menu; IP left + Map right */}
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                isOnline
+                  ? 'bg-[#3fb950] shadow-[0_0_8px_rgba(63,185,80,0.6)]'
+                  : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.65)]'
+              }`}
+            />
+            <h2 className="truncate text-base font-extrabold text-white" title={srv.name}>
+              {srv.name}
+            </h2>
+          </div>
+
+          <GlassPopover open={menuOpen} onOpenChange={setMenuOpen} from="top">
+            <GlassPopoverTrigger
+              aria-label="Дополнительные действия"
+              className="h-7 w-7 min-w-0 shrink-0 px-0 text-sm font-bold text-neutral-300"
+            >
+              ⋯
+            </GlassPopoverTrigger>
+            <GlassPopoverContent over="edge" side="bottom" align="end" className="w-60 p-2.5">
+              <div className="flex flex-col gap-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCopy()
+                    setMenuOpen(false)
+                  }}
+                  className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
+                >
+                  <span>📋 Копировать connect</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleFav(srv.ip)
+                    setMenuOpen(false)
+                  }}
+                  className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
+                >
+                  <span>{isFav ? '★ Убрать из избранного' : '☆ В избранное'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const shareUrl = `${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(srv.ip)}`
+                    void navigator.clipboard?.writeText(shareUrl).catch(() => {})
+                    toast.success({ title: 'Ссылка скопирована', description: `#server=${srv.ip}` })
+                    setMenuOpen(false)
+                  }}
+                  className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
+                >
+                  <span>🔗 Поделиться ссылкой</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onOpenEmbed(srv)
+                  }}
+                  className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
+                >
+                  <span>🏷 Виджет админу</span>
+                </button>
+                {similarServers.length > 0 && (
+                  <div className="mt-1 border-t border-white/10 pt-1.5">
+                    <div className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Похожие серверы
+                    </div>
+                    {similarServers.map((sim) => (
+                      <button
+                        key={sim.ip}
+                        type="button"
+                        onClick={() => {
+                          onSelectSimilar(sim.ip)
+                          setMenuOpen(false)
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1 text-left text-[11px] text-neutral-300 hover:bg-white/10 hover:text-white"
+                      >
+                        <span className="truncate">{sim.name}</span>
+                        <span className="shrink-0 font-mono text-[10px] text-neutral-400">
+                          {sim.players}/{sim.max_players}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </GlassPopoverContent>
+          </GlassPopover>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {getBotStatus(srv) === 'fake' && (
-            <span className="bot-pill bot-pill-fake">Фейк</span>
-          )}
-          {getBotStatus(srv) === 'possible' && (
-            <span className="bot-pill bot-pill-possible">Боты?</span>
-          )}
-          {getBotStatus(srv) === 'demo' && (
-            <span className="bot-pill bot-pill-demo">Демо HLTV</span>
-          )}
-          {(isFull || isTop) && getBotStatus(srv) !== 'fake' && (
-            <GlassBadge
-              className={isFull ? 'bg-[#FF453A] text-white' : 'bg-white/85 text-neutral-950'}
-              speed={0.35}
-            >
-              {isFull ? 'FULL' : 'TOP'}
-            </GlassBadge>
-          )}
+        <div className="mt-1 flex items-center justify-between gap-2 font-mono text-xs text-neutral-400">
+          <code className="select-all text-neutral-300">{srv.ip}</code>
           <button
             type="button"
-            onClick={() => onToggleFav(srv.ip)}
-            className={`tactile-press rounded-full border px-2 py-0.5 text-xs ${
-              isFav
-                ? 'border-white/45 bg-white/15 text-white'
-                : 'border-white/12 bg-white/5 text-neutral-400 hover:text-white'
-            }`}
+            onClick={() => onFilterMap(srv.map)}
+            className="truncate text-neutral-300 hover:text-white hover:underline"
           >
-            {isFav ? '★' : '☆'}
-          </button>
-          <button
-            type="button"
-            onClick={() => onFilterCountry(srv.country || 'RU')}
-            title="Фильтр по стране"
-            className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300 transition hover:border-white/35 hover:text-white"
-          >
-            {srv.country || 'RU'}
+            {srv.map}
           </button>
         </div>
       </div>
 
-      {/* Clear Bot Status Explanation Banner */}
-      {getBotStatus(srv) && (
-        <div
-          className={`rounded-xl border px-3 py-2 text-xs ${
-            getBotStatus(srv) === 'demo'
-              ? 'border-[#3fb950]/40 bg-[#3fb950]/12 text-[#7ee787]'
-              : getBotStatus(srv) === 'possible'
-                ? 'border-[#d29922]/40 bg-[#d29922]/14 text-[#f2cc60]'
-                : 'border-[#f85149]/45 bg-[#f85149]/15 text-[#ffa198]'
-          }`}
-        >
-          <div className="flex items-center gap-2 font-bold">
-            <span
-              className="bot-dot"
-              style={{
-                backgroundColor:
-                  getBotStatus(srv) === 'demo'
-                    ? '#3fb950'
-                    : getBotStatus(srv) === 'possible'
-                      ? '#d29922'
-                      : '#f85149',
-              }}
-            />
-            <span>
-              {getBotStatus(srv) === 'demo'
-                ? 'Демо-бот (HLTV) — честный сервер'
-                : getBotStatus(srv) === 'possible'
-                  ? 'На сервере возможны играющие боты'
-                  : 'Фейк-онлайн / накрутка ботов'}
-            </span>
+      {/* Middle: Circular Tactical Radar Left + 24h Sparkline Right */}
+      <div className="grid grid-cols-[96px_1fr] items-center gap-3.5 rounded-2xl border border-white/10 bg-black/30 p-3">
+        <MapPreview mapName={srv.map} onClick={() => onFilterMap(srv.map)} />
+        <div className="min-w-0">
+          <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-400">
+            <span className="truncate font-mono">{srv.map} · Тактический радар</span>
           </div>
-          {srv.bot_note && <div className="mt-0.5 text-[11px] opacity-85">{srv.bot_note}</div>}
+          <OnlineSparkline history={srv.history} maxPlayers={srv.max_players} />
+          <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-300">
+            <span>
+              Онлайн · <strong className="font-mono text-white">{srv.players}/{srv.max_players}</strong>
+              {trend !== null && (
+                <span className={`ml-1.5 font-mono text-[10px] font-bold ${trend > 0 ? 'text-[#7ee787]' : 'text-[#ffa198]'}`}>
+                  {trend > 0 ? `↑+${trend}` : `↓${trend}`}
+                </span>
+              )}
+            </span>
+            <span className="font-mono text-[10px] text-neutral-500">{pct}%</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Bot notice only when flagged */}
+      {getBotStatus(srv) && getBotStatus(srv) !== 'demo' && (
+        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-neutral-300">
+          <span
+            className="bot-dot"
+            style={{ backgroundColor: getBotStatus(srv) === 'possible' ? '#d29922' : '#f85149' }}
+          />
+          <span className="truncate">
+            {getBotStatus(srv) === 'possible' ? 'Возможны играющие боты' : 'Фейк-онлайн / накрутка'}
+          </span>
         </div>
       )}
 
-      {/* Map Preview + Online progress + Sparkline */}
-      <div className="rounded-2xl border border-white/8 bg-black/35 p-2.5">
-        <MapPreview mapName={srv.map} onClick={() => onFilterMap(srv.map)} />
-        <div className="mt-2 mb-1.5 flex items-center justify-between text-xs">
-          <span className="text-[11px] text-neutral-400">
-            Онлайн
-            {(() => {
-              const trend = getOnlineTrend(srv.history, srv.players)
-              if (!trend) return null
-              return (
-                <span className={`ml-1.5 font-mono text-[10px] font-bold ${trend > 0 ? 'text-[#7ee787]' : 'text-[#ffa198]'}`}>
-                  {trend > 0 ? `↑ +${trend}` : `↓ ${trend}`}
-                </span>
-              )
-            })()}
-          </span>
-          <span className="font-mono font-bold tabular-nums text-white">
-            {srv.players} / {srv.max_players}
-          </span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div
-            className={`h-full rounded-full transition-[width] duration-300 ${
-              !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-white/90' : 'bg-white/65'
-            }`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <OnlineSparkline history={srv.history} maxPlayers={srv.max_players} />
-      </div>
-
-      {/* IP + Source */}
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs">
-        <code className="select-all text-neutral-100">{srv.ip}</code>
-        {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
-      </div>
-
-      {/* Clickable Tags */}
-      <div className="flex flex-wrap gap-1.5">
-        {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
-          const hit = matchedTags.has(tag)
-          return (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => onToggleTag(tag)}
-              title={`Фильтр по тегу: ${tag}`}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-                hit
-                  ? 'border border-white/35 bg-white/15 text-white'
-                  : 'bg-white/6 text-neutral-400 hover:bg-white/12 hover:text-neutral-200'
-              }`}
-            >
-              {tag}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* 3-Column Players Table (always visible in Inspector, zero accordion jumps) */}
-      <div className="rounded-2xl border border-white/10 bg-black/40 p-3">
-        <div className="mb-2 flex items-center justify-between text-xs font-bold text-neutral-200">
-          <span>👥 Игроки на сервере</span>
-          <span className="font-mono text-[11px] text-neutral-200">{srv.players_list?.length ?? 0}</span>
-        </div>
-
+      {/* Clean Numbered Players List */}
+      <div className="rounded-2xl border border-white/8 bg-black/25 p-2.5">
         {srv.players_list && srv.players_list.length > 0 ? (
-          <>
-            {srv.players_list.length >= 4 && srv.players_list.every((p) => p.score === 0) && (
-              <div className="mb-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-neutral-400">
-                Сервер скрывает фраги в A2S_PLAYER (показывает 0 у всех игроков).
+          <div className="max-h-40 space-y-1 overflow-y-auto overscroll-contain pr-1">
+            {srv.players_list.slice(0, 10).map((pl, i) => (
+              <div
+                key={`${pl.name}-${i}`}
+                className="flex items-center justify-between gap-2 rounded-lg px-2 py-0.5 text-xs text-neutral-200 odd:bg-white/[0.025]"
+              >
+                <span className="truncate">
+                  <span className="mr-1.5 font-mono text-[11px] text-neutral-500">{i + 1}.</span>
+                  <span className="font-medium text-neutral-100">{pl.name}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[11px] text-neutral-400">
+                  — {pl.score} frags
+                </span>
               </div>
-            )}
-            <div className="grid grid-cols-[1fr_48px_62px] gap-2 border-b border-white/10 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-              <span>Игрок</span>
-              <span className="text-right">Счёт</span>
-              <span className="text-right">Время</span>
-            </div>
-            <div className="mt-1 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
-              {srv.players_list.map((pl, i) => {
-                const isMatchedPl = matchedPlayers.has(pl.name)
-                const isDemoBot = HLTV_NAME_RE.test(pl.name) && pl.score === 0
-                return (
-                  <div
-                    key={`${pl.name}-${i}`}
-                    className={`grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] ${
-                      isMatchedPl ? 'bg-white/14 ring-1 ring-white/35' : 'odd:bg-white/[0.03]'
-                    }`}
-                  >
-                    <span
-                      className={`flex min-w-0 items-center gap-1.5 font-medium ${
-                        isMatchedPl ? 'text-white font-semibold' : 'text-neutral-100'
-                      }`}
-                      title={pl.name}
-                    >
-                      <span className="truncate">{pl.name}</span>
-                      {isDemoBot && <span className="bot-pill bot-pill-demo">HLTV</span>}
-                    </span>
-                    <span className="text-right font-mono font-bold tabular-nums text-neutral-200">{pl.score}</span>
-                    <span className="text-right font-mono tabular-nums text-neutral-400">
-                      {formatDuration(pl.duration)}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </>
+            ))}
+          </div>
         ) : (
           <div className="py-3 text-center text-[11px] text-neutral-500">
-            Сервер скрыл список игроков или сейчас пуст.
+            Список игроков скрыт или сервер пуст.
           </div>
         )}
       </div>
 
-      {/* Swipe-to-Connect (Official GlassSlideToConfirm) + Copy */}
-      <div className="flex flex-col gap-2">
-        <GlassSlideToConfirm
-          key={srv.ip}
-          size="md"
-          hint
-          shimmer
-          pendingLabel="Запуск..."
-          successLabel="Готово!"
-          resetAfter={1800}
-          fillClassName="bg-white/25 text-white"
-          onConfirm={handleActionConnect}
-          className="w-full"
-        >
-          Свайпни для входа
-        </GlassSlideToConfirm>
-
-        <GlassButton
-          size="sm"
-          material="clear"
-          onClick={() => void handleCopy()}
-          className={`w-full justify-center ${
-            copyState === 'success' ? 'border border-white/50 bg-white/20 text-white' : 'text-neutral-200'
-          }`}
-        >
-          {copyState === 'success' ? '✓ Скопировано: connect ' + srv.ip : 'Копировать connect'}
-        </GlassButton>
-      </div>
-
-      {/* Secondary: Similar Servers + Share / Admin */}
-      {similarServers.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-black/35 p-2.5">
-          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-            Похожие живые серверы
-          </div>
-          <div className="flex flex-col gap-1">
-            {similarServers.map((sim) => (
-              <button
-                key={sim.ip}
-                type="button"
-                onClick={() => onSelectSimilar(sim.ip)}
-                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] transition hover:bg-white/8"
-              >
-                <span className="truncate font-medium text-neutral-200">{sim.name}</span>
-                <span className="shrink-0 font-mono text-[10px] text-neutral-400">
-                  {sim.map} • <strong className="text-white">{sim.players}/{sim.max_players}</strong>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <GlassButtonGroup size="sm" material="clear" aria-label="Действия сервера">
-          <GlassButtonGroupItem
-            onClick={() => {
-              const shareUrl = `${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(srv.ip)}`
-              void navigator.clipboard?.writeText(shareUrl).catch(() => {})
-              toast.success({ title: 'Ссылка скопирована', description: `#server=${srv.ip}` })
-            }}
-          >
-            🔗 Поделиться
-          </GlassButtonGroupItem>
-          <GlassButtonGroupSeparator />
-          <GlassButtonGroupItem onClick={() => onOpenEmbed(srv)}>
-            🏷 Админу
-          </GlassButtonGroupItem>
-        </GlassButtonGroup>
-      </div>
+      {/* Bottom: Sleek GlassSlideToConfirm */}
+      <GlassSlideToConfirm
+        key={srv.ip}
+        size="md"
+        hint
+        shimmer
+        pendingLabel="Запуск..."
+        successLabel="Готово!"
+        resetAfter={1800}
+        fillClassName="bg-white/25 text-white"
+        onConfirm={handleActionConnect}
+        className="w-full"
+      >
+        Свайпни для входа
+      </GlassSlideToConfirm>
     </div>
   )
 }
@@ -998,10 +884,6 @@ export default function App() {
   }, [servers, orderMap, countryTab, favSet, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
-  const matchedOnline = useMemo(
-    () => matches.reduce((sum, item) => sum + (Number(item.srv.players) || 0), 0),
-    [matches],
-  )
 
   const selectedMatch = useMemo(() => {
     if (!matches.length) return null
@@ -1214,206 +1096,193 @@ export default function App() {
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-3 px-3 pt-3 pb-24 sm:px-5">
-        {/* 1. Search-First Official GlassCard Toolbar (Hero Intro -> Smooth Lift) */}
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 px-3 pt-6 pb-24 sm:px-5">
+        {/* Top-right subtle settings trigger */}
+        <div className="flex items-center justify-end gap-2">
+          <GlassButton
+            size="sm"
+            material="clear"
+            className="text-neutral-300"
+            onClick={() => {
+              setIntroPhase('compact')
+              setSessionSeed(Math.floor(Math.random() * 0xffffffff))
+              if (activePage !== 'servers') setActivePage('servers')
+              toast.success({ title: 'Список перемешан' })
+            }}
+            title="Перемешать список"
+          >
+            🎲 Микс
+          </GlassButton>
+          <GlassButton
+            size="sm"
+            material="clear"
+            className={`${
+              settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
+                ? 'border border-white/40 bg-white/15 text-white'
+                : 'text-neutral-300'
+            }`}
+            onClick={() => setSettingsOpen(true)}
+            title="Настройки, страна и фильтры"
+          >
+            ⚙
+          </GlassButton>
+        </div>
+
+        {/* 1. Floating Search-First Hero (NO outer box, exact mockup layout) */}
         <div
-          className={`transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
-            isHeroIntro ? 'translate-y-[20vh] scale-[1.03]' : 'translate-y-0 scale-100'
+          className={`flex flex-col items-center gap-3 transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+            isHeroIntro ? 'translate-y-[22vh] scale-[1.04]' : 'translate-y-0 scale-100'
           }`}
         >
-          <GlassCard material="clear" className="rounded-3xl p-3 sm:p-4">
-            {/* Top micro-bar: Brand + Counter + Mix + Settings */}
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-                  CS 1.6 <span className="text-neutral-300">Поиск</span>
-                </h1>
-                <span className="hidden rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1">
-                  <GlassCounter value={matches.length} follow className="font-mono font-bold text-white" />
-                  <span>/</span>
-                  <GlassCounter value={servers.length} follow className="font-mono text-neutral-300" />
-                  <span>•</span>
-                  <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <GlassButton
-                  size="sm"
-                  material="clear"
-                  className="shrink-0 text-white"
-                  onClick={() => {
-                    setIntroPhase('compact')
-                    setSessionSeed(Math.floor(Math.random() * 0xffffffff))
-                    if (activePage !== 'servers') setActivePage('servers')
-                    toast.success({ title: 'Список перемешан' })
-                  }}
-                  title="Перемешать порядок серверов"
-                >
-                  🎲 Микс
-                </GlassButton>
-                <GlassButton
-                  size="sm"
-                  material="clear"
-                  className={`shrink-0 ${
-                    settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
-                      ? 'border border-white/40 bg-white/15 text-white'
-                      : 'text-neutral-200'
-                  }`}
-                  onClick={() => setSettingsOpen(true)}
-                  title="Настройки, страна и фильтры"
-                >
-                  ⚙
-                </GlassButton>
-              </div>
-            </div>
-
-            {/* Hero Search Centerpiece + Random Server Action */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div
-                ref={toolbarRef}
-                data-glass-host=""
-                className="relative flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.08] px-4 text-sm text-white shadow-[0_0_24px_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] focus-within:border-white/55 focus-within:shadow-[0_0_28px_rgba(255,255,255,0.14)]"
-              >
-                {!effectiveReduceMotion && (
-                  <GlassLayer material="clear" tint={0.74} blur={3.5} swell={false} droplet="none" />
-                )}
-                <span className="relative z-10 flex shrink-0 items-center text-neutral-300">
-                  <SearchIcon />
-                </span>
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => {
-                    setIntroPhase('compact')
-                    setQuery(e.target.value)
-                    if (activePage !== 'servers') setActivePage('servers')
-                  }}
-                  placeholder="Впиши режим, карту, IP или @ник_друга..."
-                  className="relative z-10 h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:font-normal placeholder:text-neutral-400"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    aria-label="Очистить"
-                    onClick={() => setQuery('')}
-                    className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs text-neutral-200 hover:bg-white/30 hover:text-white"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-
-              <GlassButton
-                size="lg"
-                material="clear"
-                className="shrink-0 justify-center border border-white/35 bg-white/14 font-semibold text-white shadow-[0_0_20px_rgba(255,255,255,0.08)]"
-                onClick={handleRandomServer}
-                title="Анимация и случайный живой сервер"
-              >
-                🎲 Случайный сервер
-              </GlassButton>
-            </div>
-
-            {/* Search Hint Examples */}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-neutral-400">
-              <span>Попробуй:</span>
-              {[
-                { label: '@ник_друга', val: '@', focusOnly: true },
-                { label: 'de_dust2', val: 'de_dust2', focusOnly: false },
-                { label: 'паблик', val: 'паблик', focusOnly: false },
-                { label: 'ксдм', val: 'csdm', focusOnly: false },
-                { label: '27015', val: '27015', focusOnly: false },
-              ].map((hint) => (
+          {/* Centered Search Pill + Random Server Button */}
+          <div className="flex w-full max-w-[740px] flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center">
+            <div
+              ref={toolbarRef}
+              data-glass-host=""
+              className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-white/25 bg-white/[0.08] px-5 text-sm text-white shadow-[0_0_32px_rgba(255,255,255,0.08)] transition-[border-color,box-shadow] focus-within:border-white/60 focus-within:shadow-[0_0_36px_rgba(255,255,255,0.16)]"
+            >
+              {!effectiveReduceMotion && (
+                <GlassLayer material="clear" tint={0.74} blur={3.5} swell={false} droplet="none" />
+              )}
+              <span className="relative z-10 flex shrink-0 items-center text-neutral-300">
+                <SearchIcon />
+              </span>
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setIntroPhase('compact')
+                  setQuery(e.target.value)
+                  if (activePage !== 'servers') setActivePage('servers')
+                }}
+                placeholder="Впиши название, карту, режим или @ник_друга..."
+                className="relative z-10 h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:font-normal placeholder:text-neutral-400"
+              />
+              {query && (
                 <button
-                  key={hint.label}
                   type="button"
-                  onClick={() => {
-                    setIntroPhase('compact')
-                    if (activePage !== 'servers') setActivePage('servers')
-                    if (hint.focusOnly) {
-                      setQuery('@')
-                      toolbarRef.current?.querySelector('input')?.focus()
-                    } else {
-                      toggleChip(hint.val)
-                    }
-                  }}
-                  className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-300 transition hover:border-white/30 hover:text-white"
+                  aria-label="Очистить"
+                  onClick={() => setQuery('')}
+                  className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs text-neutral-200 hover:bg-white/30 hover:text-white"
                 >
-                  {hint.label}
+                  ×
                 </button>
-              ))}
+              )}
             </div>
 
-          {/* Row 2: Open Presets Strip + Official GlassPopover for Modes */}
+            <GlassButton
+              size="lg"
+              material="clear"
+              className="shrink-0 justify-center border border-white/35 bg-white/14 font-semibold text-white shadow-[0_0_24px_rgba(255,255,255,0.1)]"
+              onClick={handleRandomServer}
+              title="Анимация и случайный живой сервер"
+            >
+              🎲 Случайный сервер
+            </GlassButton>
+          </div>
+
+          {/* Centered Search Hints */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-neutral-400">
+            <span>Попробуй:</span>
+            {[
+              { label: '@ник_друга', val: '@', focusOnly: true },
+              { label: 'de_dust2', val: 'de_dust2', focusOnly: false },
+              { label: 'паблик', val: 'паблик', focusOnly: false },
+              { label: 'ксдм', val: 'csdm', focusOnly: false },
+              { label: '27015', val: '27015', focusOnly: false },
+            ].map((hint) => (
+              <button
+                key={hint.label}
+                type="button"
+                onClick={() => {
+                  setIntroPhase('compact')
+                  if (activePage !== 'servers') setActivePage('servers')
+                  if (hint.focusOnly) {
+                    setQuery('@')
+                    toolbarRef.current?.querySelector('input')?.focus()
+                  } else {
+                    toggleChip(hint.val)
+                  }
+                }}
+                className="rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-neutral-300 transition hover:border-white/35 hover:text-white"
+              >
+                {hint.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Centered Mode Pills (Active = Solid White Pill like Mockup) */}
           {activePage === 'servers' && (
-            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/8 pt-2.5">
-              <div className="chips-scroll flex-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePreset(null)
-                    if (countryTab === 'FAV') setCountryTab('ALL')
-                    if (window.location.hash.startsWith('#preset=')) {
-                      window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                    }
-                  }}
-                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                    activePreset === null && countryTab !== 'FAV'
-                      ? 'border-white/45 bg-white/16 text-white'
-                      : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
-                  }`}
-                >
-                  Все
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePreset(null)
-                    setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
-                  }}
-                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                    countryTab === 'FAV'
-                      ? 'border-white/45 bg-white/16 text-white'
-                      : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
-                  }`}
-                >
-                  ⭐ Избранное
-                </button>
-                {QUICK_PRESETS.map((preset) => {
-                  const isAct = activePreset === preset.id
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      title={preset.description}
-                      onClick={() => {
-                        if (countryTab === 'FAV') setCountryTab('ALL')
-                        const next = isAct ? null : preset.id
-                        setActivePreset(next)
-                        if (next) {
-                          window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
-                        } else if (window.location.hash.startsWith('#preset=')) {
-                          window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                        }
-                      }}
-                      className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                        isAct
-                          ? 'border-white/45 bg-white/16 text-white'
-                          : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  )
-                })}
-              </div>
-
+            <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePreset(null)
+                  if (countryTab === 'FAV') setCountryTab('ALL')
+                  if (window.location.hash.startsWith('#preset=')) {
+                    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                  }
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  activePreset === null && countryTab !== 'FAV'
+                    ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
+                    : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
+                }`}
+              >
+                Все
+              </button>
+              {[
+                { id: 'pure_classic' as const, label: 'Классик' },
+                { id: 'live_pub' as const, label: 'Паблик' },
+                { id: 'hot_pct' as const, label: 'Живой' },
+                { id: 'quick_start' as const, label: 'Быстрый старт' },
+                { id: 'warmup' as const, label: 'Разминка' },
+                { id: 'recent' as const, label: 'Недавно' },
+              ].map((pill) => {
+                const isAct = activePreset === pill.id
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => {
+                      if (countryTab === 'FAV') setCountryTab('ALL')
+                      const next = isAct ? null : pill.id
+                      setActivePreset(next)
+                      if (next) {
+                        window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
+                      } else if (window.location.hash.startsWith('#preset=')) {
+                        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                      }
+                    }}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                      isAct
+                        ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
+                        : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePreset(null)
+                  setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  countryTab === 'FAV'
+                    ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
+                    : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
+                }`}
+              >
+                Избранное
+              </button>
               <GlassPopover open={modesOpen} onOpenChange={setModesOpen} from="top">
-                <GlassPopoverTrigger className="h-8 px-3 text-[11px]">
+                <GlassPopoverTrigger className="h-8 px-3 text-xs">
                   {(() => {
                     const activeModes = ALL_MODE_CHIPS.filter((c) => query.toLowerCase().includes(c.query)).length
-                    return `🎛 Режимы${activeModes > 0 ? ` (${activeModes})` : ''} ▾`
+                    return `Ещё${activeModes > 0 ? ` (${activeModes})` : ''} ▾`
                   })()}
                 </GlassPopoverTrigger>
                 <GlassPopoverContent over="edge" side="bottom" align="end" className="w-60 p-3">
@@ -1445,7 +1314,6 @@ export default function App() {
               </GlassPopover>
             </div>
           )}
-        </GlassCard>
         </div>
 
         <div
@@ -1489,11 +1357,11 @@ export default function App() {
         ) : (
           <>
 
-        {/* Honest Random Status + Active Click-Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
+        {/* Honest Random Status (Centered like mockup) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 px-1 text-[11px]">
           <span className="inline-flex items-center gap-1.5 text-neutral-400">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/75" />
-            <span>Честный рандом · без купленных топов · перемешивается при каждом заходе</span>
+            <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
           </span>
           {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1557,11 +1425,11 @@ export default function App() {
               <div className="cmd-list-wrap overflow-hidden rounded-2xl">
                 <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,115px)_58px_26px_26px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_54px_26px_26px]">
                   <span />
-                  <span>Стр</span>
+                  <span>Статус</span>
                   <span>Сервер</span>
                   <span className="max-[900px]:hidden">Карта</span>
-                  <span className="text-right">Онлайн</span>
-                  <span />
+                  <span className="text-right">Игроки</span>
+                  <span>Действ.</span>
                   <GlassPopover open={botsHelpOpen} onOpenChange={setBotsHelpOpen} from="top">
                     <GlassPopoverTrigger className="mx-auto h-5 w-5 min-w-0 px-0 text-[10px] font-bold">
                       ?
@@ -1700,7 +1568,7 @@ export default function App() {
             ]}
             value={activePage}
             onValueChange={setActivePage}
-            highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
+            highlightClassName="bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]"
             className="text-neutral-300"
           />
         </div>

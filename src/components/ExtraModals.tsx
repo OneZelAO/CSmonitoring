@@ -1,21 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import type { ServerItem } from '../search'
 import type { RecentServerEntry, WatchlistHit } from '../lib/features'
-import { GlassButton } from './liquid-glass'
-import {
-  GlassDialog,
-  GlassDialogClose,
-  GlassDialogContent,
-  GlassDialogDescription,
-  GlassDialogFooter,
-  GlassDialogTitle,
-} from './liquid-glass/glass-dialog'
+import { GlassButton, GlassCard } from './liquid-glass'
 import { toast } from './liquid-glass/glass-toast'
-
-interface ConsoleGuideModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
 
 const CONSOLE_PRESETS = [
   {
@@ -32,18 +19,18 @@ const CONSOLE_PRESETS = [
   },
 ]
 
-export function ConsoleGuideModal({ open, onOpenChange }: ConsoleGuideModalProps) {
+export function GuideView() {
   return (
-    <GlassDialog open={open} onOpenChange={onOpenChange}>
-      <GlassDialogContent className="max-h-[88vh] max-w-lg overflow-y-auto text-neutral-100">
-        <GlassDialogTitle>Гайд и консоль CS 1.6</GlassDialogTitle>
-        <GlassDialogDescription className="text-xs text-neutral-400">
-          Быстрая шпаргалка по настройке клиента и чистому поиску без рекламы.
-        </GlassDialogDescription>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <GlassCard material="clear" className="rounded-3xl p-5 text-neutral-100">
+        <h2 className="text-base font-extrabold text-white">Консольные команды CS 1.6</h2>
+        <p className="mt-1 text-xs text-neutral-400">
+          Нажмите «Копировать» и вставьте в консоль игры (клавиша ~).
+        </p>
 
-        <div className="my-3 flex flex-col gap-3 text-xs">
+        <div className="mt-4 flex flex-col gap-3 text-xs">
           {CONSOLE_PRESETS.map((item) => (
-            <div key={item.title} className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+            <div key={item.title} className="rounded-2xl border border-white/10 bg-black/35 p-3">
               <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-neutral-200">
                 <span>{item.title}</span>
                 <button
@@ -60,38 +47,49 @@ export function ConsoleGuideModal({ open, onOpenChange }: ConsoleGuideModalProps
               <code className="block break-all font-mono text-[11px] text-neutral-200">{item.code}</code>
             </div>
           ))}
-
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-            <div className="mb-1.5 font-semibold text-white">Как установить чистый поиск (MasterServers.vdf)</div>
-            <ol className="list-inside list-decimal space-y-1 text-[11px] text-neutral-300">
-              <li>Нажмите «Скачать чистый поиск (.vdf)» внизу страницы.</li>
-              <li>
-                Скопируйте файл в папку <code className="font-mono text-white">platform/config/</code> внутри вашей
-                Counter-Strike 1.6 (с заменой).
-              </li>
-              <li>Поставьте в свойствах файла галочку «Только чтение», чтобы сторонние серверы не перезаписали его.</li>
-            </ol>
-          </div>
         </div>
+      </GlassCard>
 
-        <GlassDialogFooter>
-          <GlassDialogClose>Закрыть</GlassDialogClose>
-        </GlassDialogFooter>
-      </GlassDialogContent>
-    </GlassDialog>
+      <GlassCard material="clear" className="rounded-3xl p-5 text-neutral-100">
+        <h2 className="text-base font-extrabold text-white">Чистый поиск (MasterServers.vdf)</h2>
+        <p className="mt-1 text-xs text-neutral-400">
+          Защита клиента Counter-Strike 1.6 от рекламных серверов и подмены поиска.
+        </p>
+
+        <ol className="mt-4 list-inside list-decimal space-y-2.5 text-xs text-neutral-300">
+          <li>Скачайте файл по ссылке внизу страницы («Скачать чистый поиск (.vdf)»).</li>
+          <li>
+            Скопируйте <code className="font-mono text-white">MasterServers.vdf</code> в папку{' '}
+            <code className="font-mono text-white">platform/config/</code> внутри вашей CS 1.6 с заменой.
+          </li>
+          <li>
+            В свойствах файла поставьте галочку <strong>«Только чтение»</strong>, чтобы сторонние серверы не могли его
+            перезаписать.
+          </li>
+        </ol>
+
+        <div className="mt-5">
+          <a
+            href="./MasterServers.vdf"
+            download="MasterServers.vdf"
+            className="inline-flex items-center justify-center rounded-full border border-white/30 bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            ⬇ Скачать MasterServers.vdf
+          </a>
+        </div>
+      </GlassCard>
+    </div>
   )
 }
 
-interface PulseModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+interface PulseViewProps {
   servers: ServerItem[]
   onFilterByMap: (mapName: string) => void
 }
 
-export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: PulseModalProps) {
+export function PulseView({ servers, onFilterByMap }: PulseViewProps) {
   const stats = useMemo(() => {
-    if (!open || servers.length === 0) {
+    if (servers.length === 0) {
       return { totalServers: 0, totalPlayers: 0, cleanPct: 100, topMaps: [], countries: [] }
     }
     let totalPlayers = 0
@@ -119,7 +117,7 @@ export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: Pulse
     const topMaps = Array.from(mapMap.entries())
       .map(([map, v]) => ({ map, ...v }))
       .sort((a, b) => b.players - a.players)
-      .slice(0, 6)
+      .slice(0, 8)
 
     const countries = Array.from(countryMap.entries())
       .map(([country, v]) => ({ country, ...v }))
@@ -127,99 +125,78 @@ export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: Pulse
 
     const cleanPct = Math.round(((servers.length - fakeCount) / servers.length) * 100)
     return { totalServers: servers.length, totalPlayers, cleanPct, topMaps, countries }
-  }, [open, servers])
+  }, [servers])
 
   return (
-    <GlassDialog open={open} onOpenChange={onOpenChange}>
-      <GlassDialogContent className="max-h-[88vh] max-w-lg overflow-y-auto text-neutral-100">
-        <GlassDialogTitle>Пульс CS 1.6 (СНГ сейчас)</GlassDialogTitle>
-        <GlassDialogDescription className="text-xs text-neutral-400">
-          Живая сводка по базе мониторинга. Клик по карте откроет серверы с ней.
-        </GlassDialogDescription>
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <GlassCard material="clear" className="rounded-3xl p-4 text-center">
+          <div className="text-xs text-neutral-400">Серверов в базе</div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-white">{stats.totalServers}</div>
+        </GlassCard>
+        <GlassCard material="clear" className="rounded-3xl p-4 text-center">
+          <div className="text-xs text-neutral-400">Игроков онлайн сейчас</div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-white">{stats.totalPlayers}</div>
+        </GlassCard>
+        <GlassCard material="clear" className="rounded-3xl p-4 text-center">
+          <div className="text-xs text-neutral-400">Без фейк-ботов</div>
+          <div className="mt-1 font-mono text-2xl font-extrabold text-white">{stats.cleanPct}%</div>
+        </GlassCard>
+      </div>
 
-        <div className="my-3 flex flex-col gap-3.5 text-xs">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl border border-white/10 bg-black/35 p-2.5 text-center">
-              <div className="text-[10px] text-neutral-400">Серверов</div>
-              <div className="mt-0.5 font-mono text-base font-bold text-white">{stats.totalServers}</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/35 p-2.5 text-center">
-              <div className="text-[10px] text-neutral-400">Игроков онлайн</div>
-              <div className="mt-0.5 font-mono text-base font-bold text-white">{stats.totalPlayers}</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/35 p-2.5 text-center">
-              <div className="text-[10px] text-neutral-400">Без фейк-ботов</div>
-              <div className="mt-0.5 font-mono text-base font-bold text-neutral-100">{stats.cleanPct}%</div>
-            </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <GlassCard material="clear" className="rounded-3xl p-5">
+          <div className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-400">
+            Топ карты прямо сейчас (клик — открыть серверы)
           </div>
-
-          <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-              Топ карты прямо сейчас
-            </div>
-            <div className="flex flex-col gap-2">
-              {stats.topMaps.map((item) => {
-                const pct = stats.totalPlayers > 0 ? Math.round((item.players / stats.totalPlayers) * 100) : 0
-                return (
-                  <button
-                    key={item.map}
-                    type="button"
-                    onClick={() => {
-                      onFilterByMap(item.map)
-                      onOpenChange(false)
-                    }}
-                    className="group flex flex-col gap-1 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/5"
-                  >
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-mono font-semibold text-neutral-200 group-hover:text-white">
-                        {item.map}
-                      </span>
-                      <span className="font-mono tabular-nums text-neutral-400">
-                        {item.players} игр. ({item.count} серв.) • {pct}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full bg-white/70"
-                        style={{ width: `${Math.max(4, pct)}%` }}
-                      />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-              Онлайн по странам
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {stats.countries.map((c) => (
-                <span
-                  key={c.country}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px]"
+          <div className="flex flex-col gap-2.5">
+            {stats.topMaps.map((item) => {
+              const pct = stats.totalPlayers > 0 ? Math.round((item.players / stats.totalPlayers) * 100) : 0
+              return (
+                <button
+                  key={item.map}
+                  type="button"
+                  onClick={() => onFilterByMap(item.map)}
+                  className="group flex flex-col gap-1 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/6"
                 >
-                  <span className="font-bold text-white">{c.country}</span>
-                  <span className="font-mono tabular-nums text-neutral-200">{c.players}</span>
-                  <span className="text-neutral-500">({c.count})</span>
-                </span>
-              ))}
-            </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono font-semibold text-neutral-200 group-hover:text-white">{item.map}</span>
+                    <span className="font-mono tabular-nums text-neutral-400">
+                      {item.players} игр. ({item.count} серв.) • {pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-white/75" style={{ width: `${Math.max(4, pct)}%` }} />
+                  </div>
+                </button>
+              )
+            })}
           </div>
-        </div>
+        </GlassCard>
 
-        <GlassDialogFooter>
-          <GlassDialogClose>Закрыть</GlassDialogClose>
-        </GlassDialogFooter>
-      </GlassDialogContent>
-    </GlassDialog>
+        <GlassCard material="clear" className="rounded-3xl p-5">
+          <div className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-400">
+            Онлайн по странам СНГ
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {stats.countries.map((c) => (
+              <span
+                key={c.country}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-white/5 px-3 py-2 text-xs"
+              >
+                <span className="font-bold text-white">{c.country}</span>
+                <span className="font-mono tabular-nums text-neutral-200">{c.players}</span>
+                <span className="text-neutral-500">({c.count})</span>
+              </span>
+            ))}
+          </div>
+        </GlassCard>
+      </div>
+    </div>
   )
 }
 
-interface WatchlistModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+interface WatchlistViewProps {
   watchlistNicks: string[]
   watchlistHits: WatchlistHit[]
   recentServers: RecentServerEntry[]
@@ -229,9 +206,7 @@ interface WatchlistModalProps {
   onClearRecent: () => void
 }
 
-export function WatchlistModal({
-  open,
-  onOpenChange,
+export function WatchlistView({
   watchlistNicks,
   watchlistHits,
   recentServers,
@@ -239,7 +214,7 @@ export function WatchlistModal({
   onRemoveNick,
   onSelectServer,
   onClearRecent,
-}: WatchlistModalProps) {
+}: WatchlistViewProps) {
   const [nickInput, setNickInput] = useState('')
 
   const handleSubmit = (e: FormEvent) => {
@@ -251,146 +226,126 @@ export function WatchlistModal({
   }
 
   return (
-    <GlassDialog open={open} onOpenChange={onOpenChange}>
-      <GlassDialogContent className="max-h-[88vh] max-w-lg overflow-y-auto text-neutral-100">
-        <GlassDialogTitle>Радар друзей и история</GlassDialogTitle>
-        <GlassDialogDescription className="text-xs text-neutral-400">
-          Отслеживайте ники друзей в реальном времени и быстро возвращайтесь на недавние серверы.
-        </GlassDialogDescription>
-
-        <div className="my-3 flex flex-col gap-4 text-xs">
-          {/* Friend Watchlist */}
-          <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-              Радар ников ({watchlistHits.length} в сети)
-            </div>
-
-            <form onSubmit={handleSubmit} className="mb-2.5 flex gap-2">
-              <input
-                type="text"
-                maxLength={32}
-                value={nickInput}
-                onChange={(e) => setNickInput(e.target.value)}
-                placeholder="Ник друга (мин. 2 символа)..."
-                className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/45 px-3 py-1.5 text-xs text-white outline-none focus:border-white/50"
-              />
-              <GlassButton
-                type="submit"
-                size="sm"
-                material="clear"
-                className="tactile-press shrink-0 border border-white/30 bg-white/10 font-semibold text-white"
-              >
-                Добавить
-              </GlassButton>
-            </form>
-
-            {watchlistNicks.length > 0 && (
-              <div className="mb-2.5 flex flex-wrap gap-1.5">
-                {watchlistNicks.map((n) => {
-                  const isOnline = watchlistHits.some((h) => h.watchedNick.toLowerCase() === n.toLowerCase())
-                  return (
-                    <span
-                      key={n}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${
-                        isOnline
-                          ? 'border-white/40 bg-white/15 text-white'
-                          : 'border-white/10 bg-white/5 text-neutral-300'
-                      }`}
-                    >
-                      <span>{n}</span>
-                      <button
-                        type="button"
-                        onClick={() => onRemoveNick(n)}
-                        className="text-neutral-400 hover:text-white"
-                        title="Удалить"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  )
-                })}
-              </div>
-            )}
-
-            {watchlistHits.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                {watchlistHits.map((hit, i) => (
-                  <button
-                    key={`${hit.ip}-${hit.playerName}-${i}`}
-                    type="button"
-                    onClick={() => {
-                      onSelectServer(hit.ip)
-                      onOpenChange(false)
-                    }}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-left transition hover:bg-white/15"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold text-white">
-                        ● {hit.playerName}
-                      </div>
-                      <div className="truncate text-[10px] text-neutral-300">{hit.serverName}</div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-neutral-200">{hit.map}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="text-[11px] text-neutral-500">
-                {watchlistNicks.length === 0
-                  ? 'Добавьте ники друзей — мониторинг уведомит, когда они зайдут на сервер.'
-                  : 'Никто из отслеживаемых игроков сейчас не найден в сети.'}
-              </div>
-            )}
-          </div>
-
-          {/* Recent servers */}
-          <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                Недавно заходил ({recentServers.length})
-              </span>
-              {recentServers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onClearRecent}
-                  className="text-[10px] text-neutral-500 hover:text-neutral-300"
-                >
-                  Очистить
-                </button>
-              )}
-            </div>
-            {recentServers.length === 0 ? (
-              <div className="text-[11px] text-neutral-500">
-                Нажмите «Играть» или скопируйте IP сервера, чтобы он сохранился здесь.
-              </div>
-            ) : (
-              <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto">
-                {recentServers.map((r) => (
-                  <button
-                    key={r.ip}
-                    type="button"
-                    onClick={() => {
-                      onSelectServer(r.ip)
-                      onOpenChange(false)
-                    }}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5 text-left transition hover:border-white/35 hover:bg-white/[0.06]"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold text-neutral-200">{r.name}</div>
-                      <div className="font-mono text-[10px] text-neutral-500">{r.ip}</div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-neutral-400">{r.map}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <GlassCard material="clear" className="rounded-3xl p-5 text-xs text-neutral-100">
+        <div className="mb-1 text-base font-extrabold text-white">Радар друзей</div>
+        <div className="mb-3 text-neutral-400">
+          Отслеживайте ники друзей в сети ({watchlistHits.length} сейчас онлайн).
         </div>
 
-        <GlassDialogFooter>
-          <GlassDialogClose>Закрыть</GlassDialogClose>
-        </GlassDialogFooter>
-      </GlassDialogContent>
-    </GlassDialog>
+        <form onSubmit={handleSubmit} className="mb-3 flex gap-2">
+          <input
+            type="text"
+            maxLength={32}
+            value={nickInput}
+            onChange={(e) => setNickInput(e.target.value)}
+            placeholder="Ник друга (мин. 2 символа)..."
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-white/50"
+          />
+          <GlassButton
+            type="submit"
+            size="sm"
+            material="clear"
+            className="tactile-press shrink-0 border border-white/30 bg-white/10 font-semibold text-white"
+          >
+            Добавить
+          </GlassButton>
+        </form>
+
+        {watchlistNicks.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {watchlistNicks.map((n) => {
+              const isOnline = watchlistHits.some((h) => h.watchedNick.toLowerCase() === n.toLowerCase())
+              return (
+                <span
+                  key={n}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${
+                    isOnline
+                      ? 'border-white/40 bg-white/15 text-white'
+                      : 'border-white/10 bg-white/5 text-neutral-300'
+                  }`}
+                >
+                  <span>{n}</span>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveNick(n)}
+                    className="text-neutral-400 hover:text-white"
+                    title="Удалить"
+                  >
+                    ×
+                  </button>
+                </span>
+              )
+            })}
+          </div>
+        )}
+
+        {watchlistHits.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            {watchlistHits.map((hit, i) => (
+              <button
+                key={`${hit.ip}-${hit.playerName}-${i}`}
+                type="button"
+                onClick={() => onSelectServer(hit.ip)}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-left transition hover:bg-white/15"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-white">● {hit.playerName}</div>
+                  <div className="truncate text-[10px] text-neutral-300">{hit.serverName}</div>
+                </div>
+                <span className="shrink-0 font-mono text-[10px] text-neutral-200">{hit.map}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="text-[11px] text-neutral-500">
+            {watchlistNicks.length === 0
+              ? 'Добавьте ники друзей — мониторинг уведомит, когда они зайдут на сервер.'
+              : 'Никто из отслеживаемых игроков сейчас не найден в сети.'}
+          </div>
+        )}
+      </GlassCard>
+
+      <GlassCard material="clear" className="rounded-3xl p-5 text-xs text-neutral-100">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <div className="text-base font-extrabold text-white">Недавно заходил</div>
+            <div className="text-neutral-400">История последних подключений ({recentServers.length})</div>
+          </div>
+          {recentServers.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearRecent}
+              className="text-[11px] text-neutral-400 hover:text-white"
+            >
+              Очистить
+            </button>
+          )}
+        </div>
+
+        {recentServers.length === 0 ? (
+          <div className="text-[11px] text-neutral-500">
+            Нажмите ▶ в таблице, «Подключиться» или скопируйте IP сервера, чтобы он сохранился здесь.
+          </div>
+        ) : (
+          <div className="flex max-h-80 flex-col gap-1.5 overflow-y-auto">
+            {recentServers.map((r) => (
+              <button
+                key={r.ip}
+                type="button"
+                onClick={() => onSelectServer(r.ip)}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2 text-left transition hover:border-white/35 hover:bg-white/[0.06]"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-neutral-200">{r.name}</div>
+                  <div className="font-mono text-[10px] text-neutral-500">{r.ip}</div>
+                </div>
+                <span className="shrink-0 font-mono text-[10px] text-neutral-400">{r.map}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </GlassCard>
+    </div>
   )
 }

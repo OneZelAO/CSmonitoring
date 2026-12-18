@@ -6,10 +6,15 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
 } from 'react'
 import {
+  GlassActionButton,
+  GlassBadge,
   GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassCard,
   GlassCounter,
   GlassStyles,
   GlassTabs,
@@ -24,13 +29,16 @@ import {
   GlassDialogFooter,
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
+import {
+  GlassPopover,
+  GlassPopoverContent,
+  GlassPopoverTrigger,
+} from '@/components/liquid-glass/glass-popover'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
-import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { scoreServer, type BotStatus, type ServerItem } from './search'
-import { ConsoleGuideModal, PulseModal, WatchlistModal } from './components/ExtraModals'
-import { GlassPopover } from './components/GlassPopover'
+import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
 import {
   QUICK_PRESETS,
   buildAddServerIssueUrl,
@@ -53,6 +61,7 @@ type CountryTab = 'ALL' | 'FAV' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
 type SortMode = 'random' | 'players' | 'slots'
 type SettingsTab = 'filters' | 'performance'
 type HideBotsMode = 'off' | 'fake_only' | 'fake_and_possible'
+type ActivePage = 'servers' | 'pulse' | 'friends' | 'guide'
 
 interface MonitorSettings {
   sortBy: SortMode
@@ -409,11 +418,9 @@ function ServerInspectorContent({
   onFilterMap,
   onToggleTag,
 }: InspectorContentProps) {
-  const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
 
   useEffect(() => {
-    setConnectState('idle')
     setCopyState('idle')
   }, [srv.ip])
 
@@ -422,37 +429,12 @@ function ServerInspectorContent({
   const isFull = isOnline && srv.players >= srv.max_players
   const isTop = isOnline && !isFull && pct >= 80
 
-  const handleConnect = (e: MouseEvent<HTMLButtonElement>) => {
-    if (connectState !== 'idle') return
-    setConnectState('pending')
-    const url = `steam://connect/${encodeURIComponent(srv.ip)}`
-    const reduced = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    if (reduced) {
-      onRecordRecent(srv)
-      window.location.href = url
-      setConnectState('success')
-      toast.success({ title: 'Подключение через Steam', description: srv.ip })
-      window.setTimeout(() => setConnectState('idle'), 1200)
-      return
-    }
-
+  const handleActionConnect = async () => {
     onRecordRecent(srv)
-    const started = sweepPage({
-      ...sweepFrom(e.currentTarget, 'bottom'),
-      colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
-      work: new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
-      change: () => {
-        setConnectState('success')
-      },
-    })
-
-    window.setTimeout(() => {
-      window.location.href = url
-      if (!started) setConnectState('success')
-      toast.success({ title: 'Подключение через Steam', description: srv.ip })
-      window.setTimeout(() => setConnectState('idle'), 1200)
-    }, 400)
+    const url = `steam://connect/${encodeURIComponent(srv.ip)}`
+    await new Promise<void>((resolve) => window.setTimeout(resolve, reduceMotion ? 60 : 280))
+    window.location.href = url
+    toast.success({ title: 'Подключение через Steam', description: srv.ip })
   }
 
   const handleCopy = async () => {
@@ -488,15 +470,12 @@ function ServerInspectorContent({
             <span className="bot-pill bot-pill-demo">Демо HLTV</span>
           )}
           {(isFull || isTop) && getBotStatus(srv) !== 'fake' && (
-            <span
-              className={`css-glass-badge ${
-                isFull
-                  ? 'bg-[#FF453A] text-white'
-                  : 'border border-white/35 bg-white/85 text-neutral-950'
-              }`}
+            <GlassBadge
+              className={isFull ? 'bg-[#FF453A] text-white' : 'bg-white/85 text-neutral-950'}
+              speed={0.35}
             >
               {isFull ? 'FULL' : 'TOP'}
-            </span>
+            </GlassBadge>
           )}
           <button
             type="button"
@@ -664,29 +643,38 @@ function ServerInspectorContent({
         )}
       </div>
 
-      {/* Connect + Copy (Primary CTA right below Players) */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={handleConnect}
-          className={`css-glass-btn ${
-            connectState === 'success' ? 'css-glass-btn-success' : 'css-glass-btn-accent'
+      {/* Connect + Copy (Official GlassActionButton + GlassButton) */}
+      <div className="grid grid-cols-[1.25fr_1fr] items-center gap-2.5">
+        <GlassActionButton
+          material="clear"
+          size="md"
+          pendingLabel="Запуск..."
+          successLabel="Готово"
+          resetAfter={1600}
+          resetKey={srv.ip}
+          onAction={handleActionConnect}
+          sweep={
+            reduceMotion
+              ? undefined
+              : {
+                  colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
+                }
+          }
+          className="w-full justify-center text-white"
+        >
+          Подключиться
+        </GlassActionButton>
+
+        <GlassButton
+          size="md"
+          material="clear"
+          onClick={() => void handleCopy()}
+          className={`w-full justify-center ${
+            copyState === 'success' ? 'border border-white/50 bg-white/20 text-white' : 'text-neutral-200'
           }`}
         >
-          {connectState === 'pending'
-            ? 'Запуск Steam...'
-            : connectState === 'success'
-              ? '✓ Готово!'
-              : 'Подключиться →'}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void handleCopy()}
-          className={`css-glass-btn ${copyState === 'success' ? 'css-glass-btn-success' : ''}`}
-        >
-          {copyState === 'success' ? '✓ Скопировано!' : 'Копировать'}
-        </button>
+          {copyState === 'success' ? '✓ Скопировано' : 'Копировать'}
+        </GlassButton>
       </div>
 
       {/* Secondary: Similar Servers + Share / Admin */}
@@ -714,10 +702,8 @@ function ServerInspectorContent({
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="css-glass-pill-group">
-          <button
-            type="button"
-            className="css-glass-pill-item"
+        <GlassButtonGroup size="sm" material="clear" aria-label="Действия сервера">
+          <GlassButtonGroupItem
             onClick={() => {
               const shareUrl = `${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(srv.ip)}`
               void navigator.clipboard?.writeText(shareUrl).catch(() => {})
@@ -725,12 +711,12 @@ function ServerInspectorContent({
             }}
           >
             🔗 Поделиться
-          </button>
-          <span className="css-glass-pill-sep" aria-hidden="true" />
-          <button type="button" className="css-glass-pill-item" onClick={() => onOpenEmbed(srv)}>
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+          <GlassButtonGroupItem onClick={() => onOpenEmbed(srv)}>
             🏷 Админу
-          </button>
-        </div>
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>
     </div>
   )
@@ -757,14 +743,13 @@ export default function App() {
   const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(loadRecentServers)
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
   const [activePreset, setActivePreset] = useState<PresetId | null>(null)
-  const [guideOpen, setGuideOpen] = useState(false)
-  const [pulseOpen, setPulseOpen] = useState(false)
-  const [watchlistOpen, setWatchlistOpen] = useState(false)
-  const [openPopover, setOpenPopover] = useState<'more' | 'presets' | 'bots' | null>(null)
+  const [activePage, setActivePage] = useState<ActivePage>('servers')
+  const [modesOpen, setModesOpen] = useState(false)
+  const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
 
-  const toolbarRef = useRef<HTMLElement | null>(null)
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
 
   const fetchServersBase = useCallback(async (showToastMsg = false) => {
     setRefreshing(true)
@@ -1022,7 +1007,7 @@ export default function App() {
       }
 
       if (isEditableTarget(e.target)) return
-      if (settingsOpen || mobileInspectorOpen || guideOpen || pulseOpen || watchlistOpen) return
+      if (settingsOpen || mobileInspectorOpen || activePage !== 'servers') return
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       if (e.key === '/') {
@@ -1078,7 +1063,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [visibleMatches, selectedMatch, settingsOpen, mobileInspectorOpen, guideOpen, pulseOpen, watchlistOpen])
+  }, [visibleMatches, selectedMatch, settingsOpen, mobileInspectorOpen, activePage])
 
   const toggleChip = useCallback((chipQuery: string) => {
     setQuery((prev) => {
@@ -1133,10 +1118,10 @@ export default function App() {
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 px-3 pt-4 pb-8 sm:px-5">
-        {/* 1. Clean 2-Row Glass Toolbar */}
-        <header ref={toolbarRef} className="glass-toolbar rounded-3xl p-3 sm:p-3.5">
-          {/* Row 1: Brand + Search + 3 primary actions */}
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 px-3 pt-4 pb-24 sm:px-5">
+        {/* 1. Top Official GlassCard Toolbar */}
+        <GlassCard material="clear" className="rounded-3xl p-3 sm:p-3.5">
+          {/* Row 1: Brand + Search + Mix + Settings */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
@@ -1153,13 +1138,16 @@ export default function App() {
             </div>
 
             <div className="flex w-full items-center gap-2 lg:w-auto lg:min-w-[380px] lg:flex-1 lg:max-w-[520px]">
-              <div className="min-w-0 flex-1">
+              <div ref={toolbarRef} className="min-w-0 flex-1">
                 <GlassInput
                   size="md"
                   material="clear"
                   start={<SearchIcon />}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    if (activePage !== 'servers') setActivePage('servers')
+                  }}
                   clearLabel="Очистить"
                   placeholder="Поиск ( / ): паблик, @ник_друга, de_dust2, IP..."
                   className="w-full text-white placeholder:text-neutral-500"
@@ -1168,9 +1156,10 @@ export default function App() {
               <GlassButton
                 size="md"
                 material="clear"
-                className="tactile-press shrink-0 border border-white/25 bg-white/10 text-white"
+                className="shrink-0 text-white"
                 onClick={() => {
                   setSessionSeed(Math.floor(Math.random() * 0xffffffff))
+                  if (activePage !== 'servers') setActivePage('servers')
                   toast.success({ title: 'Список перемешан' })
                 }}
                 title="Перемешать список серверов"
@@ -1180,143 +1169,155 @@ export default function App() {
               <GlassButton
                 size="md"
                 material="clear"
-                className={`tactile-press shrink-0 ${
-                  watchlistHits.length > 0 ? 'border border-white/35 bg-white/15 text-white' : 'text-neutral-200'
-                }`}
-                onClick={() => setWatchlistOpen(true)}
-                title="Радар друзей и история подключений"
-              >
-                👥{watchlistHits.length > 0 ? ` ${watchlistHits.length}` : ''}
-              </GlassButton>
-              <GlassButton
-                size="md"
-                material="clear"
-                className={`tactile-press shrink-0 ${
+                className={`shrink-0 ${
                   settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
                     ? 'border border-white/40 bg-white/15 text-white'
                     : 'text-neutral-200'
                 }`}
                 onClick={() => setSettingsOpen(true)}
-                title="Настройки, фильтры и инструменты"
+                title="Настройки, страна и фильтры"
               >
                 ⚙
               </GlassButton>
             </div>
           </div>
 
-          {/* Row 2: Open Presets Strip (instead of country tabs) + Modes Popover */}
-          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/8 pt-2.5">
-            <div className="chips-scroll flex-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setActivePreset(null)
-                  if (countryTab === 'FAV') setCountryTab('ALL')
-                  if (window.location.hash.startsWith('#preset=')) {
-                    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                  }
-                }}
-                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                  activePreset === null && countryTab !== 'FAV'
-                    ? 'border-white/45 bg-white/16 text-white'
-                    : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
-                }`}
-              >
-                Все
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActivePreset(null)
-                  setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
-                }}
-                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                  countryTab === 'FAV'
-                    ? 'border-white/45 bg-white/16 text-white'
-                    : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
-                }`}
-              >
-                ⭐ Избранное
-              </button>
-              {QUICK_PRESETS.map((preset) => {
-                const isAct = activePreset === preset.id
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    title={preset.description}
-                    onClick={() => {
-                      if (countryTab === 'FAV') setCountryTab('ALL')
-                      const next = isAct ? null : preset.id
-                      setActivePreset(next)
-                      if (next) {
-                        window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
-                      } else if (window.location.hash.startsWith('#preset=')) {
-                        window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                      }
-                    }}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                      isAct
-                        ? 'border-white/45 bg-white/16 text-white'
-                        : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            <GlassPopover
-              open={openPopover === 'more'}
-              onOpenChange={(isOpen) => setOpenPopover(isOpen ? 'more' : null)}
-              width={235}
-              align="end"
-              trigger={({ ref, onClick }) => {
-                const activeModes = ALL_MODE_CHIPS.filter((c) => query.toLowerCase().includes(c.query)).length
-                return (
-                  <button
-                    ref={ref}
-                    type="button"
-                    onClick={onClick}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                      activeModes > 0
-                        ? 'border-white/45 bg-white/16 text-white'
-                        : 'border-white/12 bg-white/[0.04] text-neutral-300 hover:border-white/25 hover:text-white'
-                    }`}
-                  >
-                    🎛 Режимы{activeModes > 0 ? ` (${activeModes})` : ''} ▾
-                  </button>
-                )
-              }}
-            >
-              <div className="flex flex-col gap-1">
-                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                  Режимы игры
-                </div>
-                {ALL_MODE_CHIPS.map((chip) => {
-                  const activeChip = query.toLowerCase().includes(chip.query)
+          {/* Row 2: Open Presets Strip + Official GlassPopover for Modes */}
+          {activePage === 'servers' && (
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/8 pt-2.5">
+              <div className="chips-scroll flex-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(null)
+                    if (countryTab === 'FAV') setCountryTab('ALL')
+                    if (window.location.hash.startsWith('#preset=')) {
+                      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                    }
+                  }}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                    activePreset === null && countryTab !== 'FAV'
+                      ? 'border-white/45 bg-white/16 text-white'
+                      : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  Все
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(null)
+                    setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
+                  }}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                    countryTab === 'FAV'
+                      ? 'border-white/45 bg-white/16 text-white'
+                      : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  ⭐ Избранное
+                </button>
+                {QUICK_PRESETS.map((preset) => {
+                  const isAct = activePreset === preset.id
                   return (
                     <button
-                      key={chip.query}
+                      key={preset.id}
                       type="button"
+                      title={preset.description}
                       onClick={() => {
-                        toggleChip(chip.query)
-                        setOpenPopover(null)
+                        if (countryTab === 'FAV') setCountryTab('ALL')
+                        const next = isAct ? null : preset.id
+                        setActivePreset(next)
+                        if (next) {
+                          window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
+                        } else if (window.location.hash.startsWith('#preset=')) {
+                          window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                        }
                       }}
-                      className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
-                        activeChip ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/8'
+                      className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                        isAct
+                          ? 'border-white/45 bg-white/16 text-white'
+                          : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
                       }`}
                     >
-                      <span>{chip.label}</span>
-                      {activeChip && <span className="text-[10px] text-neutral-300">✓</span>}
+                      {preset.label}
                     </button>
                   )
                 })}
               </div>
-            </GlassPopover>
-          </div>
-        </header>
+
+              <GlassPopover open={modesOpen} onOpenChange={setModesOpen} from="top">
+                <GlassPopoverTrigger className="h-8 px-3 text-[11px]">
+                  {(() => {
+                    const activeModes = ALL_MODE_CHIPS.filter((c) => query.toLowerCase().includes(c.query)).length
+                    return `🎛 Режимы${activeModes > 0 ? ` (${activeModes})` : ''} ▾`
+                  })()}
+                </GlassPopoverTrigger>
+                <GlassPopoverContent over="edge" side="bottom" align="end" className="w-60 p-3">
+                  <div className="flex flex-col gap-1">
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Режимы игры
+                    </div>
+                    {ALL_MODE_CHIPS.map((chip) => {
+                      const activeChip = query.toLowerCase().includes(chip.query)
+                      return (
+                        <button
+                          key={chip.query}
+                          type="button"
+                          onClick={() => {
+                            toggleChip(chip.query)
+                            setModesOpen(false)
+                          }}
+                          className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
+                            activeChip ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/10'
+                          }`}
+                        >
+                          <span>{chip.label}</span>
+                          {activeChip && <span className="text-[10px] text-neutral-300">✓</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </GlassPopoverContent>
+              </GlassPopover>
+            </div>
+          )}
+        </GlassCard>
+
+        {activePage === 'pulse' ? (
+          <PulseView
+            servers={servers}
+            onFilterByMap={(mapName) => {
+              setQuery(mapName)
+              setActivePage('servers')
+            }}
+          />
+        ) : activePage === 'friends' ? (
+          <WatchlistView
+            watchlistNicks={watchlistNicks}
+            watchlistHits={watchlistHits}
+            recentServers={recentServers}
+            onAddNick={(n) =>
+              setWatchlistNicks((prev) =>
+                prev.some((x) => x.toLowerCase() === n.toLowerCase()) ? prev : [...prev, n],
+              )
+            }
+            onRemoveNick={(n) => setWatchlistNicks((prev) => prev.filter((x) => x !== n))}
+            onSelectServer={(ip) => {
+              handleSelectServer(ip)
+              setActivePage('servers')
+            }}
+            onClearRecent={() => {
+              setRecentServers([])
+              try {
+                localStorage.removeItem('csmon:v1:recent')
+              } catch {}
+            }}
+          />
+        ) : activePage === 'guide' ? (
+          <GuideView />
+        ) : (
+          <>
 
         {/* Active click-filter bar (shows only when country or query filter is active) */}
         {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
@@ -1386,38 +1387,27 @@ export default function App() {
                   <span className="max-[900px]:hidden">Карта</span>
                   <span className="text-right">Онлайн</span>
                   <span />
-                  <GlassPopover
-                    open={openPopover === 'bots'}
-                    onOpenChange={(isOpen) => setOpenPopover(isOpen ? 'bots' : null)}
-                    width={245}
-                    align="end"
-                    trigger={({ ref, onClick }) => (
-                      <button
-                        ref={ref}
-                        type="button"
-                        onClick={onClick}
-                        title="Расшифровка индикаторов ботов"
-                        className="mx-auto flex h-4 w-4 items-center justify-center rounded-full border border-white/20 bg-white/5 text-[9px] font-bold text-neutral-300 hover:border-white/45 hover:text-white"
-                      >
-                        ?
-                      </button>
-                    )}
-                  >
-                    <div className="flex flex-col gap-2 p-1 text-[11px]">
-                      <div className="font-bold text-white">Индикаторы ботов</div>
-                      <div className="flex items-center gap-2">
-                        <span className="bot-dot shrink-0" style={{ backgroundColor: '#3fb950' }} />
-                        <span className="text-[#7ee787]">Демо (HLTV) — служебный бот записи демо</span>
+                  <GlassPopover open={botsHelpOpen} onOpenChange={setBotsHelpOpen} from="top">
+                    <GlassPopoverTrigger className="mx-auto h-5 w-5 min-w-0 px-0 text-[10px] font-bold">
+                      ?
+                    </GlassPopoverTrigger>
+                    <GlassPopoverContent over="edge" side="bottom" align="end" className="w-64 p-3">
+                      <div className="flex flex-col gap-2 text-[11px]">
+                        <div className="font-bold text-white">Индикаторы ботов</div>
+                        <div className="flex items-center gap-2">
+                          <span className="bot-dot shrink-0" style={{ backgroundColor: '#3fb950' }} />
+                          <span className="text-[#7ee787]">Демо (HLTV) — служебный бот записи демо</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="bot-dot shrink-0" style={{ backgroundColor: '#d29922' }} />
+                          <span className="text-[#f2cc60]">Возможны боты — часть игроков похожа на ботов</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="bot-dot shrink-0" style={{ backgroundColor: '#f85149' }} />
+                          <span className="text-[#ffa198]">Фейк-онлайн — поддельный онлайн</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="bot-dot shrink-0" style={{ backgroundColor: '#d29922' }} />
-                        <span className="text-[#f2cc60]">Возможны боты — часть игроков похожа на ботов</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="bot-dot shrink-0" style={{ backgroundColor: '#f85149' }} />
-                        <span className="text-[#ffa198]">Фейк-онлайн — поддельный онлайн</span>
-                      </div>
-                    </div>
+                    </GlassPopoverContent>
                   </GlassPopover>
                 </div>
 
@@ -1453,9 +1443,12 @@ export default function App() {
               )}
             </div>
 
-            {/* Right: Sticky Inspector Pane (Desktop >= 900px) */}
+            {/* Right: Sticky Official GlassCard Inspector Pane (Desktop >= 900px) */}
             {selectedMatch && (
-              <aside className="inspector-pane hidden rounded-3xl p-4 min-[900px]:block">
+              <GlassCard
+                material="clear"
+                className="sticky top-4 hidden rounded-3xl p-4 min-[900px]:block"
+              >
                 <ServerInspectorContent
                   srv={selectedMatch.srv}
                   matchedTags={selectedMatch.matchedTags}
@@ -1471,9 +1464,11 @@ export default function App() {
                   onFilterMap={handleFilterMap}
                   onToggleTag={toggleChip}
                 />
-              </aside>
+              </GlassCard>
             )}
           </div>
+        )}
+          </>
         )}
 
         <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4 text-center text-xs text-neutral-500">
@@ -1495,20 +1490,6 @@ export default function App() {
           >
             Скачать чистый поиск (.vdf)
           </a>
-          <button
-            type="button"
-            onClick={() => setPulseOpen(true)}
-            className="border-b border-dashed border-neutral-600 text-neutral-400 hover:border-white hover:text-white"
-          >
-            📊 Пульс CS 1.6
-          </button>
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="border-b border-dashed border-neutral-600 text-neutral-400 hover:border-white hover:text-white"
-          >
-            📖 Гайд и консоль
-          </button>
           <a
             href={buildAddServerIssueUrl()}
             target="_blank"
@@ -1519,6 +1500,32 @@ export default function App() {
           </a>
         </footer>
       </div>
+
+      {/* Floating Bottom GlassDock Navigation */}
+      <nav
+        aria-label="Основная навигация"
+        className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center px-3"
+      >
+        <div className="pointer-events-auto rounded-full shadow-[0_14px_40px_rgba(0,0,0,0.6)]">
+          <GlassTabs
+            aria-label="Разделы мониторинга"
+            size="sm"
+            options={[
+              { value: 'servers', label: '🎮 Серверы' },
+              { value: 'pulse', label: '📊 Пульс' },
+              {
+                value: 'friends',
+                label: watchlistHits.length > 0 ? `👥 Друзья (${watchlistHits.length})` : '👥 Друзья',
+              },
+              { value: 'guide', label: '📖 Гайд' },
+            ]}
+            value={activePage}
+            onValueChange={setActivePage}
+            highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
+            className="text-neutral-300"
+          />
+        </div>
+      </nav>
 
       {/* Mobile / Steam Overlay Inspector Drawer (< 900px) */}
       <GlassDialog open={mobileInspectorOpen && Boolean(selectedMatch)} onOpenChange={setMobileInspectorOpen}>
@@ -1712,7 +1719,7 @@ export default function App() {
                   className="tactile-press justify-center text-neutral-200"
                   onClick={() => {
                     setSettingsOpen(false)
-                    setPulseOpen(true)
+                    setActivePage('pulse')
                   }}
                 >
                   📊 Пульс
@@ -1723,7 +1730,7 @@ export default function App() {
                   className="tactile-press justify-center text-neutral-200"
                   onClick={() => {
                     setSettingsOpen(false)
-                    setGuideOpen(true)
+                    setActivePage('guide')
                   }}
                 >
                   📖 Гайд
@@ -1799,36 +1806,6 @@ export default function App() {
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
-
-      <ConsoleGuideModal open={guideOpen} onOpenChange={setGuideOpen} />
-
-      <PulseModal
-        open={pulseOpen}
-        onOpenChange={setPulseOpen}
-        servers={servers}
-        onFilterByMap={(mapName) => setQuery(mapName)}
-      />
-
-      <WatchlistModal
-        open={watchlistOpen}
-        onOpenChange={setWatchlistOpen}
-        watchlistNicks={watchlistNicks}
-        watchlistHits={watchlistHits}
-        recentServers={recentServers}
-        onAddNick={(n) =>
-          setWatchlistNicks((prev) =>
-            prev.some((x) => x.toLowerCase() === n.toLowerCase()) ? prev : [...prev, n],
-          )
-        }
-        onRemoveNick={(n) => setWatchlistNicks((prev) => prev.filter((x) => x !== n))}
-        onSelectServer={handleSelectServer}
-        onClearRecent={() => {
-          setRecentServers([])
-          try {
-            localStorage.removeItem('csmon:v1:recent')
-          } catch {}
-        }}
-      />
     </div>
   )
 }

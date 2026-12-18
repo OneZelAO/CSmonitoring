@@ -659,11 +659,8 @@ export default function App() {
   const [modesOpen, setModesOpen] = useState(false)
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [isTurbo, setIsTurbo] = useState(false)
-  const [introPhase, setIntroPhase] = useState<'hero' | 'compact'>(() =>
-    window.matchMedia('(max-width: 820px), (max-height: 650px), (prefers-reduced-motion: reduce)').matches ||
-    window.location.hash.startsWith('#server=')
-      ? 'compact'
-      : 'hero',
+  const [hasInteracted, setHasInteracted] = useState<boolean>(() =>
+    window.location.hash.startsWith('#server=') || window.location.hash.startsWith('#preset='),
   )
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
@@ -678,12 +675,6 @@ export default function App() {
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
-
-  useEffect(() => {
-    if (introPhase === 'compact') return
-    const timer = window.setTimeout(() => setIntroPhase('compact'), 780)
-    return () => window.clearTimeout(timer)
-  }, [introPhase])
 
   const effectiveReduceMotion = settings.reduceMotion || isTurbo
 
@@ -1054,7 +1045,7 @@ export default function App() {
     const pick = finalPool[Math.floor(Math.random() * finalPool.length)].srv
 
     const applyPick = () => {
-      setIntroPhase('compact')
+      setHasInteracted(true)
       setSelectedIp(pick.ip)
       if (activePage !== 'servers') setActivePage('servers')
       if (window.innerWidth < 900) setMobileInspectorOpen(true)
@@ -1086,7 +1077,12 @@ export default function App() {
     }, 520)
   }, [matches, activePage, selectedIp, effectiveReduceMotion])
 
-  const isHeroIntro = introPhase === 'hero' && activePage === 'servers' && !effectiveReduceMotion
+  const isStartScreen =
+    activePage === 'servers' &&
+    !hasInteracted &&
+    !query.trim() &&
+    activePreset === null &&
+    countryTab === 'ALL'
 
   return (
     <div className={effectiveReduceMotion ? 'reduce-motion' : ''}>
@@ -1104,7 +1100,7 @@ export default function App() {
             material="clear"
             className="text-neutral-300"
             onClick={() => {
-              setIntroPhase('compact')
+              setHasInteracted(true)
               setSessionSeed(Math.floor(Math.random() * 0xffffffff))
               if (activePage !== 'servers') setActivePage('servers')
               toast.success({ title: 'Список перемешан' })
@@ -1128,10 +1124,10 @@ export default function App() {
           </GlassButton>
         </div>
 
-        {/* 1. Floating Search-First Hero (NO outer box, exact mockup layout) */}
+        {/* 1. Floating Search-First Hero (Centered Start Screen -> Top Bar on Action) */}
         <div
-          className={`flex flex-col items-center gap-3 transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
-            isHeroIntro ? 'translate-y-[22vh] scale-[1.04]' : 'translate-y-0 scale-100'
+          className={`flex flex-col items-center gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isStartScreen ? 'my-auto pb-12' : ''
           }`}
         >
           {/* Centered Search Pill + Random Server Button */}
@@ -1151,8 +1147,9 @@ export default function App() {
                 type="text"
                 value={query}
                 onChange={(e) => {
-                  setIntroPhase('compact')
-                  setQuery(e.target.value)
+                  const val = e.target.value
+                  setQuery(val)
+                  if (val.trim()) setHasInteracted(true)
                   if (activePage !== 'servers') setActivePage('servers')
                 }}
                 placeholder="Впиши название, карту, режим или @ник_друга..."
@@ -1162,7 +1159,12 @@ export default function App() {
                 <button
                   type="button"
                   aria-label="Очистить"
-                  onClick={() => setQuery('')}
+                  onClick={() => {
+                    setQuery('')
+                    if (activePreset === null && countryTab === 'ALL') {
+                      setHasInteracted(false)
+                    }
+                  }}
                   className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs text-neutral-200 hover:bg-white/30 hover:text-white"
                 >
                   ×
@@ -1195,7 +1197,7 @@ export default function App() {
                 key={hint.label}
                 type="button"
                 onClick={() => {
-                  setIntroPhase('compact')
+                  setHasInteracted(true)
                   if (activePage !== 'servers') setActivePage('servers')
                   if (hint.focusOnly) {
                     setQuery('@')
@@ -1211,12 +1213,13 @@ export default function App() {
             ))}
           </div>
 
-          {/* Centered Mode Pills (Active = Solid White Pill like Mockup) */}
+          {/* Centered Mode Pills */}
           {activePage === 'servers' && (
             <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
+                  setHasInteracted(true)
                   setActivePreset(null)
                   if (countryTab === 'FAV') setCountryTab('ALL')
                   if (window.location.hash.startsWith('#preset=')) {
@@ -1224,7 +1227,7 @@ export default function App() {
                   }
                 }}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  activePreset === null && countryTab !== 'FAV'
+                  !isStartScreen && activePreset === null && countryTab !== 'FAV'
                     ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
                 }`}
@@ -1245,6 +1248,7 @@ export default function App() {
                     key={pill.id}
                     type="button"
                     onClick={() => {
+                      setHasInteracted(true)
                       if (countryTab === 'FAV') setCountryTab('ALL')
                       const next = isAct ? null : pill.id
                       setActivePreset(next)
@@ -1267,6 +1271,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
+                  setHasInteracted(true)
                   setActivePreset(null)
                   setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
                 }}
@@ -1297,6 +1302,7 @@ export default function App() {
                           key={chip.query}
                           type="button"
                           onClick={() => {
+                            setHasInteracted(true)
                             toggleChip(chip.query)
                             setModesOpen(false)
                           }}
@@ -1314,13 +1320,20 @@ export default function App() {
               </GlassPopover>
             </div>
           )}
+
+          {/* Honest Random caption visible right on the Start Screen too */}
+          {activePage === 'servers' && (
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-neutral-400">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/75" />
+                <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
+              </span>
+            </div>
+          )}
         </div>
 
-        <div
-          className={`flex flex-col gap-3 transition-[transform,opacity] duration-500 ease-out ${
-            isHeroIntro ? 'pointer-events-none translate-y-6 opacity-0' : 'translate-y-0 opacity-100'
-          }`}
-        >
+        {!isStartScreen && (
+        <div className="flex flex-col gap-3">
 
         {activePage === 'pulse' ? (
           <PulseView
@@ -1357,37 +1370,31 @@ export default function App() {
         ) : (
           <>
 
-        {/* Honest Random Status (Centered like mockup) */}
-        <div className="flex flex-wrap items-center justify-center gap-2 px-1 text-[11px]">
-          <span className="inline-flex items-center gap-1.5 text-neutral-400">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/75" />
-            <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
-          </span>
-          {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {countryTab !== 'ALL' && countryTab !== 'FAV' && (
-                <button
-                  type="button"
-                  onClick={() => setCountryTab('ALL')}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
-                >
-                  <span>Страна: {countryTab}</span>
-                  <span className="text-neutral-400">×</span>
-                </button>
-              )}
-              {query.trim() && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
-                >
-                  <span>Поиск: {query.trim()}</span>
-                  <span className="text-neutral-400">×</span>
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
+        {/* Active Click-Filter Bar (only when country or query filter is active) */}
+        {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
+          <div className="flex flex-wrap items-center justify-center gap-1.5 px-1 text-[11px]">
+            {countryTab !== 'ALL' && countryTab !== 'FAV' && (
+              <button
+                type="button"
+                onClick={() => setCountryTab('ALL')}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+              >
+                <span>Страна: {countryTab}</span>
+                <span className="text-neutral-400">×</span>
+              </button>
+            )}
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+              >
+                <span>Поиск: {query.trim()}</span>
+                <span className="text-neutral-400">×</span>
+              </button>
+            )}
+          </div>
+        ) : null}
 
         {/* 2. Master-Detail Split-View (immediately visible above the fold) */}
         {matches.length === 0 ? (
@@ -1517,6 +1524,7 @@ export default function App() {
           </>
         )}
         </div>
+        )}
 
         <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4 text-center text-xs text-neutral-500">
           {loadError ? (

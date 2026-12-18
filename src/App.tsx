@@ -167,6 +167,34 @@ function formatTimeHHMM(isoStr?: string): string {
   return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 }
 
+function formatFullDateTime(isoStr?: string): string {
+  if (!isoStr) return 'Нет данных о времени обновления'
+  const d = new Date(isoStr)
+  if (Number.isNaN(d.getTime())) return 'Нет данных о времени обновления'
+  return d.toLocaleString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+}
+
+function formatRelativeAge(isoStr?: string, nowMs = Date.now()): string {
+  if (!isoStr) return ''
+  const d = new Date(isoStr)
+  if (Number.isNaN(d.getTime())) return ''
+  const diffSec = Math.max(0, Math.floor((nowMs - d.getTime()) / 1000))
+  if (diffSec < 60) return 'только что'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin} мин назад`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `${diffHours} ч назад`
+  const diffDays = Math.floor(diffHours / 24)
+  return `${diffDays} дн назад`
+}
+
 function matchesCountryTab(country: string, tab: CountryTab, ip: string, favSet: Set<string>): boolean {
   if (tab === 'ALL') return true
   if (tab === 'FAV') return favSet.has(ip)
@@ -629,6 +657,7 @@ function ServerInspectorContent({
 export default function App() {
   const [servers, setServers] = useState<ServerItem[]>([])
   const [updatedAt, setUpdatedAt] = useState<string>('')
+  const [nowTick, setNowTick] = useState<number>(() => Date.now())
   const [loadError, setLoadError] = useState<string>('')
   const [refreshing, setRefreshing] = useState(false)
 
@@ -675,12 +704,36 @@ export default function App() {
     setRefreshing(true)
     try {
       const base = import.meta.env.BASE_URL || './'
-      const r = await fetch(`${base}servers.json?t=${Date.now()}`, { cache: 'no-store' })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      const data = await r.json()
+      const ts = Date.now()
+      const urls = [
+        `https://raw.githubusercontent.com/OneZelAO/CSmonitoring/main/servers.json?t=${ts}`,
+        `${base}servers.json?t=${ts}`,
+      ]
+      const results = await Promise.allSettled(
+        urls.map(async (url) => {
+          const r = await fetch(url, { cache: 'no-store' })
+          if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          return r.json()
+        }),
+      )
+      type Payload = { servers?: ServerItem[]; updated_at?: string }
+      const payloads: Payload[] = results
+        .filter((res): res is PromiseFulfilledResult<Payload> => res.status === 'fulfilled' && Boolean(res.value))
+        .map((res) => res.value)
+        .filter((p) => Array.isArray(p.servers))
+
+      if (payloads.length === 0) throw new Error('No valid servers.json payload')
+
+      payloads.sort((a, b) => {
+        const ta = a.updated_at ? Date.parse(a.updated_at) : 0
+        const tb = b.updated_at ? Date.parse(b.updated_at) : 0
+        return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta)
+      })
+      const data = payloads[0]
       const list: ServerItem[] = Array.isArray(data.servers) ? data.servers : []
       setServers(list)
       setUpdatedAt(data.updated_at || '')
+      setNowTick(Date.now())
       setLoadError('')
       if (showToastMsg) {
         toast.success({ title: 'База обновлена', description: `Серверов: ${list.length}` })
@@ -706,7 +759,13 @@ export default function App() {
     const poll = window.setInterval(() => {
       void fetchServersBase(false)
     }, 90000)
-    return () => window.clearInterval(poll)
+    const ageTimer = window.setInterval(() => {
+      setNowTick(Date.now())
+    }, 30000)
+    return () => {
+      window.clearInterval(poll)
+      window.clearInterval(ageTimer)
+    }
   }, [fetchServersBase])
 
   useEffect(() => {
@@ -1478,7 +1537,10 @@ export default function App() {
               <GlassCounter value={servers.length} follow className="font-mono font-semibold text-neutral-300" />
               <span>серверов • Общий онлайн:</span>
               <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-white" />
-              <span>• Обновлено {formatTimeHHMM(updatedAt)}</span>
+              <span title={formatFullDateTime(updatedAt)}>
+                • Обновлено {formatTimeHHMM(updatedAt)}
+                {updatedAt ? ` (${formatRelativeAge(updatedAt, nowTick)})` : ''}
+              </span>
             </span>
           )}
           <a

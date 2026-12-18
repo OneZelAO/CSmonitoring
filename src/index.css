@@ -61,7 +61,15 @@ body {
   transform: scaleX(var(--scroll-progress, 0));
   background: linear-gradient(90deg, #32D74B, #B4F01E);
   box-shadow: 0 0 10px rgba(180, 240, 30, 0.6);
-  transition: transform 0.08s linear;
+}
+
+/* Lightweight CSS glass card for "Performance" mode */
+.perf-css-card {
+  background: rgba(24, 24, 28, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 /* Click-point radial liquid ripple */
@@ -77,13 +85,13 @@ body {
   z-index: 20;
   background: radial-gradient(
     circle,
-    rgba(255, 255, 255, 0.45) 0%,
-    rgba(180, 240, 30, 0.24) 45%,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(180, 240, 30, 0.22) 45%,
     rgba(180, 240, 30, 0) 72%
   );
   transform: translate(-50%, -50%) scale(0);
   opacity: 0.95;
-  animation: lg-ripple-expand 0.54s var(--spring-smooth) forwards;
+  animation: lg-ripple-expand 0.52s var(--spring-smooth) forwards;
 }
 
 @keyframes lg-ripple-expand {
@@ -95,12 +103,12 @@ body {
 
 /* Bouncy press squish on interactive controls */
 .tactile-press {
-  transition: transform 0.34s var(--spring-snappy);
+  transition: transform 0.32s var(--spring-snappy);
 }
 
 .tactile-press:active {
-  transform: scale(0.93);
-  transition-duration: 0.1s;
+  transform: scale(0.94);
+  transition-duration: 0.09s;
 }
 
 /* Safe 3D tilt + radial glare inside GlassCard (never tilts GlassCard DOM node itself) */
@@ -134,36 +142,20 @@ body {
   transition: opacity 0.22s ease;
 }
 
+/* Pure compositor entrance (no filter: blur() to avoid WebGL2 frame drops) */
 @keyframes card-glass-in {
   from {
     opacity: 0;
-    filter: blur(6px);
-    transform: translate3d(0, 12px, 0) scale(0.96);
+    transform: translate3d(0, 10px, 0) scale(0.98);
   }
   to {
     opacity: 1;
-    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .card-enter {
-  animation: card-glass-in 0.44s var(--spring-snappy) var(--enter-delay, 0ms) both;
-}
-
-@keyframes tab-switch-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.tab-switch-in {
-  animation: tab-switch-in 0.28s var(--spring-smooth) both;
+  animation: card-glass-in 0.34s var(--spring-smooth) var(--enter-delay, 0ms) both;
 }
 
 @media (max-width: 840px), (max-height: 620px) {
@@ -173,21 +165,17 @@ body {
   .card-tilt-glare {
     display: none;
   }
-  @keyframes card-glass-in {
-    from {
-      opacity: 0;
-      transform: translate3d(0, 8px, 0) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-  }
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card-enter,
-  .tab-switch-in,
   .lg-ripple {
     animation: none !important;
   }

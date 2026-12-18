@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import {
   GlassActionButton,
   GlassBadge,
@@ -23,6 +33,8 @@ import {
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
+import { Switch } from '@/components/liquid-glass/controls/Switch'
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { sanitizeUserText, scoreServer, type ServerItem } from './search'
 
 // =============================================================================
@@ -37,16 +49,51 @@ const FIREBASE_CONFIG = {
 
 const REVIEW_TTL_MS = 48 * 3600 * 1000
 const VOTE_COOLDOWN_MS = 24 * 3600 * 1000
+const PAGE_BATCH_SIZE = 24
 
-type CountryTab = 'ALL' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
+type CountryTab = 'ALL' | 'FAV' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
+type SortMode = 'relevance' | 'players' | 'slots'
+type SettingsTab = 'filters' | 'performance'
+
+interface MonitorSettings {
+  sortBy: SortMode
+  hideEmpty: boolean
+  hideFull: boolean
+  minPlayers: number
+  lightCards: boolean
+  tiltEnabled: boolean
+  reduceMotion: boolean
+}
+
+const DEFAULT_SETTINGS: MonitorSettings = {
+  sortBy: 'relevance',
+  hideEmpty: false,
+  hideFull: false,
+  minPlayers: 0,
+  lightCards: false,
+  tiltEnabled: true,
+  reduceMotion: false,
+}
 
 const COUNTRY_TABS: readonly GlassTabOption<CountryTab>[] = [
   { value: 'ALL', label: 'Все' },
+  { value: 'FAV', label: '⭐ Избранное' },
   { value: 'RU', label: 'RU' },
   { value: 'UA', label: 'UA' },
   { value: 'BY', label: 'BY' },
   { value: 'KZ', label: 'KZ' },
   { value: 'ASIA', label: 'UZ/KG/TJ' },
+]
+
+const SORT_TABS: readonly GlassTabOption<SortMode>[] = [
+  { value: 'relevance', label: 'По совпадению' },
+  { value: 'players', label: 'По онлайну' },
+  { value: 'slots', label: 'По слотам' },
+]
+
+const SETTINGS_TABS: readonly GlassTabOption<SettingsTab>[] = [
+  { value: 'filters', label: 'Фильтры и сортировка' },
+  { value: 'performance', label: 'Вид и производительность' },
 ]
 
 const POPULAR_CHIPS = [
@@ -66,6 +113,27 @@ interface ReviewEntry {
   vote: number
   text: string
   createdAt: string
+}
+
+function loadSettings(): MonitorSettings {
+  try {
+    const raw = localStorage.getItem('cs_monitor_settings')
+    if (!raw) return DEFAULT_SETTINGS
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+function loadFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem('cs_monitor_favs')
+    if (!raw) return []
+    const arr = JSON.parse(raw)
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 async function copyConnectCommand(ipPort: string): Promise<void> {
@@ -97,8 +165,9 @@ function formatTimeHHMM(isoStr?: string): string {
   return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 }
 
-function matchesCountryTab(country: string, tab: CountryTab): boolean {
+function matchesCountryTab(country: string, tab: CountryTab, ip: string, favSet: Set<string>): boolean {
   if (tab === 'ALL') return true
+  if (tab === 'FAV') return favSet.has(ip)
   if (tab === 'ASIA') return country === 'UZ' || country === 'KG' || country === 'TJ'
   return country === tab
 }
@@ -112,15 +181,213 @@ function SearchIcon() {
   )
 }
 
+interface CardShellProps {
+  lightCards: boolean
+  style?: CSSProperties
+  className: string
+  children: ReactNode
+}
+
+function CardShell({ lightCards, style, className, children }: CardShellProps) {
+  if (lightCards) {
+    return (
+      <article style={style} className={`perf-css-card ${className}`}>
+        {children}
+      </article>
+    )
+  }
+  return (
+    <GlassCard material="clear" style={style} className={className}>
+      {children}
+    </GlassCard>
+  )
+}
+
+interface ServerCardProps {
+  srv: ServerItem
+  matchedTags: Set<string>
+  idx: number
+  isFav: boolean
+  counts: { plus: number; minus: number }
+  lightCards: boolean
+  tiltEnabled: boolean
+  reduceMotion: boolean
+  onToggleFav: (ip: string) => void
+  onOpenReviews: (srv: ServerItem) => void
+}
+
+const ServerCardItem = memo(function ServerCardItem({
+  srv,
+  matchedTags,
+  idx,
+  isFav,
+  counts,
+  lightCards,
+  tiltEnabled,
+  reduceMotion,
+  onToggleFav,
+  onOpenReviews,
+}: ServerCardProps) {
+  const isOnline = (srv.max_players || 0) > 0
+  const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
+  const isFull = isOnline && srv.players >= srv.max_players
+  const isTop = isOnline && !isFull && pct >= 80
+  const shouldStagger = !reduceMotion && idx < 12
+  const enterStyle = shouldStagger ? ({ '--enter-delay': `${idx * 24}ms` } as CSSProperties) : undefined
+
+  return (
+    <CardShell
+      lightCards={lightCards}
+      style={enterStyle}
+      className={`${shouldStagger ? 'card-enter ' : ''}${tiltEnabled ? 'card-tilt-stage ' : ''}relative rounded-[22px] p-4`}
+    >
+      <div className={`${tiltEnabled ? 'card-tilt-content ' : ''}flex h-full flex-col justify-between gap-3`}>
+        {tiltEnabled && <div className="card-tilt-glare" aria-hidden="true" />}
+
+        <div className="relative z-10 flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2">
+            <span
+              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                isOnline
+                  ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.6)]'
+                  : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.6)]'
+              }`}
+            />
+            <h2 className="line-clamp-2 break-words text-sm font-bold text-neutral-100" title={srv.name}>
+              {srv.name}
+            </h2>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {(isFull || isTop) && (
+              <GlassBadge className={isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}>
+                {isFull ? 'FULL' : 'TOP'}
+              </GlassBadge>
+            )}
+            <button
+              type="button"
+              onClick={() => onToggleFav(srv.ip)}
+              title={isFav ? 'Убрать из избранного' : 'В избранное'}
+              className={`tactile-press rounded-full border px-1.5 py-0.5 text-xs ${
+                isFav
+                  ? 'border-[#B4F01E]/50 bg-[#B4F01E]/15 text-[#B4F01E]'
+                  : 'border-white/10 bg-white/5 text-neutral-400 hover:text-white'
+              }`}
+            >
+              {isFav ? '★' : '☆'}
+            </button>
+            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
+              {srv.country || 'RU'}
+            </span>
+          </div>
+        </div>
+
+        <div className="relative z-10 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 text-xs">
+          <span className="truncate font-mono text-neutral-300" title={srv.map}>
+            🗺 {srv.map}
+          </span>
+          <span className="font-mono font-bold text-white">
+            {srv.players} / {srv.max_players}
+          </span>
+          <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-black/40">
+            <div
+              className={`h-full rounded-full transition-[width] duration-300 ${
+                !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
+              }`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/35 px-2.5 py-1.5 font-mono text-xs">
+          <code className="select-all text-[#B4F01E]">{srv.ip}</code>
+          {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
+        </div>
+
+        <div className="relative z-10 flex flex-wrap gap-1.5">
+          {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
+            const hit = matchedTags.has(tag)
+            return (
+              <span
+                key={tag}
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  hit ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]' : 'bg-white/6 text-neutral-400'
+                }`}
+              >
+                {tag}
+              </span>
+            )
+          })}
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between">
+          <GlassButtonGroup size="sm" material="clear" aria-label="Отзывы о сервере">
+            <GlassButtonGroupItem onClick={() => onOpenReviews(srv)}>👍 {counts.plus}</GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem onClick={() => onOpenReviews(srv)}>👎 {counts.minus}</GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem onClick={() => onOpenReviews(srv)}>Отзывы</GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </div>
+
+        <div className="relative z-10 grid grid-cols-2 gap-2">
+          <GlassActionButton
+            size="sm"
+            material="tinted"
+            className="tactile-press w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+            pendingLabel="Запуск Steam..."
+            successLabel="Готово!"
+            resetAfter={1200}
+            onAction={async () => {
+              window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
+              await new Promise((resolve) => setTimeout(resolve, 700))
+              toast.success({
+                title: 'Подключение через Steam',
+                description: srv.ip,
+              })
+            }}
+          >
+            Подключиться
+          </GlassActionButton>
+
+          <GlassActionButton
+            size="sm"
+            material="clear"
+            className="tactile-press w-full justify-center text-white"
+            pendingLabel="Копирую"
+            successLabel="Скопировано!"
+            resetAfter={2000}
+            onAction={async () => {
+              await copyConnectCommand(srv.ip)
+              toast.success({
+                title: 'Команда скопирована',
+                description: `connect ${srv.ip}`,
+              })
+            }}
+          >
+            Копировать
+          </GlassActionButton>
+        </div>
+      </div>
+    </CardShell>
+  )
+})
+
 export default function App() {
   const [servers, setServers] = useState<ServerItem[]>([])
   const [updatedAt, setUpdatedAt] = useState<string>('')
   const [loadError, setLoadError] = useState<string>('')
+  const [refreshing, setRefreshing] = useState(false)
+
   const [query, setQuery] = useState<string>('')
-  const [debouncedQuery, setDebouncedQuery] = useState<string>('')
+  const deferredQuery = useDeferredValue(query)
   const [countryTab, setCountryTab] = useState<CountryTab>('ALL')
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_BATCH_SIZE)
   const [scrolled, setScrolled] = useState(false)
-  const gridRef = useRef<HTMLElement | null>(null)
+
+  const [settings, setSettings] = useState<MonitorSettings>(loadSettings)
+  const [favorites, setFavorites] = useState<string[]>(loadFavorites)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('filters')
 
   // Reviews modal state
   const [modalServer, setModalServer] = useState<ServerItem | null>(null)
@@ -133,40 +400,69 @@ export default function App() {
   const [formMsg, setFormMsg] = useState<{ text: string; ok: boolean }>({ text: '', ok: false })
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    const base = import.meta.env.BASE_URL || './'
-    fetch(`${base}servers.json?t=${Date.now()}`, { cache: 'no-store' })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        return r.json()
-      })
-      .then((data) => {
-        setServers(Array.isArray(data.servers) ? data.servers : [])
-        setUpdatedAt(data.updated_at || '')
-      })
-      .catch((err) => {
-        console.error(err)
-        setLoadError('Не удалось загрузить servers.json')
-      })
+  const fetchServersBase = useCallback(async (showToastMsg = false) => {
+    setRefreshing(true)
+    try {
+      const base = import.meta.env.BASE_URL || './'
+      const r = await fetch(`${base}servers.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      const data = await r.json()
+      setServers(Array.isArray(data.servers) ? data.servers : [])
+      setUpdatedAt(data.updated_at || '')
+      setLoadError('')
+      if (showToastMsg) {
+        toast.success({ title: 'База обновлена', description: `Серверов: ${data.servers?.length || 0}` })
+      }
+    } catch (err) {
+      console.error(err)
+      setLoadError('Не удалось загрузить servers.json')
+    } finally {
+      setRefreshing(false)
+    }
   }, [])
 
-  // Scroll progress bar & sticky header state
   useEffect(() => {
+    void fetchServersBase(false)
+  }, [fetchServersBase])
+
+  useEffect(() => {
+    localStorage.setItem('cs_monitor_settings', JSON.stringify(settings))
+  }, [settings])
+
+  useEffect(() => {
+    localStorage.setItem('cs_monitor_favs', JSON.stringify(favorites))
+  }, [favorites])
+
+  // Reset pagination batch when filters change
+  useEffect(() => {
+    setVisibleLimit(PAGE_BATCH_SIZE)
+  }, [deferredQuery, countryTab, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy])
+
+  // Throttled scroll progress bar & sticky header state
+  useEffect(() => {
+    let raf = 0
     const onScroll = () => {
-      const y = window.scrollY
-      setScrolled(y > 24)
-      const docH = document.documentElement.scrollHeight - window.innerHeight
-      const ratio = docH > 0 ? Math.min(1, Math.max(0, y / docH)) : 0
-      document.documentElement.style.setProperty('--scroll-progress', String(ratio))
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY
+        setScrolled(y > 24)
+        const docH = document.documentElement.scrollHeight - window.innerHeight
+        const ratio = docH > 0 ? Math.min(1, Math.max(0, y / docH)) : 0
+        document.documentElement.style.setProperty('--scroll-progress', String(ratio))
+        raf = 0
+      })
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (raf) cancelAnimationFrame(raf)
+    }
   }, [])
 
-  // Delegated click-point liquid ripple across all interactive controls
+  // Delegated click-point liquid ripple
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return
       const target = (e.target as HTMLElement | null)?.closest('button, a[href^="steam://"], [role="radio"]') as HTMLElement | null
@@ -187,15 +483,17 @@ export default function App() {
       target.appendChild(ripple)
       const cleanup = () => ripple.remove()
       ripple.addEventListener('animationend', cleanup, { once: true })
-      window.setTimeout(cleanup, 600)
+      window.setTimeout(cleanup, 580)
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [])
+  }, [settings.reduceMotion])
 
-  // Delegated 3D tilt + radial cursor glare on .card-tilt-stage (desktop hover only)
+  // Delegated 3D tilt + radial cursor glare on .card-tilt-stage
   useEffect(() => {
     if (
+      !settings.tiltEnabled ||
+      settings.reduceMotion ||
       !window.matchMedia('(hover: hover)').matches ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
@@ -259,24 +557,15 @@ export default function App() {
       document.removeEventListener('pointermove', onMove)
       window.removeEventListener('scroll', onScroll)
       if (rafId) cancelAnimationFrame(rafId)
+      resetCard(activeCard)
     }
-  }, [])
+  }, [settings.tiltEnabled, settings.reduceMotion])
 
-  // 120ms debounce on typing; instant on clear
-  useEffect(() => {
-    if (!query.trim()) {
-      setDebouncedQuery('')
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query)
-    }, 120)
-    return () => window.clearTimeout(timer)
-  }, [query])
-
-  const queryRaw = debouncedQuery.trim().toLowerCase()
+  const favSet = useMemo(() => new Set(favorites), [favorites])
+  const queryRaw = deferredQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
-  const isActive = tokens.length > 0 || countryTab !== 'ALL'
+  const hasExtraFilters = settings.hideEmpty || settings.hideFull || settings.minPlayers > 0
+  const isActive = tokens.length > 0 || countryTab !== 'ALL' || hasExtraFilters
 
   const totalOnline = useMemo(
     () => servers.reduce((sum, s) => sum + (Number(s.players) || 0), 0),
@@ -285,50 +574,72 @@ export default function App() {
 
   const matches = useMemo(() => {
     if (!isActive) return []
-    const countryFiltered = servers.filter((srv) => matchesCountryTab(srv.country, countryTab))
-    if (tokens.length === 0) {
-      return countryFiltered
-        .slice()
-        .sort((a, b) => b.players - a.players || (a.rank || 9999) - (b.rank || 9999))
-        .map((srv) => ({ srv, score: 1, matchedTags: new Set<string>() }))
-    }
-    const scored = []
-    for (const srv of countryFiltered) {
-      const res = scoreServer(srv, queryRaw, tokens)
-      if (res.score > 0) {
-        scored.push({ srv, score: res.score, matchedTags: res.matchedTags })
+    const filtered = servers.filter((srv) => {
+      if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
+      if (settings.hideEmpty && srv.players <= 0) return false
+      if (settings.hideFull && srv.max_players > 0 && srv.players >= srv.max_players) return false
+      if (settings.minPlayers > 0 && srv.players < settings.minPlayers) return false
+      return true
+    })
+
+    const scored = filtered.map((srv) => {
+      if (tokens.length === 0) {
+        return { srv, score: 1, matchedTags: new Set<string>() }
       }
-    }
+      const res = scoreServer(srv, queryRaw, tokens)
+      return { srv, score: res.score, matchedTags: res.matchedTags }
+    }).filter((item) => item.score > 0)
+
     scored.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score
+      if (settings.sortBy === 'players') {
+        if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players
+      } else if (settings.sortBy === 'slots') {
+        const freeA = Math.max(0, (a.srv.max_players || 0) - a.srv.players)
+        const freeB = Math.max(0, (b.srv.max_players || 0) - b.srv.players)
+        if (freeB !== freeA) return freeB - freeA
+      } else {
+        if (b.score !== a.score) return b.score - a.score
+      }
       if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players
       return (a.srv.rank || 9999) - (b.srv.rank || 9999)
     })
-    return scored
-  }, [servers, countryTab, queryRaw, tokens, isActive])
 
+    return scored
+  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy, queryRaw, tokens, isActive])
+
+  const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
   const matchedOnline = useMemo(
     () => matches.reduce((sum, item) => sum + (Number(item.srv.players) || 0), 0),
     [matches],
   )
 
-  function toggleChip(chipQuery: string) {
-    const cur = query.trim()
-    let next = ''
-    if (cur.toLowerCase().includes(chipQuery.toLowerCase())) {
-      const escaped = chipQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      next = cur.replace(new RegExp(escaped, 'ig'), '').replace(/\s+/g, ' ').trim()
-    } else {
-      next = cur ? `${cur} ${chipQuery}` : chipQuery
-    }
-    setQuery(next)
-    setDebouncedQuery(next)
-  }
+  const toggleChip = useCallback((chipQuery: string) => {
+    setQuery((prev) => {
+      const cur = prev.trim()
+      if (cur.toLowerCase().includes(chipQuery.toLowerCase())) {
+        const escaped = chipQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        return cur.replace(new RegExp(escaped, 'ig'), '').replace(/\s+/g, ' ').trim()
+      }
+      return cur ? `${cur} ${chipQuery}` : chipQuery
+    })
+  }, [])
+
+  const toggleFavorite = useCallback((ip: string) => {
+    setFavorites((prev) => {
+      const exists = prev.includes(ip)
+      const next = exists ? prev.filter((x) => x !== ip) : [ip, ...prev]
+      toast.success({
+        title: exists ? 'Убрано из избранного' : 'Добавлено в избранное',
+        description: ip,
+      })
+      return next
+    })
+  }, [])
 
   const hasFirestore = Boolean(FIREBASE_CONFIG.projectId.trim())
   const firestoreBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId.trim())}/databases/(default)/documents`
 
-  async function loadServerReviews(ipPort: string) {
+  const loadServerReviews = useCallback(async (ipPort: string) => {
     if (!hasFirestore) return
     setReviewsLoading(true)
     try {
@@ -382,9 +693,9 @@ export default function App() {
     } finally {
       setReviewsLoading(false)
     }
-  }
+  }, [firestoreBase, hasFirestore])
 
-  function openReviews(srv: ServerItem) {
+  const openReviews = useCallback((srv: ServerItem) => {
     setModalServer(srv)
     setFormMsg({ text: '', ok: false })
     setComment('')
@@ -393,7 +704,7 @@ export default function App() {
     if (hasFirestore) {
       void loadServerReviews(srv.ip)
     }
-  }
+  }, [hasFirestore, loadServerReviews])
 
   async function submitReview(e: FormEvent) {
     e.preventDefault()
@@ -449,7 +760,7 @@ export default function App() {
   }
 
   return (
-    <>
+    <div className={settings.reduceMotion ? 'reduce-motion' : ''}>
       <GlassStyles />
       <GlassToaster side="bottom" align="center" />
 
@@ -458,33 +769,46 @@ export default function App() {
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1140px] flex-col px-3 pt-4 pb-8 sm:px-5">
         <section
-          className={`flex w-full flex-col items-center transition-all duration-300 ${
+          className={`flex w-full flex-col items-center transition-[transform,opacity] duration-200 ${
             isActive
               ? `sticky top-2 z-30 mb-5 rounded-3xl px-3 py-2.5 ${
-                  scrolled ? 'bg-[#121214]/75 shadow-2xl backdrop-blur-xl' : ''
+                  scrolled ? 'bg-[#121214]/80 shadow-2xl backdrop-blur-xl' : ''
                 }`
               : 'mt-[14vh] mb-6'
           }`}
         >
           <h1
-            className={`text-center font-extrabold tracking-tight text-white transition-all duration-300 ${
+            className={`text-center font-extrabold tracking-tight text-white ${
               isActive ? 'mb-2.5 text-xl' : 'mb-5 text-3xl sm:text-4xl'
             }`}
           >
             CS 1.6 <span className="text-[#B4F01E]">Поиск</span>
           </h1>
 
-          <div className="w-full max-w-[680px]">
-            <GlassInput
+          <div className="flex w-full max-w-[740px] items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <GlassInput
+                size="lg"
+                material="clear"
+                start={<SearchIcon />}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                clearLabel="Очистить"
+                placeholder="Паблик, бесплатный вип, de_dust2, зомби, 1000 fps или IP..."
+                className="w-full text-white placeholder:text-neutral-500"
+              />
+            </div>
+            <GlassButton
               size="lg"
-              material="clear"
-              start={<SearchIcon />}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              clearLabel="Очистить"
-              placeholder="Паблик, бесплатный вип, de_dust2, зомби, 1000 fps или IP..."
-              className="w-full text-white placeholder:text-neutral-500"
-            />
+              material={hasExtraFilters ? 'tinted' : 'clear'}
+              className={`tactile-press shrink-0 ${
+                hasExtraFilters ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'
+              }`}
+              onClick={() => setSettingsOpen(true)}
+              title="Дополнительные настройки"
+            >
+              ⚙ Настройки
+            </GlassButton>
           </div>
 
           <div className="mt-3 flex w-full max-w-[780px] flex-wrap items-center justify-center gap-2 py-1">
@@ -505,7 +829,6 @@ export default function App() {
             })}
           </div>
 
-          {/* Travelling lens country filter */}
           <div className="mt-2.5 max-w-full overflow-x-auto py-1">
             <GlassTabs
               aria-label="Фильтр по стране"
@@ -532,170 +855,56 @@ export default function App() {
                 <span>• Онлайн:</span>
                 <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
               </div>
-              <span>Отсортировано по совпадениям и онлайну</span>
+              <span>
+                {settings.sortBy === 'players'
+                  ? 'Сортировка: по онлайну'
+                  : settings.sortBy === 'slots'
+                    ? 'Сортировка: по свободным слотам'
+                    : 'Сортировка: по совпадениям'}
+              </span>
             </div>
 
             {matches.length === 0 ? (
-              <GlassCard material="clear" className="tab-switch-in rounded-3xl p-8 text-center text-sm text-neutral-400">
+              <GlassCard material="clear" className="rounded-3xl p-8 text-center text-sm text-neutral-400">
                 <GlassSwap>
                   <span key={`${countryTab}-${queryRaw}`}>
-                    По этому запросу серверы не найдены. Попробуйте другой режим, карту или страну.
+                    По этому запросу серверы не найдены. Попробуйте другой режим, страну или ослабьте фильтры.
                   </span>
                 </GlassSwap>
               </GlassCard>
             ) : (
-              <main
-                ref={gridRef}
-                key={`${countryTab}-${queryRaw}`}
-                className="tab-switch-in grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
-              >
-                {matches.map(({ srv, matchedTags }, idx) => {
-                  const isOnline = (srv.max_players || 0) > 0
-                  const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
-                  const counts = reviewCounts[srv.ip] || { plus: 0, minus: 0 }
-                  const isFull = isOnline && srv.players >= srv.max_players
-                  const isTop = isOnline && !isFull && pct >= 80
-                  const enterStyle =
-                    idx < 12 ? ({ '--enter-delay': `${idx * 32}ms` } as CSSProperties) : undefined
-
-                  return (
-                    <GlassCard
+              <>
+                <main className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleMatches.map(({ srv, matchedTags }, idx) => (
+                    <ServerCardItem
                       key={srv.ip}
+                      srv={srv}
+                      matchedTags={matchedTags}
+                      idx={idx}
+                      isFav={favSet.has(srv.ip)}
+                      counts={reviewCounts[srv.ip] || { plus: 0, minus: 0 }}
+                      lightCards={settings.lightCards}
+                      tiltEnabled={settings.tiltEnabled}
+                      reduceMotion={settings.reduceMotion}
+                      onToggleFav={toggleFavorite}
+                      onOpenReviews={openReviews}
+                    />
+                  ))}
+                </main>
+
+                {visibleLimit < matches.length && (
+                  <div className="mt-6 flex justify-center">
+                    <GlassButton
+                      size="md"
                       material="clear"
-                      style={enterStyle}
-                      className={`${idx < 12 ? 'card-enter ' : ''}card-tilt-stage relative rounded-[22px] p-4`}
+                      className="tactile-press text-neutral-200"
+                      onClick={() => setVisibleLimit((prev) => prev + PAGE_BATCH_SIZE)}
                     >
-                      <div className="card-tilt-content flex h-full flex-col justify-between gap-3">
-                        <div className="card-tilt-glare" aria-hidden="true" />
-
-                        <div className="relative z-10 flex items-start justify-between gap-2.5">
-                          <div className="flex min-w-0 items-start gap-2">
-                            <span
-                              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
-                                isOnline
-                                  ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.6)]'
-                                  : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.6)]'
-                              }`}
-                            />
-                            <h2 className="line-clamp-2 break-words text-sm font-bold text-neutral-100" title={srv.name}>
-                              {srv.name}
-                            </h2>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {(isFull || isTop) && (
-                              <GlassBadge
-                                className={
-                                  isFull
-                                    ? 'bg-[#FF453A] text-white'
-                                    : 'bg-[#B4F01E] text-neutral-950'
-                                }
-                              >
-                                {isFull ? 'FULL' : 'TOP'}
-                              </GlassBadge>
-                            )}
-                            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
-                              {srv.country || 'RU'}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="relative z-10 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 text-xs">
-                          <span className="truncate font-mono text-neutral-300" title={srv.map}>
-                            🗺 {srv.map}
-                          </span>
-                          <span className="font-mono font-bold text-white">
-                            {srv.players} / {srv.max_players}
-                          </span>
-                          <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-black/40">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
-                              }`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="relative z-10 flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/35 px-2.5 py-1.5 font-mono text-xs">
-                          <code className="select-all text-[#B4F01E]">{srv.ip}</code>
-                          {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
-                        </div>
-
-                        <div className="relative z-10 flex flex-wrap gap-1.5">
-                          {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
-                            const hit = matchedTags.has(tag)
-                            return (
-                              <span
-                                key={tag}
-                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-transform duration-150 hover:scale-105 ${
-                                  hit
-                                    ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]'
-                                    : 'bg-white/6 text-neutral-400'
-                                }`}
-                              >
-                                {tag}
-                              </span>
-                            )
-                          })}
-                        </div>
-
-                        <div className="relative z-10 flex items-center justify-between">
-                          <GlassButtonGroup size="sm" material="clear" aria-label="Отзывы о сервере">
-                            <GlassButtonGroupItem onClick={() => openReviews(srv)}>
-                              👍 {counts.plus}
-                            </GlassButtonGroupItem>
-                            <GlassButtonGroupSeparator />
-                            <GlassButtonGroupItem onClick={() => openReviews(srv)}>
-                              👎 {counts.minus}
-                            </GlassButtonGroupItem>
-                            <GlassButtonGroupSeparator />
-                            <GlassButtonGroupItem onClick={() => openReviews(srv)}>Отзывы</GlassButtonGroupItem>
-                          </GlassButtonGroup>
-                        </div>
-
-                        <div className="relative z-10 grid grid-cols-2 gap-2">
-                          <GlassActionButton
-                            size="sm"
-                            material="tinted"
-                            className="tactile-press w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
-                            pendingLabel="Запуск Steam..."
-                            successLabel="Готово!"
-                            resetAfter={1200}
-                            onAction={async () => {
-                              window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
-                              await new Promise((resolve) => setTimeout(resolve, 700))
-                              toast.success({
-                                title: 'Подключение через Steam',
-                                description: srv.ip,
-                              })
-                            }}
-                          >
-                            Подключиться
-                          </GlassActionButton>
-
-                          <GlassActionButton
-                            size="sm"
-                            material="clear"
-                            className="tactile-press w-full justify-center text-white"
-                            pendingLabel="Копирую"
-                            successLabel="Скопировано!"
-                            resetAfter={2000}
-                            onAction={async () => {
-                              await copyConnectCommand(srv.ip)
-                              toast.success({
-                                title: 'Команда скопирована',
-                                description: `connect ${srv.ip}`,
-                              })
-                            }}
-                          >
-                            Копировать
-                          </GlassActionButton>
-                        </div>
-                      </div>
-                    </GlassCard>
-                  )
-                })}
-              </main>
+                      Показать ещё ({Math.min(PAGE_BATCH_SIZE, matches.length - visibleLimit)} из {matches.length - visibleLimit})
+                    </GlassButton>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
@@ -721,6 +930,139 @@ export default function App() {
           </a>
         </footer>
       </div>
+
+      {/* Additional Settings Modal (GlassDialog + GlassTabs + Switch + RangeSlider) */}
+      <GlassDialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <GlassDialogContent className="max-w-md text-neutral-100">
+          <GlassDialogTitle>Дополнительные настройки</GlassDialogTitle>
+          <GlassDialogDescription className="text-xs text-neutral-400">
+            Фильтры, сортировка и режим производительности сохраняются автоматически.
+          </GlassDialogDescription>
+
+          <div className="my-3 flex justify-center">
+            <GlassTabs
+              aria-label="Раздел настроек"
+              size="sm"
+              options={SETTINGS_TABS}
+              value={settingsTab}
+              onValueChange={setSettingsTab}
+              highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+              className="text-neutral-300"
+            />
+          </div>
+
+          {settingsTab === 'filters' ? (
+            <div className="flex flex-col gap-4 py-1">
+              <div>
+                <div className="mb-2 text-xs font-semibold text-neutral-300">Сортировка списка</div>
+                <GlassTabs
+                  aria-label="Сортировка серверов"
+                  size="sm"
+                  options={SORT_TABS}
+                  value={settings.sortBy}
+                  onValueChange={(sortBy) => setSettings((s) => ({ ...s, sortBy }))}
+                  highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+                  className="text-neutral-300"
+                />
+              </div>
+
+              <Switch
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="Скрывать пустые серверы (0 игроков)"
+                checked={settings.hideEmpty}
+                onChange={(hideEmpty) => setSettings((s) => ({ ...s, hideEmpty }))}
+              />
+
+              <Switch
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="Скрывать полностью заполненные"
+                checked={settings.hideFull}
+                onChange={(hideFull) => setSettings((s) => ({ ...s, hideFull }))}
+              />
+
+              <RangeSlider
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="Минимум игроков онлайн"
+                min={0}
+                max={24}
+                step={2}
+                value={settings.minPlayers}
+                onChange={(minPlayers) => setSettings((s) => ({ ...s, minPlayers }))}
+              />
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  className="tactile-press justify-center text-neutral-200"
+                  onClick={() => {
+                    setSettings((s) => ({
+                      ...s,
+                      sortBy: 'relevance',
+                      hideEmpty: false,
+                      hideFull: false,
+                      minPlayers: 0,
+                    }))
+                    setCountryTab('ALL')
+                    toast.success({ title: 'Фильтры сброшены' })
+                  }}
+                >
+                  Сбросить фильтры
+                </GlassButton>
+                <GlassButton
+                  size="sm"
+                  material="tinted"
+                  disabled={refreshing}
+                  className="tactile-press justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+                  onClick={() => void fetchServersBase(true)}
+                >
+                  {refreshing ? 'Обновление...' : 'Обновить базу'}
+                </GlassButton>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4 py-1">
+              <Switch
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="Лёгкий режим карточек (максимальный FPS)"
+                description="Быстрое CSS-стекло вместо WebGL2 на карточках списка"
+                checked={settings.lightCards}
+                onChange={(lightCards) => setSettings((s) => ({ ...s, lightCards }))}
+              />
+
+              <Switch
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="3D-наклон и блик за курсором"
+                checked={settings.tiltEnabled}
+                onChange={(tiltEnabled) => setSettings((s) => ({ ...s, tiltEnabled }))}
+              />
+
+              <Switch
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="Уменьшить анимации (Steam Overlay)"
+                checked={settings.reduceMotion}
+                onChange={(reduceMotion) => setSettings((s) => ({ ...s, reduceMotion }))}
+              />
+            </div>
+          )}
+
+          <GlassDialogFooter>
+            <GlassDialogClose>Готово</GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
 
       {/* 48h Temporary Reviews Modal (Official GlassDialog) */}
       <GlassDialog open={Boolean(modalServer)} onOpenChange={(open) => !open && setModalServer(null)}>
@@ -822,6 +1164,6 @@ export default function App() {
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
-    </>
+    </div>
   )
 }

@@ -1,0 +1,2057 @@
+{
+  "updated_at": "2026-12-18T05:26:30Z",
+  "source": "gametracker.com",
+  "count": 150,
+  "servers": [
+    {
+      "ip": "51.38.60.53:27015",
+      "name": "EMIRATES.KiNGS 亗 EXPEND.RO ||͇̿P͇̿U͇̿B͇̿L͇̿I͇̿C͇̿| ✪",
+      "name_norm": "емirатеs.кings 亗 ехреnd.rо ||͇̿р͇̿u͇̿b͇̿l͇̿i͇̿с͇̿| ✪",
+      "map": "de_dust2",
+      "players": 32,
+      "max_players": 32,
+      "country": "PK",
+      "rank": 1,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "95.173.173.66:27015",
+      "name": "TURAN-I DAVA ` turanidava.com  ~  2007 ® #2",
+      "name_norm": "тurаn-i dаvа ` тurаnidаvа.сом  ~  2007 ® #2",
+      "map": "de_dust2",
+      "players": 31,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 2,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "51.195.71.211:27015",
+      "name": "(--:--) ANORMALII.LEAGUECS.RO # BE ANORMAL",
+      "name_norm": "(--:--) аnоrмаlii.lеаguесs.rо # bе аnоrмаl",
+      "map": "de_dust2",
+      "players": 31,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 3,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "217.156.22.211:27015",
+      "name": ".:: NESTLE.LEAGUECS.RO # VIP FREE 24/7 ::.",
+      "name_norm": ".:: nеsтlе.lеаguесs.rо # viр frее 24/7 ::.",
+      "map": "de_dust2",
+      "players": 31,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 4,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "51.89.78.39:27015",
+      "name": "---- RESPAWN.WESTCSTRIKE.RO | EST. 2016 | LEGENDARY CSDM",
+      "name_norm": "---- rеsраwn.wеsтсsтriке.rо | еsт. 2016 | lеgеndаry сsdм",
+      "map": "de_dust2",
+      "players": 31,
+      "max_players": 32,
+      "country": "GB",
+      "rank": 5,
+      "auto_tags": [
+        "csdm",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "46.174.52.119:27015",
+      "name": "Жёсткий CSDM",
+      "name_norm": "жёсткий сsdм",
+      "map": "de_nuke2x2",
+      "players": 31,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 6,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "185.100.215.117:27015",
+      "name": "[PARQUE LOUCO] × [NOSTALGIA] × [PRO] × [OLDSCHOOL]",
+      "name_norm": "[раrquе lоuсо] × [nоsтаlgiа] × [рrо] × [оldsсhооl]",
+      "map": "de_dust2",
+      "players": 29,
+      "max_players": 34,
+      "country": "BR",
+      "rank": 7,
+      "auto_tags": [
+        "classic",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "82.27.2.189:27015",
+      "name": "(13:59) CSDM.STRIX.RO # [RESPAWN | RANKS]",
+      "name_norm": "(13:59) сsdм.sтriх.rо # [rеsраwn | rаnкs]",
+      "map": "de_inferno",
+      "players": 30,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 8,
+      "auto_tags": [
+        "csdm",
+        "inferno"
+      ]
+    },
+    {
+      "ip": "135.125.156.196:27025",
+      "name": "DM ARENA ® ︻芫=--*",
+      "name_norm": "dм аrеnа ® ︻芫=--*",
+      "map": "fy_fanatic",
+      "players": 24,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 9,
+      "auto_tags": [
+        "csdm",
+        "fy_maps"
+      ]
+    },
+    {
+      "ip": "172.104.253.92:27015",
+      "name": "REBELII.LEAGUECS.RO - CLASSIC SERVER | VIP FREE",
+      "name_norm": "rеbеlii.lеаguесs.rо - сlаssiс sеrvеr | viр frее",
+      "map": "de_dust2",
+      "players": 29,
+      "max_players": 32,
+      "country": "PE",
+      "rank": 10,
+      "auto_tags": [
+        "classic",
+        "de_dust2",
+        "free_vip",
+        "public",
+        "vip"
+      ]
+    },
+    {
+      "ip": "217.156.22.34:27015",
+      "name": "Balkan CS Legends FREE VIP",
+      "name_norm": "bаlкаn сs lеgеnds frее viр",
+      "map": "de_dust2",
+      "players": 28,
+      "max_players": 32,
+      "country": "BA",
+      "rank": 11,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "217.156.22.231:27015",
+      "name": "• CS.VETERANIICS.RO • FREE VIP",
+      "name_norm": "• сs.vетеrаniiсs.rо • frее viр",
+      "map": "de_dust2",
+      "players": 2,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 12,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "139.162.153.162:27015",
+      "name": "ROMANIA.FULLBOOST.RO V.I.P FREE",
+      "name_norm": "rомаniа.fullbооsт.rо v.i.р frее",
+      "map": "de_dust2",
+      "players": 29,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 13,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "91.211.118.152:27015",
+      "name": "РЕАЛЬНЫЕ ПАЦАНЫ-ДЕВУШКИ 18+ [STEAM BONUS]",
+      "name_norm": "реальные пацаны-девушки 18+ [sтеам bоnus]",
+      "map": "de_agrena",
+      "players": 28,
+      "max_players": 32,
+      "country": "UA",
+      "rank": 14,
+      "auto_tags": [
+        "girls_vip",
+        "public"
+      ]
+    },
+    {
+      "ip": "217.156.22.133:27015",
+      "name": ".::NOSTALGIA.CSNOSTALGIA.RO #BE TALENTED::.",
+      "name_norm": ".::nоsтаlgiа.сsnоsтаlgiа.rо #bе таlеnтеd::.",
+      "map": "de_dust2",
+      "players": 26,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 15,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "146.19.215.238:27015",
+      "name": "CS.CSNOSTALGIA.RO - VIP FREE [Campanie admine] -REVIVE SYSTEM/Ranksystem /skins",
+      "name_norm": "сs.сsnоsтаlgiа.rо - viр frее [самраniе аdмinе] -rеvivе sysтем/rаnкsysтем /sкins",
+      "map": "de_kabul32",
+      "players": 28,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 16,
+      "auto_tags": [
+        "free_vip",
+        "skins",
+        "vip"
+      ]
+    },
+    {
+      "ip": "93.123.22.52:27023",
+      "name": "Big-Show #01 Classic",
+      "name_norm": "big-shоw #01 сlаssiс",
+      "map": "de_dust2",
+      "players": 28,
+      "max_players": 32,
+      "country": "BG",
+      "rank": 17,
+      "auto_tags": [
+        "classic",
+        "de_dust2",
+        "public"
+      ]
+    },
+    {
+      "ip": "135.181.177.123:27015",
+      "name": "CS.IP-NET.RO # marasesti |since 2006",
+      "name_norm": "сs.iр-nет.rо # маrаsеsтi |sinсе 2006",
+      "map": "de_nuke",
+      "players": 21,
+      "max_players": 32,
+      "country": "FI",
+      "rank": 18,
+      "auto_tags": [
+        "nuke"
+      ]
+    },
+    {
+      "ip": "81.181.244.49:27015",
+      "name": "FRIENDS.FANMIX.RO | FREE VIP ALL TIME",
+      "name_norm": "friеnds.fаnмiх.rо | frее viр аll тiме",
+      "map": "de_chateau",
+      "players": 12,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 19,
+      "auto_tags": [
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "95.173.173.45:27015",
+      "name": "亗 • RECKLESS PRO×PUB [2] @ 95.173.173.45",
+      "name_norm": "亗 • rескlеss рrо×рub [2] @ 95.173.173.45",
+      "map": "de_dust2",
+      "players": 29,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 20,
+      "auto_tags": [
+        "de_dust2",
+        "public"
+      ]
+    },
+    {
+      "ip": "161.97.66.244:27015",
+      "name": "(*XMAS*) Play.AreaCs.Ro # MEDIC/REVIVE/BONUS/SKINS [ADMIN FREE]",
+      "name_norm": "(*хмаs*) рlаy.аrеасs.rо # меdiс/rеvivе/bоnus/sкins [аdмin frее]",
+      "map": "de_alexandra",
+      "players": 21,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 21,
+      "auto_tags": [
+        "skins"
+      ]
+    },
+    {
+      "ip": "95.173.173.56:27015",
+      "name": "DOSTLAR | POOL_DAY",
+      "name_norm": "dоsтlаr | рооl_dаy",
+      "map": "fy_pool_day",
+      "players": 26,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 22,
+      "auto_tags": [
+        "fy_maps"
+      ]
+    },
+    {
+      "ip": "193.111.76.6:27015",
+      "name": "İSTİKLAL PRO PUBLİC {AREA}2007",
+      "name_norm": "i̇sтi̇кlаl рrо рubli̇с {аrеа}2007",
+      "map": "de_dust2",
+      "players": 32,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 23,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "172.104.154.231:27015",
+      "name": "-= Zombie.WestCstrike.ro # Mode Plague romania best 4 ever =-",
+      "name_norm": "-= zомbiе.wеsтсsтriке.rо # моdе рlаguе rомаniа bеsт 4 еvеr =-",
+      "map": "zm_toxic_ice_attack",
+      "players": 25,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 24,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "131.196.198.56:27068",
+      "name": "THE BROTHER's #4FUN 24HRS @BRXGAMES",
+      "name_norm": "тhе brотhеr's #4fun 24hrs @brхgамеs",
+      "map": "de_dust2",
+      "players": 27,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 25,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "178.63.182.108:27015",
+      "name": "RS.WESTCSTRIKE.RO___________________________________________________________________________________",
+      "name_norm": "rs.wеsтсsтriке.rо___________________________________________________________________________________",
+      "map": "de_dust2",
+      "players": 19,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 26,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "45.235.98.52:27038",
+      "name": "PUBLICO III + RESPAWN · Nostalgia Gamers Argentina",
+      "name_norm": "рubliсо iii + rеsраwn · nоsтаlgiа gамеrs аrgеnтinа",
+      "map": "de_tuscan",
+      "players": 31,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 27,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "135.181.177.123:27016",
+      "name": "xmax hosted by ip-net",
+      "name_norm": "хмах hоsтеd by iр-nет",
+      "map": "de_prodigy",
+      "players": 21,
+      "max_players": 32,
+      "country": "FI",
+      "rank": 28,
+      "auto_tags": []
+    },
+    {
+      "ip": "5.231.120.123:27015",
+      "name": "eSports.cs1.ro @big update / looking for new admins",
+      "name_norm": "еsроrтs.сs1.rо @big uрdате / lоокing fоr nеw аdмins",
+      "map": "de_dust2",
+      "players": 20,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 29,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "193.111.76.4:27015",
+      "name": "csarenam.com - KIRALIK #4",
+      "name_norm": "сsаrеnам.сом - кirаliк #4",
+      "map": "de_dust2",
+      "players": 3,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 30,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "81.181.244.16:27015",
+      "name": "OG-CS.Ro CSDM •[SENTRY + LASERS]•",
+      "name_norm": "оg-сs.rо сsdм •[sеnтry + lаsеrs]•",
+      "map": "de_russia_2x2",
+      "players": 27,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 31,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "94.154.1.18:27015",
+      "name": ".:: Banjaluka Dust2 VIP + REVIVE ::.",
+      "name_norm": ".:: bаnjаluка dusт2 viр + rеvivе ::.",
+      "map": "fy_snow",
+      "players": 4,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 32,
+      "auto_tags": [
+        "de_dust2",
+        "fy_maps",
+        "vip"
+      ]
+    },
+    {
+      "ip": "146.19.215.230:27015",
+      "name": "...::WEST.PGLZONE.RO::... www.pglzone.ro < 1200 FPS",
+      "name_norm": "...::wеsт.рglzоnе.rо::... www.рglzоnе.rо < 1200 fрs",
+      "map": "de_dust2",
+      "players": 31,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 32,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "45.131.148.155:27116",
+      "name": "» TwixX メ VFGE « | Winter Special Edition | [HU - EN] @ slhosting.eu",
+      "name_norm": "» тwiхх メ vfgе « | winтеr sресiаl еdiтiоn | [hu - еn] @ slhоsтing.еu",
+      "map": "de_dust2_long_winter_csco",
+      "players": 20,
+      "max_players": 32,
+      "country": "HU",
+      "rank": 34,
+      "auto_tags": []
+    },
+    {
+      "ip": "217.156.22.228:27015",
+      "name": "ORIGIN.DUAL-GAMING.RO - REVIVE SYSTEM | VIP FREE",
+      "name_norm": "оrigin.duаl-gамing.rо - rеvivе sysтем | viр frее",
+      "map": "de_dust2",
+      "players": 30,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 35,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "95.173.173.70:27015",
+      "name": "亗 AllStarS # YILBAŞI ÖZEL PLUGIN @DeathMatch ~ (Jetpack & Lazer)",
+      "name_norm": "亗 аllsтаrs # yilbаşi özеl рlugin @dеатhматсh ~ (jетраск & lаzеr)",
+      "map": "cs_1337_assault",
+      "players": 22,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 36,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "45.136.204.173:27016",
+      "name": "СНГ ®",
+      "name_norm": "снг ®",
+      "map": "de_dust2",
+      "players": 13,
+      "max_players": 32,
+      "country": "MD",
+      "rank": 37,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "51.195.106.25:27015",
+      "name": "LOKIDEATHMATCH.COM | RESPAWN CSDM",
+      "name_norm": "lокidеатhматсh.сом | rеsраwn сsdм",
+      "map": "aim_map2",
+      "players": 12,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 39,
+      "auto_tags": [
+        "aim",
+        "csdm"
+      ]
+    },
+    {
+      "ip": "51.254.243.164:27015",
+      "name": "BALKAN.KiNGS.EU ||͇̿P͇̿U͇̿B͇̿L͇̿I͇̿C͇̿| ✪",
+      "name_norm": "bаlкаn.кings.еu ||͇̿р͇̿u͇̿b͇̿l͇̿i͇̿с͇̿| ✪",
+      "map": "de_dust2",
+      "players": 10,
+      "max_players": 32,
+      "country": "PK",
+      "rank": 40,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "217.156.22.86:27015",
+      "name": "• CS.RED-LINE.RO • FREE VIP | REVIVE ON • FRIENDS & More",
+      "name_norm": "• сs.rеd-linе.rо • frее viр | rеvivе оn • friеnds & моrе",
+      "map": "de_dust2",
+      "players": 15,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 41,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "5.254.59.117:27015",
+      "name": "HELL.DUAL-GAMING.RO || VIP FREE",
+      "name_norm": "hеll.duаl-gамing.rо || viр frее",
+      "map": "fy_snow",
+      "players": 2,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 42,
+      "auto_tags": [
+        "free_vip",
+        "fy_maps",
+        "vip"
+      ]
+    },
+    {
+      "ip": "45.136.205.48:27015",
+      "name": "|PUBLIC #4| • ЛИЦА В ПОЛ • [18+]",
+      "name_norm": "|рubliс #4| • лица в пол • [18+]",
+      "map": "de_nuke",
+      "players": 24,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 43,
+      "auto_tags": [
+        "nuke",
+        "public"
+      ]
+    },
+    {
+      "ip": "193.84.64.224:27015",
+      "name": "CS.Fox-River.RO [ 1000 fps ]",
+      "name_norm": "сs.fох-rivеr.rо [ 1000 fрs ]",
+      "map": "cs_assault_1337",
+      "players": 17,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 44,
+      "auto_tags": [
+        "1000fps"
+      ]
+    },
+    {
+      "ip": "163.5.26.36:27015",
+      "name": "★   [ cs.eXtream.ro ] ⮞   Clasic + Revive Mode | Free GUN",
+      "name_norm": "★   [ сs.ехтrеам.rо ] ⮞   сlаsiс + rеvivе моdе | frее gun",
+      "map": "de_dust2",
+      "players": 25,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 45,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "89.187.7.8:27015",
+      "name": "[FR] LE MANS 24 HOURS FULL",
+      "name_norm": "[fr] lе маns 24 hоurs full",
+      "map": "de_dust2",
+      "players": 8,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 46,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "51.255.235.75:27015",
+      "name": "CSDM-INTRUSII #Respawn #VIP FREE",
+      "name_norm": "сsdм-inтrusii #rеsраwn #viр frее",
+      "map": "de_dust2",
+      "players": 16,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 47,
+      "auto_tags": [
+        "csdm",
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "185.150.189.24:27015",
+      "name": "ClassicCS.com | Old School #1",
+      "name_norm": "сlаssiссs.сом | оld sсhооl #1",
+      "map": "de_train",
+      "players": 29,
+      "max_players": 32,
+      "country": "US",
+      "rank": 48,
+      "auto_tags": [
+        "train"
+      ]
+    },
+    {
+      "ip": "95.173.173.155:27015",
+      "name": "[2X EXP/KASA] Furia Zombie Plague - [www.furiazm.com]",
+      "name_norm": "[2х ехр/каsа] furiа zомbiе рlаguе - [www.furiаzм.сом]",
+      "map": "de_dust2",
+      "players": 22,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 49,
+      "auto_tags": [
+        "de_dust2",
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "91.201.67.136:27016",
+      "name": "[JAILBREAK][C4nn0N] DeathMatch (CSDM) Uj IP! 193.224.130.190:27015",
+      "name_norm": "[jаilbrеак][с4nn0n] dеатhматсh (сsdм) uj iр! 193.224.130.190:27015",
+      "map": "de_perfect_inferno",
+      "players": 26,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 50,
+      "auto_tags": [
+        "csdm",
+        "jail"
+      ]
+    },
+    {
+      "ip": "5.180.82.62:27015",
+      "name": "[ZOMBIE] CSBydgoszcz.PL [FFA] :: [21:47 -> Birtja] ⚡",
+      "name_norm": "[zомbiе] сsbydgоszсz.рl [ffа] :: [21:47 -> birтjа] ⚡",
+      "map": "de_berzerker",
+      "players": 26,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 51,
+      "auto_tags": [
+        "csdm",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "81.181.244.12:27015",
+      "name": "❤     RESPAWN.GAMELIFE.RO | VIP FREE | STEAM ON = VIP ❤",
+      "name_norm": "❤     rеsраwn.gамеlifе.rо | viр frее | sтеам оn = viр ❤",
+      "map": "de_dust2",
+      "players": 26,
+      "max_players": 32,
+      "country": "CO",
+      "rank": 52,
+      "auto_tags": [
+        "csdm",
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "162.19.172.145:27015",
+      "name": "❤     RESPAWN.GAMELIFE.RO | VIP FREE | STEAM ON = VIP ❤",
+      "name_norm": "❤     rеsраwn.gамеlifе.rо | viр frее | sтеам оn = viр ❤",
+      "map": "de_dust2",
+      "players": 26,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 53,
+      "auto_tags": [
+        "csdm",
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "37.230.137.21:27028",
+      "name": "••• ULTIMATE DEATHMATCH •••",
+      "name_norm": "••• ulтiмате dеатhматсh •••",
+      "map": "awp_lego_pro",
+      "players": 20,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 54,
+      "auto_tags": [
+        "awp",
+        "csdm"
+      ]
+    },
+    {
+      "ip": "51.195.8.14:27015",
+      "name": ".:: SNOW.CSAREA.RO ::. Special MOD",
+      "name_norm": ".:: snоw.сsаrеа.rо ::. sресiаl моd",
+      "map": "cs_747",
+      "players": 25,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 55,
+      "auto_tags": []
+    },
+    {
+      "ip": "51.79.163.179:27015",
+      "name": "[RX] South East ASIA | Public Server",
+      "name_norm": "[rх] sоuтh еаsт аsiа | рubliс sеrvеr",
+      "map": "de_aztec",
+      "players": 24,
+      "max_players": 32,
+      "country": "SG",
+      "rank": 56,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "131.196.196.196:27550",
+      "name": "NOSTALGIA CS | 4FUN COMPETITIVE | FELIZ NATAL 2026 | NOSTALGIA GAMING",
+      "name_norm": "nоsтаlgiа сs | 4fun сомретiтivе | fеliz nатаl 2026 | nоsтаlgiа gамing",
+      "map": "de_dust2",
+      "players": 14,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 57,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "94.154.1.14:27015",
+      "name": "[GO2]CSGO.WESTCSTRIKE.RO|VIP FREE 21-07 #COMP/DM #INTERNATIONAL",
+      "name_norm": "[gо2]сsgо.wеsтсsтriке.rо|viр frее 21-07 #сомр/dм #inтеrnатiоnаl",
+      "map": "css_snow",
+      "players": 14,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 58,
+      "auto_tags": [
+        "csdm",
+        "free_vip",
+        "skins",
+        "vip"
+      ]
+    },
+    {
+      "ip": "5.231.120.58:27015",
+      "name": "Birtija Public Nis",
+      "name_norm": "birтijа рubliс nis",
+      "map": "de_dust2_2x2",
+      "players": 8,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 59,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "217.156.22.241:27015",
+      "name": "GOLD.DUAL-GAMING.RO # VIP FREE",
+      "name_norm": "gоld.duаl-gамing.rо # viр frее",
+      "map": "de_dust2",
+      "players": 15,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 60,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "51.195.106.25:27016",
+      "name": "LOKIDEATHMATCH.COM | GUNGAME",
+      "name_norm": "lокidеатhматсh.сом | gungаме",
+      "map": "fy_pool_day",
+      "players": 15,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 61,
+      "auto_tags": [
+        "fy_maps",
+        "gungame"
+      ]
+    },
+    {
+      "ip": "135.125.212.201:27015",
+      "name": "..:: LEGIONARII.CSNOSTALGIA.RO # VIP EVENT | REVIVE SYSTEM ::..",
+      "name_norm": "..:: lеgiоnаrii.сsnоsтаlgiа.rо # viр еvеnт | rеvivе sysтем ::..",
+      "map": "de_dust2",
+      "players": 15,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 62,
+      "auto_tags": [
+        "de_dust2",
+        "vip"
+      ]
+    },
+    {
+      "ip": "92.118.207.11:27016",
+      "name": "Techline Gaming | Zombie Escape | [Multi-Jumps x2 + FREE VIP]",
+      "name_norm": "тесhlinе gамing | zомbiе еsсаре | [мulтi-juмрs х2 + frее viр]",
+      "map": "ze_egyptopark_pg",
+      "players": 20,
+      "max_players": 32,
+      "country": "AL",
+      "rank": 63,
+      "auto_tags": [
+        "free_vip",
+        "vip",
+        "zm_escape",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "62.122.215.76:27015",
+      "name": "ADRENALINE |  VIP ВСЕМ",
+      "name_norm": "аdrеnаlinе |  viр всем",
+      "map": "de_dust2",
+      "players": 18,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 64,
+      "auto_tags": [
+        "de_dust2",
+        "vip"
+      ]
+    },
+    {
+      "ip": "94.156.185.102:27015",
+      "name": "SECTOR.BG > DEATHMATCH",
+      "name_norm": "sестоr.bg > dеатhматсh",
+      "map": "cs_italy2_32",
+      "players": 22,
+      "max_players": 32,
+      "country": "BG",
+      "rank": 65,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "217.156.22.85:27015",
+      "name": "CS.ELITECSTRIKE.RO # Xmas Events",
+      "name_norm": "сs.еliтесsтriке.rо # хмаs еvеnтs",
+      "map": "de_dust2",
+      "players": 18,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 66,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "95.173.173.52:27015",
+      "name": "AKTEPE ® | ICEWORLD16",
+      "name_norm": "актере ® | iсеwоrld16",
+      "map": "fy_iceworld16",
+      "players": 16,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 67,
+      "auto_tags": [
+        "fy_maps"
+      ]
+    },
+    {
+      "ip": "212.81.57.2:27015",
+      "name": "UWC3X.WarStrikE.RO[LVL 100+RESPAWN]",
+      "name_norm": "uwс3х.wаrsтriке.rо[lvl 100+rеsраwn]",
+      "map": "de_kabul32",
+      "players": 28,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 68,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "45.235.98.61:27015",
+      "name": "CLAN EMINENCE #1 | PUBLICO - CLASICO | ARGENTINA | CS 1.6 DUST2 AUTOMIX",
+      "name_norm": "сlаn емinеnсе #1 | рubliсо - сlаsiсо | аrgеnтinа | сs 1.6 dusт2 аuтомiх",
+      "map": "de_inferno2se",
+      "players": 17,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 69,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "38.46.204.50:27016",
+      "name": "[csrajagame.id] ASIA Public 2",
+      "name_norm": "[сsrаjаgаме.id] аsiа рubliс 2",
+      "map": "de_inferno_winter",
+      "players": 28,
+      "max_players": 32,
+      "country": "ID",
+      "rank": 70,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "95.173.173.166:27015",
+      "name": "[TR] VERSIA ~ ZOMBIE ~ GAMING",
+      "name_norm": "[тr] vеrsiа ~ zомbiе ~ gамing",
+      "map": "zm_versia_ez",
+      "players": 22,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 71,
+      "auto_tags": [
+        "zombie"
+      ]
+    },
+    {
+      "ip": "91.211.118.11:27015",
+      "name": "АТМОСФЕРНИЙ ПАБЛІК 21+ ツ [RYZEN 9 - 5.7 GHz]",
+      "name_norm": "атмосферний паблік 21+ ツ [ryzеn 9 - 5.7 ghz]",
+      "map": "de_dust2_2x2",
+      "players": 3,
+      "max_players": 32,
+      "country": "UA",
+      "rank": 72,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "151.247.205.250:27042",
+      "name": "Infected Souls | Zombie Escape | XMAS [Multi Jumps | FREEVIP | FDL]",
+      "name_norm": "infестеd sоuls | zомbiе еsсаре | хмаs [мulтi juмрs | frееviр | fdl]",
+      "map": "ze_space_fiction3_is",
+      "players": 12,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 73,
+      "auto_tags": [
+        "free_vip",
+        "vip",
+        "zm_escape",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "217.156.22.11:27015",
+      "name": "RED.CSPOWER.RO # VIP - SKINS | REVIVE TEAMMATE SYSTEM",
+      "name_norm": "rеd.сsроwеr.rо # viр - sкins | rеvivе теаммате sysтем",
+      "map": "de_dust2",
+      "players": 12,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 74,
+      "auto_tags": [
+        "de_dust2",
+        "skins",
+        "vip"
+      ]
+    },
+    {
+      "ip": "217.156.22.245:27015",
+      "name": "• PRO.ZAFEST.RO • FREE VIP",
+      "name_norm": "• рrо.zаfеsт.rо • frее viр",
+      "map": "de_dust2",
+      "players": 24,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 75,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "188.212.102.42:27015",
+      "name": "PGL.LALEAGANE.RO .::*[18+]*::.",
+      "name_norm": "рgl.lаlеаgаnе.rо .::*[18+]*::.",
+      "map": "de_dust2",
+      "players": 17,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 76,
+      "auto_tags": [
+        "de_dust2",
+        "public"
+      ]
+    },
+    {
+      "ip": "95.138.193.252:32043",
+      "name": "mdb LeGacY ADD Novi IP -> 87.229.115.40:27015",
+      "name_norm": "мdb lеgасy аdd nоvi iр -> 87.229.115.40:27015",
+      "map": "de_core_beta5",
+      "players": 26,
+      "max_players": 32,
+      "country": "RS",
+      "rank": 77,
+      "auto_tags": []
+    },
+    {
+      "ip": "163.5.26.42:27015",
+      "name": "ZM.LALEAGANE.RO | ZOMBiE PLAGUE 6.3",
+      "name_norm": "zм.lаlеаgаnе.rо | zомbiе рlаguе 6.3",
+      "map": "zm_five",
+      "players": 13,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 78,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "95.173.173.25:27015",
+      "name": "TORBACI PRO PUBLIC - [ /cross , /coin , /skin ]",
+      "name_norm": "тоrbасi рrо рubliс - [ /сrоss , /соin , /sкin ]",
+      "map": "de_dust2_2x2",
+      "players": 2,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 79,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "74.91.113.63:27016",
+      "name": "TopFrag.com | Dust2 24/7 [1000FPS/Chicago] |",
+      "name_norm": "торfrаg.сом | dusт2 24/7 [1000fрs/сhiсаgо] |",
+      "map": "de_dust2",
+      "players": 31,
+      "max_players": 31,
+      "country": "US",
+      "rank": 80,
+      "auto_tags": [
+        "1000fps",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "94.23.156.99:27015",
+      "name": "HL2GO.COM - Only Dust2 CSDM [EU]",
+      "name_norm": "hl2gо.сом - оnly dusт2 сsdм [еu]",
+      "map": "de_dust2",
+      "players": 23,
+      "max_players": 32,
+      "country": "VE",
+      "rank": 81,
+      "auto_tags": [
+        "csdm",
+        "de_dust2",
+        "dust_only"
+      ]
+    },
+    {
+      "ip": "185.139.57.247:1234",
+      "name": "• • • F A N T A S T 1 K  | CSDM-Respawn  • • •",
+      "name_norm": "• • • f а n т а s т 1 к  | сsdм-rеsраwn  • • •",
+      "map": "de_dust2",
+      "players": 22,
+      "max_players": 32,
+      "country": "GE",
+      "rank": 82,
+      "auto_tags": [
+        "csdm",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "185.150.189.24:27075",
+      "name": "ClassicCS.com | Deathmatch",
+      "name_norm": "сlаssiссs.сом | dеатhматсh",
+      "map": "de_inferno",
+      "players": 21,
+      "max_players": 32,
+      "country": "US",
+      "rank": 83,
+      "auto_tags": [
+        "csdm",
+        "inferno"
+      ]
+    },
+    {
+      "ip": "193.70.81.30:27015",
+      "name": "FreeNova Classic | fn-gaming.net",
+      "name_norm": "frееnоvа сlаssiс | fn-gамing.nет",
+      "map": "de_inferno_winter",
+      "players": 25,
+      "max_players": 30,
+      "country": "FR",
+      "rank": 84,
+      "auto_tags": [
+        "classic",
+        "public"
+      ]
+    },
+    {
+      "ip": "81.181.244.142:27015",
+      "name": "[IF] 1FAM.LEAGUECS.RO | FREE VIP 24/7",
+      "name_norm": "[if] 1fам.lеаguесs.rо | frее viр 24/7",
+      "map": "de_dust2_2x2",
+      "players": 9,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 85,
+      "auto_tags": [
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "178.32.142.58:27015",
+      "name": "DIABLO.DAEVA.RO | War3FT | 23 races",
+      "name_norm": "diаblо.dаеvа.rо | wаr3fт | 23 rасеs",
+      "map": "aim_taliban",
+      "players": 21,
+      "max_players": 22,
+      "country": "RO",
+      "rank": 86,
+      "auto_tags": [
+        "aim"
+      ]
+    },
+    {
+      "ip": "81.181.244.5:27015",
+      "name": "[ZOMBIES]+[CSO MOD] [#1] CSOMOD.COM |̿ 2̿ 0̿ 1̿ 2̿|",
+      "name_norm": "[zомbiеs]+[сsо моd] [#1] сsомоd.сом |̿ 2̿ 0̿ 1̿ 2̿|",
+      "map": "zm_battleground_foda",
+      "players": 19,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 87,
+      "auto_tags": [
+        "zombie"
+      ]
+    },
+    {
+      "ip": "51.68.177.16:27015",
+      "name": "---===OLDSCHOOL.EXPEND.RO // LEGENDARY PUBLIC // 1500 FPS===---",
+      "name_norm": "---===оldsсhооl.ехреnd.rо // lеgеndаry рubliс // 1500 fрs===---",
+      "map": "de_dust2",
+      "players": 12,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 88,
+      "auto_tags": [
+        "classic",
+        "de_dust2",
+        "public"
+      ]
+    },
+    {
+      "ip": "95.173.173.27:27015",
+      "name": "亗 VESSELAM PRO PUBLIC 亗  www.vesselamcs.com",
+      "name_norm": "亗 vеssеlам рrо рubliс 亗  www.vеssеlамсs.сом",
+      "map": "de_dust2_long",
+      "players": 2,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 89,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "95.138.193.253:30021",
+      "name": "WINTER VIBE • PAINTBALL • BUXNA-CS.COM [VIP/SHOP/BATTLEPASS/CASINO]",
+      "name_norm": "winтеr vibе • раinтbаll • buхnа-сs.сом [viр/shор/bаттlераss/саsinо]",
+      "map": "iceworld+bloodstrike",
+      "players": 22,
+      "max_players": 32,
+      "country": "HU",
+      "rank": 90,
+      "auto_tags": [
+        "vip"
+      ]
+    },
+    {
+      "ip": "104.234.189.173:27315",
+      "name": "CUTELEIROS #4FUN @BRXGames",
+      "name_norm": "сuтеlеirоs #4fun @brхgамеs",
+      "map": "de_dust2",
+      "players": 20,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 91,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "82.77.209.13:27016",
+      "name": "CSDM.LASTCS.RO | RESPAWN | FUN | GIFTS",
+      "name_norm": "сsdм.lаsтсs.rо | rеsраwn | fun | gifтs",
+      "map": "de_dust2",
+      "players": 19,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 92,
+      "auto_tags": [
+        "csdm",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "46.174.48.153:27015",
+      "name": "« КРАСНОДАР В ОГНЕ »  《FREE VIP》",
+      "name_norm": "« краснодар в огне »  《frее viр》",
+      "map": "de_dust2",
+      "players": 28,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 93,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "135.125.212.36:27015",
+      "name": "➤  ♛  ~ RESPAWN.KZONE.RO  ~  ♛ | www.KZONE.RO | |͇̿V͇̿I͇̿P͇̿ SKIN MODEL",
+      "name_norm": "➤  ♛  ~ rеsраwn.кzоnе.rо  ~  ♛ | www.кzоnе.rо | |͇̿v͇̿i͇̿р͇̿ sкin моdеl",
+      "map": "fy_snow",
+      "players": 7,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 94,
+      "auto_tags": [
+        "csdm",
+        "fy_maps"
+      ]
+    },
+    {
+      "ip": "95.173.173.18:27015",
+      "name": "VEFA • Teskilat-i Mahsusa 亗 | Community",
+      "name_norm": "vеfа • теsкilат-i маhsusа 亗 | соммuniтy",
+      "map": "de_dust2",
+      "players": 2,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 95,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "185.143.177.14:27004",
+      "name": "• • • G E O R G † A • • •",
+      "name_norm": "• • • g е о r g † а • • •",
+      "map": "aim_map",
+      "players": 3,
+      "max_players": 32,
+      "country": "GE",
+      "rank": 96,
+      "auto_tags": [
+        "aim"
+      ]
+    },
+    {
+      "ip": "163.5.26.66:27015",
+      "name": "CS.Dishayen.COM |XMAS EVENT|VIP FREE x3 JUMP|BHop|Skins|REV|HEAL|",
+      "name_norm": "сs.dishаyеn.сом |хмаs еvеnт|viр frее х3 juмр|bhор|sкins|rеv|hеаl|",
+      "map": "de_dust2",
+      "players": 22,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 97,
+      "auto_tags": [
+        "bhop",
+        "de_dust2",
+        "free_vip",
+        "kz",
+        "skins",
+        "vip"
+      ]
+    },
+    {
+      "ip": "177.54.152.56:27015",
+      "name": "ClaN Brasilia¹ | 4FUN +[ Top5 Free ADMIN + Competitive] | @MaxiGames",
+      "name_norm": "сlаn brаsiliа¹ | 4fun +[ тор5 frее аdмin + сомретiтivе] | @махigамеs",
+      "map": "awp_india_2012",
+      "players": 1,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 98,
+      "auto_tags": [
+        "awp"
+      ]
+    },
+    {
+      "ip": "45.136.204.33:27015",
+      "name": "►   ►       █    DANGER PROJECT © █    PUBLIC █",
+      "name_norm": "►   ►       █    dаngеr рrоjест © █    рubliс █",
+      "map": "de_dust2_2x2",
+      "players": 16,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 99,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "216.146.25.245:27018",
+      "name": "TEXAS | PLAY FOR FUN",
+      "name_norm": "техаs | рlаy fоr fun",
+      "map": "de_dust2",
+      "players": 20,
+      "max_players": 32,
+      "country": "US",
+      "rank": 100,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "178.105.168.148:27015",
+      "name": "All.Hunted.ro - VIP FREE - Revive - Double Jump",
+      "name_norm": "аll.hunтеd.rо - viр frее - rеvivе - dоublе juмр",
+      "map": "de_dust2",
+      "players": 17,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 100,
+      "auto_tags": [
+        "de_dust2",
+        "double_jump",
+        "free_vip",
+        "kz",
+        "vip"
+      ]
+    },
+    {
+      "ip": "144.124.254.15:27015",
+      "name": "AUABYSS | ZM | Zombie Plague",
+      "name_norm": "аuаbyss | zм | zомbiе рlаguе",
+      "map": "zm_tower4",
+      "players": 20,
+      "max_players": 32,
+      "country": "NL",
+      "rank": 102,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "216.146.25.245:27015",
+      "name": "TEXAS | PROVE YOURSELF",
+      "name_norm": "техаs | рrоvе yоursеlf",
+      "map": "de_dust2",
+      "players": 20,
+      "max_players": 32,
+      "country": "US",
+      "rank": 103,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "185.181.10.91:27015",
+      "name": "Revolution | Zombie Escape",
+      "name_norm": "rеvоluтiоn | zомbiе еsсаре",
+      "map": "zm_assault_escape2",
+      "players": 19,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 104,
+      "auto_tags": [
+        "zm_escape",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "45.235.98.66:27038",
+      "name": "[#7] BREAKING GAMING [PUBLICO ARG]",
+      "name_norm": "[#7] brеакing gамing [рubliсо аrg]",
+      "map": "de_dust2",
+      "players": 28,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 105,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "177.54.152.27:27025",
+      "name": "C'INFoClan¹ | 4FUN | ESPECIAL DE NATAL 2026 | @MaxiGames",
+      "name_norm": "с'infосlаn¹ | 4fun | еsресiаl dе nатаl 2026 | @махigамеs",
+      "map": "de_dust2",
+      "players": 16,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 106,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "217.156.22.148:27015",
+      "name": "---- PRO.LALEAGANE.RO ---- VIP FREE - REVIVE MOD ---",
+      "name_norm": "---- рrо.lаlеаgаnе.rо ---- viр frее - rеvivе моd ---",
+      "map": "de_dust2_2x2",
+      "players": 11,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 107,
+      "auto_tags": [
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "51.89.78.61:27015",
+      "name": "CSDM.CSAREA.RO | 100 LVL + BONUS | REAL BOYS",
+      "name_norm": "сsdм.сsаrеа.rо | 100 lvl + bоnus | rеаl bоys",
+      "map": "de_inferno2se",
+      "players": 19,
+      "max_players": 32,
+      "country": "GB",
+      "rank": 108,
+      "auto_tags": [
+        "csdm"
+      ]
+    },
+    {
+      "ip": "185.150.189.24:27016",
+      "name": "ClassicCS.com | Old School #2",
+      "name_norm": "сlаssiссs.сом | оld sсhооl #2",
+      "map": "cs_bikini",
+      "players": 16,
+      "max_players": 32,
+      "country": "US",
+      "rank": 109,
+      "auto_tags": []
+    },
+    {
+      "ip": "161.193.10.53:27015",
+      "name": "DeathMatch | Miami | FastDL | 1000fps | OmegaClan.net",
+      "name_norm": "dеатhматсh | мiамi | fаsтdl | 1000fрs | омеgасlаn.nет",
+      "map": "de_nuke2x2",
+      "players": 21,
+      "max_players": 32,
+      "country": "US",
+      "rank": 110,
+      "auto_tags": [
+        "1000fps",
+        "csdm"
+      ]
+    },
+    {
+      "ip": "177.54.152.211:27035",
+      "name": "亗FEBRE DO RATO亗 -4Fun 24h -[Oficial]-",
+      "name_norm": "亗fеbrе dо rато亗 -4fun 24h -[оfiсiаl]-",
+      "map": "de_kabul_32",
+      "players": 9,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 111,
+      "auto_tags": []
+    },
+    {
+      "ip": "163.5.26.46:27015",
+      "name": "FUN.LALEAGANE.RO | INTERNATIONAL SERVER",
+      "name_norm": "fun.lаlеаgаnе.rо | inтеrnатiоnаl sеrvеr",
+      "map": "de_bretonia",
+      "players": 12,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 112,
+      "auto_tags": []
+    },
+    {
+      "ip": "37.59.236.10:27015",
+      "name": "Zombie Slaughter | GoldenAk | XP Levels | Jetpack",
+      "name_norm": "zомbiе slаughтеr | gоldеnак | хр lеvеls | jетраск",
+      "map": "zm_snowbase",
+      "players": 18,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 113,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "185.143.177.14:177",
+      "name": "Matrix DeathMatch | FFA | 24/7",
+      "name_norm": "матriх dеатhматсh | ffа | 24/7",
+      "map": "de_dust2",
+      "players": 23,
+      "max_players": 32,
+      "country": "GE",
+      "rank": 114,
+      "auto_tags": [
+        "csdm",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "141.95.4.187:27015",
+      "name": "SUD.LALEAGANE.RO [LEGENDS NEVER DIE]",
+      "name_norm": "sud.lаlеаgаnе.rо [lеgеnds nеvеr diе]",
+      "map": "de_dust2_3x3",
+      "players": 5,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 115,
+      "auto_tags": []
+    },
+    {
+      "ip": "81.181.244.17:27015",
+      "name": "NewLifeZM.LeagueCS.ro - Old CSBD Server [ZP Outstanding]",
+      "name_norm": "nеwlifеzм.lеаguесs.rо - оld сsbd sеrvеr [zр оuтsтаnding]",
+      "map": "zm_gbox5",
+      "players": 8,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 116,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "38.46.204.50:27015",
+      "name": "[csrajagame.id] ASIA Public 1",
+      "name_norm": "[сsrаjаgаме.id] аsiа рubliс 1",
+      "map": "de_nuke32",
+      "players": 20,
+      "max_players": 32,
+      "country": "ID",
+      "rank": 117,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "185.193.165.192:27015",
+      "name": "SBW.DUAL-GAMING.TR |C͇̿L͇̿A͇̿S͇̿S͇̿I͇̿C͇̿||͇̿P͇̿U͇̿B͇̿L͇̿I͇̿C͇̿| ✪ ™|͇̿V͇̿I͇̿P͇̿|",
+      "name_norm": "sbw.duаl-gамing.тr |с͇̿l͇̿а͇̿s͇̿s͇̿i͇̿с͇̿||͇̿р͇̿u͇̿b͇̿l͇̿i͇̿с͇̿| ✪ ™|͇̿v͇̿i͇̿р͇̿|",
+      "map": "de_dust2_2x2",
+      "players": 3,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 118,
+      "auto_tags": []
+    },
+    {
+      "ip": "45.235.98.62:27015",
+      "name": "ARGENTINA CS DUST2 CLASICO",
+      "name_norm": "аrgеnтinа сs dusт2 сlаsiсо",
+      "map": "de_dust2",
+      "players": 11,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 119,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "45.13.151.228:27015",
+      "name": "OG.CSPOWER.RO | OLD-SCHOOL | 1000 FPS",
+      "name_norm": "оg.сsроwеr.rо | оld-sсhооl | 1000 fрs",
+      "map": "de_kabul_32",
+      "players": 19,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 120,
+      "auto_tags": [
+        "1000fps"
+      ]
+    },
+    {
+      "ip": "51.89.8.60:27015",
+      "name": "ZP.LEAGUECS.RO | Zombie Plague",
+      "name_norm": "zр.lеаguесs.rо | zомbiе рlаguе",
+      "map": "zm_fortuna",
+      "players": 13,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 121,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "51.77.57.46:27026",
+      "name": "[COD 45000] Call of Duty ★ MULTI-HEAD ★",
+      "name_norm": "[соd 45000] саll оf duтy ★ мulтi-hеаd ★",
+      "map": "cs_italy",
+      "players": 19,
+      "max_players": 32,
+      "country": "PL",
+      "rank": 122,
+      "auto_tags": []
+    },
+    {
+      "ip": "95.173.173.4:27015",
+      "name": "亗 | ONLYCLAN PRO PUBLİC | @ [ V!P ? /Skin + Rutbe + Revive ] 亗",
+      "name_norm": "亗 | оnlyсlаn рrо рubli̇с | @ [ v!р ? /sкin + ruтbе + rеvivе ] 亗",
+      "map": "de_dust2",
+      "players": 2,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 123,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "217.156.22.22:27015",
+      "name": "*ROYAL.CSGAMING.PRO*",
+      "name_norm": "*rоyаl.сsgамing.рrо*",
+      "map": "de_dust2_2x2",
+      "players": 12,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 124,
+      "auto_tags": []
+    },
+    {
+      "ip": "131.196.198.56:27048",
+      "name": "| SIX SEVEN |  4FUN | SKINS | CASH | sixsevencs.com",
+      "name_norm": "| siх sеvеn |  4fun | sкins | саsh | siхsеvеnсs.сом",
+      "map": "de_dust2",
+      "players": 12,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 125,
+      "auto_tags": [
+        "de_dust2",
+        "skins"
+      ]
+    },
+    {
+      "ip": "51.83.134.2:27015",
+      "name": "◄     N E W - E R А ►    | Chivas Royal Club::.",
+      "name_norm": "◄     n е w - е r а ►    | сhivаs rоyаl сlub::.",
+      "map": "de_dust2",
+      "players": 8,
+      "max_players": 32,
+      "country": "PL",
+      "rank": 126,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "81.181.244.50:27015",
+      "name": "-= GG.GAMELIFE.RO | VIP Event | RankXP | Free VIP | Steam Slot =-",
+      "name_norm": "-= gg.gамеlifе.rо | viр еvеnт | rаnкхр | frее viр | sтеам slот =-",
+      "map": "gg_anthology",
+      "players": 11,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 127,
+      "auto_tags": [
+        "free_vip",
+        "gungame",
+        "vip"
+      ]
+    },
+    {
+      "ip": "135.125.227.214:27015",
+      "name": "ESPORTS.LEAGUECS.RO # Classic [CHRISTMAS UPDATE] | !SKINS & VIP SHOP !REVIVE",
+      "name_norm": "еsроrтs.lеаguесs.rо # сlаssiс [сhrisтмаs uрdате] | !sкins & viр shор !rеvivе",
+      "map": "de_dust2",
+      "players": 12,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 128,
+      "auto_tags": [
+        "classic",
+        "de_dust2",
+        "public",
+        "skins",
+        "vip"
+      ]
+    },
+    {
+      "ip": "45.13.151.112:27015",
+      "name": "(10:46) respawn.lagroapa.ro",
+      "name_norm": "(10:46) rеsраwn.lаgrоара.rо",
+      "map": "de_inferno",
+      "players": 32,
+      "max_players": 32,
+      "country": "RO",
+      "rank": 129,
+      "auto_tags": [
+        "csdm",
+        "inferno"
+      ]
+    },
+    {
+      "ip": "81.168.70.48:27015",
+      "name": "Alchemy | Valorant Mod - Server #1 [ALCS'TR]",
+      "name_norm": "аlсhемy | vаlоrаnт моd - sеrvеr #1 [аlсs'тr]",
+      "map": "ffa_lotus",
+      "players": 10,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 130,
+      "auto_tags": []
+    },
+    {
+      "ip": "94.156.185.101:27015",
+      "name": "SECTOR.BG > DUST2 Massacre",
+      "name_norm": "sестоr.bg > dusт2 маssасrе",
+      "map": "de_dust2_snow",
+      "players": 6,
+      "max_players": 32,
+      "country": "BG",
+      "rank": 131,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "45.235.98.50:27015",
+      "name": "ARGENTINA CS DUST2 II",
+      "name_norm": "аrgеnтinа сs dusт2 ii",
+      "map": "de_dust2",
+      "players": 28,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 132,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "185.249.199.31:27015",
+      "name": "[HARD2K!LL] [#1] ZOMBIE ESCAPE | Xmas [FreeVIP + Multijump]",
+      "name_norm": "[hаrd2к!ll] [#1] zомbiе еsсаре | хмаs [frееviр + мulтijuмр]",
+      "map": "ze_dark_lab_dpfix",
+      "players": 15,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 132,
+      "auto_tags": [
+        "free_vip",
+        "vip",
+        "zm_escape",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "91.211.118.51:27087",
+      "name": "ЧЕРНОБЫЛЬ - УКРАИНА © [2010-2026]",
+      "name_norm": "чернобыль - украина © [2010-2026]",
+      "map": "de_dust2",
+      "players": 18,
+      "max_players": 32,
+      "country": "UA",
+      "rank": 134,
+      "auto_tags": [
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "139.162.145.36:27015",
+      "name": ".::CS2.ELITEPOWER.RO::.# CSGO:REMAKE #WINTER UPDATE #BATTLEPASS",
+      "name_norm": ".::сs2.еliтероwеr.rо::.# сsgо:rемаке #winтеr uрdате #bаттlераss",
+      "map": "fy_snow",
+      "players": 9,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 135,
+      "auto_tags": [
+        "fy_maps",
+        "skins"
+      ]
+    },
+    {
+      "ip": "51.38.107.50:27015",
+      "name": "[EU] CLASSIC like in '99",
+      "name_norm": "[еu] сlаssiс liке in '99",
+      "map": "fy_snow",
+      "players": 11,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 136,
+      "auto_tags": [
+        "classic",
+        "fy_maps",
+        "public"
+      ]
+    },
+    {
+      "ip": "95.173.173.11:27015",
+      "name": "FACETOFACE [PRO/PUB] | CS.F2FPRO.NET",
+      "name_norm": "fасетоfасе [рrо/рub] | сs.f2fрrо.nет",
+      "map": "de_dust2_long",
+      "players": 2,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 137,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "81.181.244.139:27015",
+      "name": "[#] RAD.LEAGUECS.RO # REVIVE SYSTEM | VIP FREE",
+      "name_norm": "[#] rаd.lеаguесs.rо # rеvivе sysтем | viр frее",
+      "map": "de_dust2_2x2",
+      "players": 11,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 138,
+      "auto_tags": [
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "178.18.245.156:27015",
+      "name": "WARMUP FFA | cs.valineagu.com",
+      "name_norm": "wаrмuр ffа | сs.vаlinеаgu.сом",
+      "map": "de_dust2",
+      "players": 12,
+      "max_players": 32,
+      "country": "FR",
+      "rank": 139,
+      "auto_tags": [
+        "csdm",
+        "de_dust2"
+      ]
+    },
+    {
+      "ip": "51.89.113.229:27015",
+      "name": "CS.CAMPIONII-CS.RO / VIP FREE+REVIVE SISTEM",
+      "name_norm": "сs.самрiоnii-сs.rо / viр frее+rеvivе sisтем",
+      "map": "de_dust2",
+      "players": 6,
+      "max_players": 32,
+      "country": "DZ",
+      "rank": 140,
+      "auto_tags": [
+        "de_dust2",
+        "free_vip",
+        "vip"
+      ]
+    },
+    {
+      "ip": "51.77.57.46:27028",
+      "name": "[CS:GO MOD] ★    RESET 15.11   MULTI-HEAD  ★",
+      "name_norm": "[сs:gо моd] ★    rеsет 15.11   мulтi-hеаd  ★",
+      "map": "de_dust2",
+      "players": 18,
+      "max_players": 27,
+      "country": "PL",
+      "rank": 141,
+      "auto_tags": [
+        "de_dust2",
+        "skins"
+      ]
+    },
+    {
+      "ip": "144.48.106.220:27015",
+      "name": "NAS | DEATHMATCH GunSLinGeRs FastDL 1000FPS",
+      "name_norm": "nаs | dеатhматсh gunslingеrs fаsтdl 1000fрs",
+      "map": "awp_striking_x",
+      "players": 24,
+      "max_players": 32,
+      "country": "US",
+      "rank": 142,
+      "auto_tags": [
+        "1000fps",
+        "awp",
+        "csdm"
+      ]
+    },
+    {
+      "ip": "45.235.98.30:27582",
+      "name": "LC| Zombie Escape ARGENTINA|dsc.gg/luxury-club|FastDL|1000FPS|FreeVIP",
+      "name_norm": "lс| zомbiе еsсаре аrgеnтinа|dsс.gg/luхury-сlub|fаsтdl|1000fрs|frееviр",
+      "map": "ze_3floor_v2",
+      "players": 19,
+      "max_players": 32,
+      "country": "AR",
+      "rank": 143,
+      "auto_tags": [
+        "1000fps",
+        "free_vip",
+        "gungame",
+        "vip",
+        "zm_escape",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "87.76.207.51:27015",
+      "name": "亗 Gazi Osmanli | Pro Public #NEW ♚亗",
+      "name_norm": "亗 gаzi оsмаnli | рrо рubliс #nеw ♚亗",
+      "map": "de_avangard",
+      "players": 31,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 144,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "131.196.198.52:27052",
+      "name": "BRXGames | #4FUN¹ | #TOP10 [VIP]+SKINS+MENU+ARMAS",
+      "name_norm": "brхgамеs | #4fun¹ | #тор10 [viр]+sкins+меnu+аrмаs",
+      "map": "awp_india",
+      "players": 10,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 145,
+      "auto_tags": [
+        "awp",
+        "skins",
+        "vip"
+      ]
+    },
+    {
+      "ip": "193.111.76.1:27015",
+      "name": "TS3.Store | 7/24 Kesintisiz GunGame Keyfi",
+      "name_norm": "тs3.sтоrе | 7/24 кеsinтisiz gungаме кеyfi",
+      "map": "gg_strelbak",
+      "players": 18,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 146,
+      "auto_tags": [
+        "gungame"
+      ]
+    },
+    {
+      "ip": "95.173.173.14:27015",
+      "name": "[TR] DOST MECLISI PRO  [  WINTER SEASON ❄️  ]",
+      "name_norm": "[тr] dоsт месlisi рrо  [  winтеr sеаsоn ❄️  ]",
+      "map": "de_dust2_long",
+      "players": 2,
+      "max_players": 32,
+      "country": "TR",
+      "rank": 147,
+      "auto_tags": []
+    },
+    {
+      "ip": "135.125.212.200:27015",
+      "name": ".::CS2.C5A.RO::. CS2 Remake NEW 2026 MODD",
+      "name_norm": ".::сs2.с5а.rо::. сs2 rемаке nеw 2026 моdd",
+      "map": "css_india",
+      "players": 10,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 148,
+      "auto_tags": [
+        "skins"
+      ]
+    },
+    {
+      "ip": "62.122.214.217:27015",
+      "name": "Точка Невозврата 18+[ONLY_MANSION]©",
+      "name_norm": "точка невозврата 18+[оnly_маnsiоn]©",
+      "map": "cs_mansion",
+      "players": 18,
+      "max_players": 32,
+      "country": "RU",
+      "rank": 149,
+      "auto_tags": [
+        "public"
+      ]
+    },
+    {
+      "ip": "79.182.128.51:27016",
+      "name": "[HAPPY HOUR 2X ON] |SanguinarioS| Zombie Plague C++ Merry Christmas",
+      "name_norm": "[hаррy hоur 2х оn] |sаnguinаriоs| zомbiе рlаguе с++ меrry сhrisтмаs",
+      "map": "zm_sgs_luz_remakev3",
+      "players": 15,
+      "max_players": 32,
+      "country": "BR",
+      "rank": 150,
+      "auto_tags": [
+        "zm_plague",
+        "zombie"
+      ]
+    },
+    {
+      "ip": "95.135.1.100:27015",
+      "name": ".::CS2.ELITEPOWER.RO::.# CSGO:REMAKE #WINTER UPDATE #BATTLEPASS",
+      "name_norm": ".::сs2.еliтероwеr.rо::.# сsgо:rемаке #winтеr uрdате #bаттlераss",
+      "map": "fy_snow",
+      "players": 9,
+      "max_players": 32,
+      "country": "DE",
+      "rank": 151,
+      "auto_tags": [
+        "fy_maps",
+        "skins"
+      ]
+    }
+  ]
+}

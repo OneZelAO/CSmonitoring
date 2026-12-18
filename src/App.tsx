@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import {
   GlassActionButton,
   GlassBadge,
@@ -119,6 +119,8 @@ export default function App() {
   const [query, setQuery] = useState<string>('')
   const [debouncedQuery, setDebouncedQuery] = useState<string>('')
   const [countryTab, setCountryTab] = useState<CountryTab>('ALL')
+  const [scrolled, setScrolled] = useState(false)
+  const gridRef = useRef<HTMLElement | null>(null)
 
   // Reviews modal state
   const [modalServer, setModalServer] = useState<ServerItem | null>(null)
@@ -146,6 +148,118 @@ export default function App() {
         console.error(err)
         setLoadError('Не удалось загрузить servers.json')
       })
+  }, [])
+
+  // Scroll progress bar & sticky header state
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY
+      setScrolled(y > 24)
+      const docH = document.documentElement.scrollHeight - window.innerHeight
+      const ratio = docH > 0 ? Math.min(1, Math.max(0, y / docH)) : 0
+      document.documentElement.style.setProperty('--scroll-progress', String(ratio))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Delegated click-point liquid ripple across all interactive controls
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return
+      const target = (e.target as HTMLElement | null)?.closest('button, a[href^="steam://"], [role="radio"]') as HTMLElement | null
+      if (!target || (target as HTMLButtonElement).disabled) return
+
+      const rect = target.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      target.classList.add('lg-ripple-host')
+
+      const size = Math.max(rect.width, rect.height) * 2.2
+      const ripple = document.createElement('span')
+      ripple.className = 'lg-ripple'
+      ripple.style.width = `${size}px`
+      ripple.style.height = `${size}px`
+      ripple.style.left = `${e.clientX - rect.left}px`
+      ripple.style.top = `${e.clientY - rect.top}px`
+
+      target.appendChild(ripple)
+      const cleanup = () => ripple.remove()
+      ripple.addEventListener('animationend', cleanup, { once: true })
+      window.setTimeout(cleanup, 600)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [])
+
+  // Delegated 3D tilt + radial cursor glare on .card-tilt-stage (desktop hover only)
+  useEffect(() => {
+    if (
+      !window.matchMedia('(hover: hover)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return
+    }
+    let activeCard: HTMLElement | null = null
+    let rect: DOMRect | null = null
+    let rafId = 0
+    let px = 0
+    let py = 0
+
+    const resetCard = (el: HTMLElement | null) => {
+      if (!el) return
+      el.classList.remove('is-tilting')
+      el.style.setProperty('--rx', '0deg')
+      el.style.setProperty('--ry', '0deg')
+      el.style.setProperty('--glare-o', '0')
+    }
+
+    const onMove = (e: PointerEvent) => {
+      const stage = (e.target as HTMLElement | null)?.closest('.card-tilt-stage') as HTMLElement | null
+      if (!stage) {
+        if (activeCard) {
+          resetCard(activeCard)
+          activeCard = null
+          rect = null
+        }
+        return
+      }
+      if (stage !== activeCard || !rect) {
+        if (activeCard && activeCard !== stage) resetCard(activeCard)
+        activeCard = stage
+        rect = stage.getBoundingClientRect()
+        stage.classList.add('is-tilting')
+      }
+      px = e.clientX - rect.left
+      py = e.clientY - rect.top
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          if (activeCard && rect && rect.width && rect.height) {
+            const nx = (px / rect.width - 0.5) * 2
+            const ny = (py / rect.height - 0.5) * 2
+            activeCard.style.setProperty('--rx', `${(-ny * 4).toFixed(2)}deg`)
+            activeCard.style.setProperty('--ry', `${(nx * 4.5).toFixed(2)}deg`)
+            activeCard.style.setProperty('--mx', `${px.toFixed(0)}px`)
+            activeCard.style.setProperty('--my', `${py.toFixed(0)}px`)
+            activeCard.style.setProperty('--glare-o', '1')
+          }
+          rafId = 0
+        })
+      }
+    }
+
+    const onScroll = () => {
+      rect = null
+    }
+
+    document.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      document.removeEventListener('pointermove', onMove)
+      window.removeEventListener('scroll', onScroll)
+      if (rafId) cancelAnimationFrame(rafId)
+    }
   }, [])
 
   // 120ms debounce on typing; instant on clear
@@ -339,17 +453,22 @@ export default function App() {
       <GlassStyles />
       <GlassToaster side="bottom" align="center" />
 
+      <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1140px] flex-col px-3 pt-4 pb-8 sm:px-5">
         <section
           className={`flex w-full flex-col items-center transition-all duration-300 ${
-            isActive ? 'mt-1 mb-5' : 'mt-[14vh] mb-6'
+            isActive
+              ? `sticky top-2 z-30 mb-5 rounded-3xl px-3 py-2.5 ${
+                  scrolled ? 'bg-[#121214]/75 shadow-2xl backdrop-blur-xl' : ''
+                }`
+              : 'mt-[14vh] mb-6'
           }`}
         >
           <h1
             className={`text-center font-extrabold tracking-tight text-white transition-all duration-300 ${
-              isActive ? 'mb-3 text-xl' : 'mb-5 text-3xl sm:text-4xl'
+              isActive ? 'mb-2.5 text-xl' : 'mb-5 text-3xl sm:text-4xl'
             }`}
           >
             CS 1.6 <span className="text-[#B4F01E]">Поиск</span>
@@ -368,7 +487,7 @@ export default function App() {
             />
           </div>
 
-          <div className="mt-3.5 flex w-full max-w-[780px] flex-wrap items-center justify-center gap-2 py-1">
+          <div className="mt-3 flex w-full max-w-[780px] flex-wrap items-center justify-center gap-2 py-1">
             <span className="mr-1 text-xs text-neutral-400">Популярное сейчас:</span>
             {POPULAR_CHIPS.map((chip) => {
               const activeChip = query.toLowerCase().includes(chip.query)
@@ -377,7 +496,7 @@ export default function App() {
                   key={chip.query}
                   size="sm"
                   material={activeChip ? 'tinted' : 'clear'}
-                  className={activeChip ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'}
+                  className={`tactile-press ${activeChip ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'}`}
                   onClick={() => toggleChip(chip.query)}
                 >
                   {chip.label}
@@ -387,7 +506,7 @@ export default function App() {
           </div>
 
           {/* Travelling lens country filter */}
-          <div className="mt-3 max-w-full overflow-x-auto py-1">
+          <div className="mt-2.5 max-w-full overflow-x-auto py-1">
             <GlassTabs
               aria-label="Фильтр по стране"
               size="sm"
@@ -417,7 +536,7 @@ export default function App() {
             </div>
 
             {matches.length === 0 ? (
-              <GlassCard material="clear" className="rounded-3xl p-8 text-center text-sm text-neutral-400">
+              <GlassCard material="clear" className="tab-switch-in rounded-3xl p-8 text-center text-sm text-neutral-400">
                 <GlassSwap>
                   <span key={`${countryTab}-${queryRaw}`}>
                     По этому запросу серверы не найдены. Попробуйте другой режим, карту или страну.
@@ -426,8 +545,9 @@ export default function App() {
               </GlassCard>
             ) : (
               <main
+                ref={gridRef}
                 key={`${countryTab}-${queryRaw}`}
-                className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+                className="tab-switch-in grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
               >
                 {matches.map(({ srv, matchedTags }, idx) => {
                   const isOnline = (srv.max_players || 0) > 0
@@ -443,130 +563,134 @@ export default function App() {
                       key={srv.ip}
                       material="clear"
                       style={enterStyle}
-                      className={`${idx < 12 ? 'card-enter ' : ''}relative flex flex-col justify-between gap-3 rounded-[22px] p-4`}
+                      className={`${idx < 12 ? 'card-enter ' : ''}card-tilt-stage relative rounded-[22px] p-4`}
                     >
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex min-w-0 items-start gap-2">
-                          <span
-                            className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
-                              isOnline
-                                ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.6)]'
-                                : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.6)]'
-                            }`}
-                          />
-                          <h2 className="line-clamp-2 break-words text-sm font-bold text-neutral-100" title={srv.name}>
-                            {srv.name}
-                          </h2>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {(isFull || isTop) && (
-                            <GlassBadge
-                              className={
-                                isFull
-                                  ? 'bg-[#FF453A] text-white'
-                                  : 'bg-[#B4F01E] text-neutral-950'
-                              }
-                            >
-                              {isFull ? 'FULL' : 'TOP'}
-                            </GlassBadge>
-                          )}
-                          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
-                            {srv.country || 'RU'}
-                          </span>
-                        </div>
-                      </div>
+                      <div className="card-tilt-content flex h-full flex-col justify-between gap-3">
+                        <div className="card-tilt-glare" aria-hidden="true" />
 
-                      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 text-xs">
-                        <span className="truncate font-mono text-neutral-300" title={srv.map}>
-                          🗺 {srv.map}
-                        </span>
-                        <span className="font-mono font-bold text-white">
-                          {srv.players} / {srv.max_players}
-                        </span>
-                        <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-black/40">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/35 px-2.5 py-1.5 font-mono text-xs">
-                        <code className="select-all text-[#B4F01E]">{srv.ip}</code>
-                        {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
-                          const hit = matchedTags.has(tag)
-                          return (
+                        <div className="relative z-10 flex items-start justify-between gap-2.5">
+                          <div className="flex min-w-0 items-start gap-2">
                             <span
-                              key={tag}
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                hit
-                                  ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]'
-                                  : 'bg-white/6 text-neutral-400'
+                              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                                isOnline
+                                  ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.6)]'
+                                  : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.6)]'
                               }`}
-                            >
-                              {tag}
+                            />
+                            <h2 className="line-clamp-2 break-words text-sm font-bold text-neutral-100" title={srv.name}>
+                              {srv.name}
+                            </h2>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {(isFull || isTop) && (
+                              <GlassBadge
+                                className={
+                                  isFull
+                                    ? 'bg-[#FF453A] text-white'
+                                    : 'bg-[#B4F01E] text-neutral-950'
+                                }
+                              >
+                                {isFull ? 'FULL' : 'TOP'}
+                              </GlassBadge>
+                            )}
+                            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
+                              {srv.country || 'RU'}
                             </span>
-                          )
-                        })}
-                      </div>
+                          </div>
+                        </div>
 
-                      <div className="flex items-center justify-between">
-                        <GlassButtonGroup size="sm" material="clear" aria-label="Отзывы о сервере">
-                          <GlassButtonGroupItem onClick={() => openReviews(srv)}>
-                            👍 {counts.plus}
-                          </GlassButtonGroupItem>
-                          <GlassButtonGroupSeparator />
-                          <GlassButtonGroupItem onClick={() => openReviews(srv)}>
-                            👎 {counts.minus}
-                          </GlassButtonGroupItem>
-                          <GlassButtonGroupSeparator />
-                          <GlassButtonGroupItem onClick={() => openReviews(srv)}>Отзывы</GlassButtonGroupItem>
-                        </GlassButtonGroup>
-                      </div>
+                        <div className="relative z-10 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 text-xs">
+                          <span className="truncate font-mono text-neutral-300" title={srv.map}>
+                            🗺 {srv.map}
+                          </span>
+                          <span className="font-mono font-bold text-white">
+                            {srv.players} / {srv.max_players}
+                          </span>
+                          <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-black/40">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <GlassActionButton
-                          size="sm"
-                          material="tinted"
-                          className="w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
-                          pendingLabel="Запуск Steam..."
-                          successLabel="Готово!"
-                          resetAfter={1200}
-                          onAction={async () => {
-                            window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
-                            await new Promise((resolve) => setTimeout(resolve, 700))
-                            toast.success({
-                              title: 'Подключение через Steam',
-                              description: srv.ip,
-                            })
-                          }}
-                        >
-                          Подключиться
-                        </GlassActionButton>
+                        <div className="relative z-10 flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/35 px-2.5 py-1.5 font-mono text-xs">
+                          <code className="select-all text-[#B4F01E]">{srv.ip}</code>
+                          {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
+                        </div>
 
-                        <GlassActionButton
-                          size="sm"
-                          material="clear"
-                          className="w-full justify-center text-white"
-                          pendingLabel="Копирую"
-                          successLabel="Скопировано!"
-                          resetAfter={2000}
-                          onAction={async () => {
-                            await copyConnectCommand(srv.ip)
-                            toast.success({
-                              title: 'Команда скопирована',
-                              description: `connect ${srv.ip}`,
-                            })
-                          }}
-                        >
-                          Копировать
-                        </GlassActionButton>
+                        <div className="relative z-10 flex flex-wrap gap-1.5">
+                          {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
+                            const hit = matchedTags.has(tag)
+                            return (
+                              <span
+                                key={tag}
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-transform duration-150 hover:scale-105 ${
+                                  hit
+                                    ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]'
+                                    : 'bg-white/6 text-neutral-400'
+                                }`}
+                              >
+                                {tag}
+                              </span>
+                            )
+                          })}
+                        </div>
+
+                        <div className="relative z-10 flex items-center justify-between">
+                          <GlassButtonGroup size="sm" material="clear" aria-label="Отзывы о сервере">
+                            <GlassButtonGroupItem onClick={() => openReviews(srv)}>
+                              👍 {counts.plus}
+                            </GlassButtonGroupItem>
+                            <GlassButtonGroupSeparator />
+                            <GlassButtonGroupItem onClick={() => openReviews(srv)}>
+                              👎 {counts.minus}
+                            </GlassButtonGroupItem>
+                            <GlassButtonGroupSeparator />
+                            <GlassButtonGroupItem onClick={() => openReviews(srv)}>Отзывы</GlassButtonGroupItem>
+                          </GlassButtonGroup>
+                        </div>
+
+                        <div className="relative z-10 grid grid-cols-2 gap-2">
+                          <GlassActionButton
+                            size="sm"
+                            material="tinted"
+                            className="tactile-press w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+                            pendingLabel="Запуск Steam..."
+                            successLabel="Готово!"
+                            resetAfter={1200}
+                            onAction={async () => {
+                              window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
+                              await new Promise((resolve) => setTimeout(resolve, 700))
+                              toast.success({
+                                title: 'Подключение через Steam',
+                                description: srv.ip,
+                              })
+                            }}
+                          >
+                            Подключиться
+                          </GlassActionButton>
+
+                          <GlassActionButton
+                            size="sm"
+                            material="clear"
+                            className="tactile-press w-full justify-center text-white"
+                            pendingLabel="Копирую"
+                            successLabel="Скопировано!"
+                            resetAfter={2000}
+                            onAction={async () => {
+                              await copyConnectCommand(srv.ip)
+                              toast.success({
+                                title: 'Команда скопирована',
+                                description: `connect ${srv.ip}`,
+                              })
+                            }}
+                          >
+                            Копировать
+                          </GlassActionButton>
+                        </div>
                       </div>
                     </GlassCard>
                   )
@@ -624,7 +748,11 @@ export default function App() {
                   </div>
                 ) : (
                   reviews.map((item, idx) => (
-                    <div key={`${item.createdAt}-${idx}`} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs">
+                    <div
+                      key={`${item.createdAt}-${idx}`}
+                      style={{ '--enter-delay': `${Math.min(idx, 8) * 30}ms` } as CSSProperties}
+                      className="card-enter rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs"
+                    >
                       <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-400">
                         <span className="font-bold text-white">
                           {item.vote >= 0 ? '👍' : '👎'} {item.nick}
@@ -651,7 +779,7 @@ export default function App() {
                     type="button"
                     size="sm"
                     material={vote === 1 ? 'tinted' : 'clear'}
-                    className={vote === 1 ? 'bg-[#32D74B]/25 text-[#32D74B]' : 'text-neutral-300'}
+                    className={`tactile-press ${vote === 1 ? 'bg-[#32D74B]/25 text-[#32D74B]' : 'text-neutral-300'}`}
                     onClick={() => setVote(1)}
                   >
                     👍 Плюс
@@ -660,7 +788,7 @@ export default function App() {
                     type="button"
                     size="sm"
                     material={vote === -1 ? 'tinted' : 'clear'}
-                    className={vote === -1 ? 'bg-[#FF453A]/25 text-[#FF453A]' : 'text-neutral-300'}
+                    className={`tactile-press ${vote === -1 ? 'bg-[#FF453A]/25 text-[#FF453A]' : 'text-neutral-300'}`}
                     onClick={() => setVote(-1)}
                   >
                     👎 Минус
@@ -681,7 +809,7 @@ export default function App() {
                   size="sm"
                   material="tinted"
                   disabled={submitting}
-                  className="w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+                  className="tactile-press w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
                 >
                   {submitting ? 'Отправка...' : 'Отправить отзыв'}
                 </GlassButton>

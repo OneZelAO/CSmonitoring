@@ -327,81 +327,7 @@ def merge_server(servers_by_ip: Dict[str, Dict[str, Any]], incoming: Dict[str, A
 
 
 # ---------------------------------------------------------------------------
-# Source 1: GameTracker
-# ---------------------------------------------------------------------------
-
-def scrape_gametracker(session: requests.Session) -> List[Dict[str, Any]]:
-    """Scrape GameTracker per allowed country (2-3 pages for RU/BY/KZ/UA, 1 for UZ/KG/TJ)."""
-    results: List[Dict[str, Any]] = []
-    pages_by_country = {
-        "RU": 3, "UA": 2, "BY": 2, "KZ": 2,
-        "UZ": 1, "KG": 1, "TJ": 1,
-    }
-
-    for country, max_pages in pages_by_country.items():
-        for page in range(1, max_pages + 1):
-            url = f"https://www.gametracker.com/search/cs/{country}/"
-            try:
-                resp = session.get(url, params={"searchipp": 50, "searchpge": page}, timeout=REQUEST_TIMEOUT)
-                if resp.status_code != 200 or is_captcha_or_blocked(resp.text):
-                    print(f"[GameTracker] Skip {country} p{page}: status={resp.status_code}", file=sys.stderr)
-                    break
-
-                soup = BeautifulSoup(resp.text, "html.parser")
-                table = soup.select_one("table.table_lst.table_lst_srs") or soup.select_one("table.table_lst")
-                if not table:
-                    break
-
-                parsed_on_page = 0
-                for row in table.select("tr"):
-                    cols = row.find_all("td", recursive=False)
-                    if len(cols) < 8:
-                        continue
-                    rank_text = cols[0].get_text(strip=True).rstrip(".")
-                    if not rank_text.isdigit():
-                        continue
-                    rank = int(rank_text)
-
-                    name_link = cols[2].find("a")
-                    name = name_link.get_text(strip=True) if name_link else cols[2].get_text(strip=True)
-                    if not name:
-                        continue
-
-                    m_pl = re.search(r"(\d+)\s*/\s*(\d+)", cols[3].get_text(" ", strip=True))
-                    players, max_players = (int(m_pl.group(1)), int(m_pl.group(2))) if m_pl else (0, 0)
-
-                    ip_raw = re.sub(r"\s+", "", cols[6].get_text("", strip=True))
-                    m_ip = IP_PORT_RE.search(ip_raw)
-                    if not m_ip:
-                        continue
-
-                    map_name = cols[7].get_text(strip=True) or "unknown"
-                    results.append(build_server_record(
-                        ip_port=m_ip.group(1),
-                        name=name,
-                        map_name=map_name,
-                        players=players,
-                        max_players=max_players,
-                        country=country,
-                        rank=rank,
-                        source="gametracker",
-                    ))
-                    parsed_on_page += 1
-
-                if parsed_on_page == 0:
-                    break
-            except Exception as exc:
-                print(f"[GameTracker] Error {country} p{page}: {exc}", file=sys.stderr)
-                break
-
-            polite_pause()
-
-    print(f"[GameTracker] Collected {len(results)} rows", file=sys.stderr)
-    return results
-
-
-# ---------------------------------------------------------------------------
-# Source 2: TSARVAR
+# Source 1: TSARVAR
 # ---------------------------------------------------------------------------
 
 def scrape_tsarvar(session: requests.Session, max_pages: int = 3) -> List[Dict[str, Any]]:
@@ -474,10 +400,10 @@ def scrape_tsarvar(session: requests.Session, max_pages: int = 3) -> List[Dict[s
 
 
 # ---------------------------------------------------------------------------
-# Source 3: GS4u
+# Source 2: GS4u
 # ---------------------------------------------------------------------------
 
-def scrape_gs4u(session: requests.Session, max_pages: int = 3) -> List[Dict[str, Any]]:
+def scrape_gs4u(session: requests.Session, max_pages: int = 6) -> List[Dict[str, Any]]:
     """Scrape GS4u CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
@@ -543,10 +469,10 @@ def scrape_gs4u(session: requests.Session, max_pages: int = 3) -> List[Dict[str,
 
 
 # ---------------------------------------------------------------------------
-# Source 4: Monitoring-CS
+# Source 3: Monitoring-CS
 # ---------------------------------------------------------------------------
 
-def scrape_monitoring_cs(session: requests.Session, max_pages: int = 2) -> List[Dict[str, Any]]:
+def scrape_monitoring_cs(session: requests.Session, max_pages: int = 5) -> List[Dict[str, Any]]:
     """Scrape monitoring-cs.ru and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
@@ -658,7 +584,7 @@ def main() -> int:
 
     servers_by_ip: Dict[str, Dict[str, Any]] = {}
 
-    for fn in (scrape_gametracker, scrape_tsarvar, scrape_gs4u, scrape_monitoring_cs):
+    for fn in (scrape_tsarvar, scrape_gs4u, scrape_monitoring_cs):
         try:
             rows = fn(session)
             for row in rows:

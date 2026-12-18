@@ -315,24 +315,29 @@ const CommandRow = memo(function CommandRow({
       >
         {srv.country || 'RU'}
       </button>
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
-          {srv.name}
-        </span>
-        {botStatus && (
-          <span
-            title={srv.bot_note || undefined}
-            className={`bot-pill ${
-              botStatus === 'demo'
-                ? 'bot-pill-demo'
-                : botStatus === 'possible'
-                  ? 'bot-pill-possible'
-                  : 'bot-pill-fake'
-            }`}
-          >
-            {botStatus === 'demo' ? 'HLTV' : botStatus === 'possible' ? 'Боты?' : 'Фейк'}
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
+            {srv.name}
           </span>
-        )}
+          {botStatus && (
+            <span
+              title={srv.bot_note || undefined}
+              className={`bot-pill ${
+                botStatus === 'demo'
+                  ? 'bot-pill-demo'
+                  : botStatus === 'possible'
+                    ? 'bot-pill-possible'
+                    : 'bot-pill-fake'
+              }`}
+            >
+              {botStatus === 'demo' ? 'HLTV' : botStatus === 'possible' ? 'Боты?' : 'Фейк'}
+            </span>
+          )}
+        </span>
+        <span className="truncate font-mono text-[10px] text-neutral-400 min-[901px]:hidden">
+          {srv.map}
+        </span>
       </span>
       <button
         type="button"
@@ -554,7 +559,7 @@ function ServerInspectorContent({
       </div>
 
       {/* Middle: Circular Tactical Radar Left + 24h Sparkline Right */}
-      <div className="grid grid-cols-[96px_1fr] items-center gap-3.5 rounded-2xl border border-white/10 bg-black/30 p-3">
+      <div className="grid grid-cols-[84px_1fr] items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-2.5 sm:grid-cols-[96px_1fr] sm:gap-3.5 sm:p-3">
         <MapPreview mapName={srv.map} onClick={() => onFilterMap(srv.map)} />
         <div className="min-w-0">
           <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-400">
@@ -1092,7 +1097,7 @@ export default function App() {
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 px-3 pt-6 pb-24 sm:px-5">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6">
         {/* Top-right subtle settings trigger */}
         <div className="flex items-center justify-end gap-2">
           <GlassButton
@@ -1430,13 +1435,13 @@ export default function App() {
             {/* Left: High-Density Command List */}
             <div className="flex flex-col gap-2.5">
               <div className="cmd-list-wrap overflow-hidden rounded-2xl">
-                <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,115px)_58px_26px_26px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_54px_26px_26px]">
+                <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,115px)_58px_26px_26px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_54px_26px_26px] max-[900px]:gap-2 max-[900px]:px-2.5">
                   <span />
-                  <span>Статус</span>
+                  <span className="text-center">Стр</span>
                   <span>Сервер</span>
                   <span className="max-[900px]:hidden">Карта</span>
                   <span className="text-right">Игроки</span>
-                  <span>Действ.</span>
+                  <span />
                   <GlassPopover open={botsHelpOpen} onOpenChange={setBotsHelpOpen} from="top">
                     <GlassPopoverTrigger className="mx-auto h-5 w-5 min-w-0 px-0 text-[10px] font-bold">
                       ?
@@ -1566,7 +1571,7 @@ export default function App() {
         aria-label="Основная навигация"
         className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center px-3"
       >
-        <div className="pointer-events-auto rounded-full shadow-[0_14px_40px_rgba(0,0,0,0.6)]">
+        <div className="pointer-events-auto max-w-[calc(100vw-1rem)] overflow-x-auto rounded-full shadow-[0_14px_40px_rgba(0,0,0,0.6)]">
           <GlassTabs
             aria-label="Разделы мониторинга"
             size="sm"
@@ -1589,7 +1594,7 @@ export default function App() {
 
       {/* Mobile / Steam Overlay Inspector Drawer (< 900px) */}
       <GlassDialog open={mobileInspectorOpen && Boolean(selectedMatch)} onOpenChange={setMobileInspectorOpen}>
-        <GlassDialogContent className="max-w-md text-neutral-100">
+        <GlassDialogContent className="max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto p-4 text-neutral-100">
           {selectedMatch && (
             <ServerInspectorContent
               srv={selectedMatch.srv}

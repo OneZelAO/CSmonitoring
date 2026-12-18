@@ -404,10 +404,12 @@ body {
     background: rgba(20, 20, 24, 0.94);
   }
   .cmd-row {
-    height: 42px;
+    height: auto;
+    min-height: 50px;
+    contain: layout style;
     grid-template-columns: 12px 32px 1fr 54px 26px 26px;
     gap: 8px;
-    padding: 0 10px;
+    padding: 6px 10px;
   }
   .cmd-row-map {
     display: none;

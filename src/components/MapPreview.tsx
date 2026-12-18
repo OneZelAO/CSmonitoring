@@ -55,7 +55,7 @@ export const MapPreview = memo(function MapPreview({
       type="button"
       onClick={onClick}
       title={`Фильтр по карте: ${mapName}`}
-      className={`group relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-gradient-to-br ${theme.bg} shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)] transition hover:border-white/50`}
+      className={`group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-gradient-to-br sm:h-24 sm:w-24 ${theme.bg} shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)] transition hover:border-white/50`}
     >
       <svg
         viewBox="0 0 96 96"

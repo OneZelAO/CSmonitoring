@@ -16,8 +16,6 @@ export interface ServerItem {
   auto_tags: string[]
   source?: string
   players_list?: ServerPlayer[]
-  cvars?: Record<string, string>
-  plugins?: string[]
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

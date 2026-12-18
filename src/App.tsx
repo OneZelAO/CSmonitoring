@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import {
@@ -30,6 +31,7 @@ import {
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
+import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { sanitizeUserText, scoreServer, type ServerItem } from './search'
 
 // =============================================================================
@@ -235,7 +237,6 @@ const ServerCardItem = memo(function ServerCardItem({
   const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
   const [infoOpen, setInfoOpen] = useState(false)
-  const [infoTab, setInfoTab] = useState<'players' | 'cvars' | 'plugins'>('players')
 
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
@@ -244,15 +245,35 @@ const ServerCardItem = memo(function ServerCardItem({
   const shouldStagger = !reduceMotion && idx < 12
   const enterStyle = shouldStagger ? ({ '--enter-delay': `${idx * 20}ms` } as CSSProperties) : undefined
 
-  const handleConnect = () => {
+  const handleConnect = (e: MouseEvent<HTMLButtonElement>) => {
     if (connectState !== 'idle') return
-    window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
     setConnectState('pending')
-    window.setTimeout(() => {
+    const url = `steam://connect/${encodeURIComponent(srv.ip)}`
+    const reduced = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (reduced) {
+      window.location.href = url
       setConnectState('success')
       toast.success({ title: 'Подключение через Steam', description: srv.ip })
       window.setTimeout(() => setConnectState('idle'), 1200)
-    }, 650)
+      return
+    }
+
+    const started = sweepPage({
+      ...sweepFrom(e.currentTarget, 'bottom'),
+      colors: ['#B4F01E', '#32D74B', '#1A1A1F', '#B4F01E'],
+      work: new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
+      change: () => {
+        setConnectState('success')
+      },
+    })
+
+    window.setTimeout(() => {
+      window.location.href = url
+      if (!started) setConnectState('success')
+      toast.success({ title: 'Подключение через Steam', description: srv.ip })
+      window.setTimeout(() => setConnectState('idle'), 1200)
+    }, 400)
   }
 
   const handleCopy = async () => {
@@ -371,113 +392,43 @@ const ServerCardItem = memo(function ServerCardItem({
                 : 'border-white/12 bg-white/6 text-neutral-300 hover:border-white/25 hover:text-white'
             }`}
           >
-            <span>ℹ Инфо</span>
+            <span>👥 Игроки ({srv.players_list?.length ?? 0})</span>
             <span className={`inline-block transition-transform duration-200 ${infoOpen ? 'rotate-180' : ''}`}>▾</span>
           </button>
         </div>
 
         <div className="info-accordion relative z-10" data-open={infoOpen}>
           <div className="info-accordion-inner">
-            <div className="mt-1 rounded-2xl border border-white/10 bg-black/40 p-2.5 text-xs">
-              <div className="mb-2 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-0.5 text-[11px] font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setInfoTab('players')}
-                  className={`rounded-lg py-1 transition-colors ${
-                    infoTab === 'players' ? 'bg-[#B4F01E] text-neutral-950' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  Игроки ({srv.players_list?.length ?? 0})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInfoTab('cvars')}
-                  className={`rounded-lg py-1 transition-colors ${
-                    infoTab === 'cvars' ? 'bg-[#B4F01E] text-neutral-950' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  Переменные
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInfoTab('plugins')}
-                  className={`rounded-lg py-1 transition-colors ${
-                    infoTab === 'plugins' ? 'bg-[#B4F01E] text-neutral-950' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  Плагины
-                </button>
-              </div>
-
-              {infoTab === 'players' && (
-                <div className="max-h-36 overflow-y-auto pr-1">
-                  {srv.players_list && srv.players_list.length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                      {srv.players_list.map((pl, i) => (
-                        <div
-                          key={`${pl.name}-${i}`}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-white/4 px-2 py-1 text-[11px]"
-                        >
-                          <span className="truncate font-medium text-neutral-200">{pl.name}</span>
-                          <span className="shrink-0 font-mono text-[10px] text-neutral-400">
-                            {pl.score} • {formatDuration(pl.duration)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="py-2 text-center text-[11px] text-neutral-500">
-                      Сервер скрыл список игроков или сейчас пуст.
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {infoTab === 'cvars' && (
-                <div className="max-h-36 overflow-y-auto pr-1">
-                  {srv.cvars && Object.keys(srv.cvars).length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                      {Object.entries(srv.cvars).map(([k, v]) => (
-                        <div
-                          key={k}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-white/4 px-2 py-1 font-mono text-[10px]"
-                        >
-                          <span className="truncate text-neutral-400">{k}</span>
-                          <span className="shrink-0 font-semibold text-[#B4F01E]">{v}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="py-2 text-center text-[11px] text-neutral-500">
-                      Переменные скрыты сервером (A2S_RULES отключён).
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {infoTab === 'plugins' && (
-                <div className="max-h-36 overflow-y-auto">
-                  {srv.plugins && srv.plugins.length > 0 ? (
-                    <>
-                      <div className="flex flex-wrap gap-1">
-                        {srv.plugins.map((plug) => (
-                          <span
-                            key={plug}
-                            className="rounded-full border border-[#B4F01E]/30 bg-[#B4F01E]/10 px-2 py-0.5 text-[10px] font-semibold text-[#B4F01E]"
-                          >
-                            {plug}
-                          </span>
-                        ))}
+            <div className="mt-1 rounded-2xl border border-white/10 bg-black/45 p-2.5 text-xs">
+              {srv.players_list && srv.players_list.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-[1fr_48px_62px] gap-2 border-b border-white/10 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                    <span>Игрок</span>
+                    <span className="text-right">Счёт</span>
+                    <span className="text-right">Время</span>
+                  </div>
+                  <div className="mt-1 max-h-40 overflow-y-auto pr-0.5">
+                    {srv.players_list.map((pl, i) => (
+                      <div
+                        key={`${pl.name}-${i}`}
+                        className="grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] odd:bg-white/[0.03]"
+                      >
+                        <span className="truncate font-medium text-neutral-100" title={pl.name}>
+                          {pl.name}
+                        </span>
+                        <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">
+                          {pl.score}
+                        </span>
+                        <span className="text-right font-mono tabular-nums text-neutral-400">
+                          {formatDuration(pl.duration)}
+                        </span>
                       </div>
-                      <div className="mt-1.5 text-[10px] text-neutral-500">
-                        Определено автоматически по публичным cvar и тегам.
-                      </div>
-                    </>
-                  ) : (
-                    <div className="py-2 text-center text-[11px] text-neutral-500">
-                      Публичные модули и плагины не обнаружены.
-                    </div>
-                  )}
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="py-2 text-center text-[11px] text-neutral-500">
+                  Сервер скрыл список игроков или сейчас пуст.
                 </div>
               )}
             </div>

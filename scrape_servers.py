@@ -542,38 +542,8 @@ def scrape_monitoring_cs(session: requests.Session, max_pages: int = 5) -> List[
 
 
 # ---------------------------------------------------------------------------
-# Optional UDP A2S_INFO / A2S_PLAYER / A2S_RULES live verification
+# Optional UDP A2S_INFO / A2S_PLAYER live verification
 # ---------------------------------------------------------------------------
-
-CVAR_EXACT_WHITELIST = {
-    "amxmodx_version", "amx_nextmap", "amx_timeleft", "metamod_version",
-    "reapi_version", "reunion_version", "rechecker_version", "mp_timelimit",
-    "mp_freezetime", "mp_roundtime", "mp_buytime", "mp_friendlyfire",
-    "mp_c4timer", "mp_startmoney", "mp_autoteambalance", "sv_alltalk",
-    "sv_gravity", "sv_airaccelerate", "sv_maxrate", "sys_ticrate",
-    "deathmatch", "pausable", "decalfrequency",
-}
-
-CVAR_PREFIX_WHITELIST = (
-    "mp_", "sv_", "amx_", "aes_", "csdm_", "zp_", "zb_", "rbs_",
-    "vip_", "re", "pb_", "yapb_", "gg_", "bh_", "jb_", "wc3_",
-)
-
-PLUGIN_DETECTORS: List[Tuple[str, Tuple[str, ...]]] = [
-    ("AMX Mod X", ("amxmodx_version", "amx_nextmap", "amx_")),
-    ("ReAPI", ("reapi_version", "reapi")),
-    ("Metamod", ("metamod_version", "metamod")),
-    ("Reunion", ("reunion_version", "reunion")),
-    ("ReChecker (Anti-Cheat)", ("rechecker_version", "rechecker")),
-    ("AES (Ranks & Bonuses)", ("aes_",)),
-    ("RBS / SKAJIbnEJIb", ("rbs_", "statx_", "cms_")),
-    ("CSDM (Deathmatch)", ("csdm_", "deathmatch")),
-    ("Zombie Plague / Bio", ("zp_", "zb_", "bio_")),
-    ("VIP System", ("vip_", "free_vip")),
-    ("GunGame", ("gg_",)),
-    ("JailBreak", ("jb_",)),
-    ("PODBot / YaPB", ("pb_", "yapb_")),
-]
 
 
 def decode_goldsrc(raw: Any) -> str:
@@ -596,47 +566,8 @@ def decode_goldsrc(raw: Any) -> str:
     return cleaned.strip()
 
 
-def filter_cvars(raw_rules: Dict[Any, Any]) -> Dict[str, str]:
-    """Keep only whitelisted server cvars and plugin variables (up to 24)."""
-    filtered: Dict[str, str] = {}
-    for raw_k, raw_v in raw_rules.items():
-        k = decode_goldsrc(raw_k).lower()
-        if not k:
-            continue
-        if k in CVAR_EXACT_WHITELIST or k.startswith(CVAR_PREFIX_WHITELIST):
-            v = decode_goldsrc(raw_v)[:64]
-            if v != "":
-                filtered[k] = v
-                if len(filtered) >= 24:
-                    break
-    return filtered
-
-
-def detect_plugins_from_rules(cvars: Dict[str, str], auto_tags: List[str]) -> List[str]:
-    """Heuristically detect installed plugins/modules from public cvars and tags."""
-    detected: List[str] = []
-    keys = list(cvars.keys())
-    for label, prefixes in PLUGIN_DETECTORS:
-        if any(any(k == p or k.startswith(p) for p in prefixes) for k in keys):
-            detected.append(label)
-
-    tag_map = {
-        "parachute": "Parachute",
-        "damager": "Damager",
-        "rs": "ResetScore",
-        "skins": "Weapon Skins",
-        "double_jump": "Double Jump",
-        "free_vip": "Free VIP",
-        "1000fps": "ReHLDS / 1000 FPS",
-    }
-    for tag, label in tag_map.items():
-        if tag in auto_tags and label not in detected:
-            detected.append(label)
-    return detected
-
-
 def _probe_single_a2s(srv: Dict[str, Any]) -> None:
-    """Query A2S_INFO, A2S_PLAYER, and A2S_RULES for one server."""
+    """Query A2S_INFO and A2S_PLAYER for one server."""
     if not HAS_A2S:
         return
     try:
@@ -657,7 +588,6 @@ def _probe_single_a2s(srv: Dict[str, Any]) -> None:
                 srv["name_norm"] = normalize_text(n)
         srv["auto_tags"] = extract_auto_tags(srv["name"], srv["map"])
 
-        # A2S_PLAYER (only if players > 0)
         if srv["players"] > 0:
             try:
                 raw_players = a2s.players(addr, timeout=1.5, encoding=None)
@@ -675,25 +605,9 @@ def _probe_single_a2s(srv: Dict[str, Any]) -> None:
                     srv["players_list"] = plist
             except Exception:
                 pass
-
-        # A2S_RULES (cvars + plugin detection)
-        try:
-            raw_rules = a2s.rules(addr, timeout=1.5, encoding=None)
-            cvars = filter_cvars(raw_rules)
-            if cvars:
-                srv["cvars"] = cvars
-            plugins = detect_plugins_from_rules(cvars, srv["auto_tags"])
-            if plugins:
-                srv["plugins"] = plugins
-        except Exception:
-            plugins = detect_plugins_from_rules({}, srv["auto_tags"])
-            if plugins:
-                srv["plugins"] = plugins
     except Exception:
         # UDP blocked or server timed out — keep monitoring data
-        plugins = detect_plugins_from_rules({}, srv["auto_tags"])
-        if plugins:
-            srv["plugins"] = plugins
+        pass
 
 
 def verify_with_a2s(servers: List[Dict[str, Any]], max_workers: int = 28) -> None:

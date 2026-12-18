@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import {
   GlassActionButton,
+  GlassBadge,
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
   GlassCard,
+  GlassCounter,
   GlassStyles,
+  GlassSwap,
+  GlassTabs,
+  type GlassTabOption,
 } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
@@ -32,6 +37,17 @@ const FIREBASE_CONFIG = {
 
 const REVIEW_TTL_MS = 48 * 3600 * 1000
 const VOTE_COOLDOWN_MS = 24 * 3600 * 1000
+
+type CountryTab = 'ALL' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
+
+const COUNTRY_TABS: readonly GlassTabOption<CountryTab>[] = [
+  { value: 'ALL', label: 'Все' },
+  { value: 'RU', label: 'RU' },
+  { value: 'UA', label: 'UA' },
+  { value: 'BY', label: 'BY' },
+  { value: 'KZ', label: 'KZ' },
+  { value: 'ASIA', label: 'UZ/KG/TJ' },
+]
 
 const POPULAR_CHIPS = [
   { label: 'Паблик', query: 'паблик' },
@@ -81,6 +97,12 @@ function formatTimeHHMM(isoStr?: string): string {
   return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 }
 
+function matchesCountryTab(country: string, tab: CountryTab): boolean {
+  if (tab === 'ALL') return true
+  if (tab === 'ASIA') return country === 'UZ' || country === 'KG' || country === 'TJ'
+  return country === tab
+}
+
 function SearchIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -95,6 +117,8 @@ export default function App() {
   const [updatedAt, setUpdatedAt] = useState<string>('')
   const [loadError, setLoadError] = useState<string>('')
   const [query, setQuery] = useState<string>('')
+  const [debouncedQuery, setDebouncedQuery] = useState<string>('')
+  const [countryTab, setCountryTab] = useState<CountryTab>('ALL')
 
   // Reviews modal state
   const [modalServer, setModalServer] = useState<ServerItem | null>(null)
@@ -124,14 +148,38 @@ export default function App() {
       })
   }, [])
 
-  const queryRaw = query.trim().toLowerCase()
+  // 120ms debounce on typing; instant on clear
+  useEffect(() => {
+    if (!query.trim()) {
+      setDebouncedQuery('')
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query)
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const queryRaw = debouncedQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
-  const isActive = tokens.length > 0
+  const isActive = tokens.length > 0 || countryTab !== 'ALL'
+
+  const totalOnline = useMemo(
+    () => servers.reduce((sum, s) => sum + (Number(s.players) || 0), 0),
+    [servers],
+  )
 
   const matches = useMemo(() => {
     if (!isActive) return []
+    const countryFiltered = servers.filter((srv) => matchesCountryTab(srv.country, countryTab))
+    if (tokens.length === 0) {
+      return countryFiltered
+        .slice()
+        .sort((a, b) => b.players - a.players || (a.rank || 9999) - (b.rank || 9999))
+        .map((srv) => ({ srv, score: 1, matchedTags: new Set<string>() }))
+    }
     const scored = []
-    for (const srv of servers) {
+    for (const srv of countryFiltered) {
       const res = scoreServer(srv, queryRaw, tokens)
       if (res.score > 0) {
         scored.push({ srv, score: res.score, matchedTags: res.matchedTags })
@@ -143,16 +191,24 @@ export default function App() {
       return (a.srv.rank || 9999) - (b.srv.rank || 9999)
     })
     return scored
-  }, [servers, queryRaw, tokens, isActive])
+  }, [servers, countryTab, queryRaw, tokens, isActive])
+
+  const matchedOnline = useMemo(
+    () => matches.reduce((sum, item) => sum + (Number(item.srv.players) || 0), 0),
+    [matches],
+  )
 
   function toggleChip(chipQuery: string) {
     const cur = query.trim()
+    let next = ''
     if (cur.toLowerCase().includes(chipQuery.toLowerCase())) {
       const escaped = chipQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      setQuery(cur.replace(new RegExp(escaped, 'ig'), '').replace(/\s+/g, ' ').trim())
+      next = cur.replace(new RegExp(escaped, 'ig'), '').replace(/\s+/g, ' ').trim()
     } else {
-      setQuery(cur ? `${cur} ${chipQuery}` : chipQuery)
+      next = cur ? `${cur} ${chipQuery}` : chipQuery
     }
+    setQuery(next)
+    setDebouncedQuery(next)
   }
 
   const hasFirestore = Boolean(FIREBASE_CONFIG.projectId.trim())
@@ -288,7 +344,7 @@ export default function App() {
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1140px] flex-col px-3 pt-4 pb-8 sm:px-5">
         <section
           className={`flex w-full flex-col items-center transition-all duration-300 ${
-            isActive ? 'mt-1 mb-5' : 'mt-[16vh] mb-6'
+            isActive ? 'mt-1 mb-5' : 'mt-[14vh] mb-6'
           }`}
         >
           <h1
@@ -315,7 +371,7 @@ export default function App() {
           <div className="mt-3.5 flex w-full max-w-[780px] flex-wrap items-center justify-center gap-2 py-1">
             <span className="mr-1 text-xs text-neutral-400">Популярное сейчас:</span>
             {POPULAR_CHIPS.map((chip) => {
-              const activeChip = queryRaw.includes(chip.query)
+              const activeChip = query.toLowerCase().includes(chip.query)
               return (
                 <GlassButton
                   key={chip.query}
@@ -329,33 +385,65 @@ export default function App() {
               )
             })}
           </div>
+
+          {/* Travelling lens country filter */}
+          <div className="mt-3 max-w-full overflow-x-auto py-1">
+            <GlassTabs
+              aria-label="Фильтр по стране"
+              size="sm"
+              options={COUNTRY_TABS}
+              value={countryTab}
+              onValueChange={setCountryTab}
+              highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+              className="text-neutral-300"
+            />
+          </div>
         </section>
 
         {isActive && (
           <>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400 sm:text-sm">
-              <span>
-                Найдено серверов: <strong className="text-[#B4F01E]">{matches.length}</strong>
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <GlassSwap>
+                  <span key={matches.length > 0 ? 'found' : 'empty'}>
+                    {matches.length > 0 ? 'Найдено серверов:' : 'Совпадений нет:'}
+                  </span>
+                </GlassSwap>
+                <GlassCounter value={matches.length} follow className="font-mono font-bold text-[#B4F01E]" />
+                <span>• Онлайн:</span>
+                <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
+              </div>
               <span>Отсортировано по совпадениям и онлайну</span>
             </div>
 
             {matches.length === 0 ? (
               <GlassCard material="clear" className="rounded-3xl p-8 text-center text-sm text-neutral-400">
-                По этому запросу серверы не найдены. Попробуйте другой режим или карту.
+                <GlassSwap>
+                  <span key={`${countryTab}-${queryRaw}`}>
+                    По этому запросу серверы не найдены. Попробуйте другой режим, карту или страну.
+                  </span>
+                </GlassSwap>
               </GlassCard>
             ) : (
-              <main className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                {matches.map(({ srv, matchedTags }) => {
+              <main
+                key={`${countryTab}-${queryRaw}`}
+                className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                {matches.map(({ srv, matchedTags }, idx) => {
                   const isOnline = (srv.max_players || 0) > 0
                   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
                   const counts = reviewCounts[srv.ip] || { plus: 0, minus: 0 }
+                  const isFull = isOnline && srv.players >= srv.max_players
+                  const isTop = isOnline && !isFull && pct >= 80
+                  const enterStyle =
+                    idx < 12 ? ({ '--enter-delay': `${idx * 32}ms` } as CSSProperties) : undefined
 
                   return (
                     <GlassCard
                       key={srv.ip}
                       material="clear"
-                      className="flex flex-col justify-between gap-3 rounded-[22px] p-4"
+                      style={enterStyle}
+                      className={`${idx < 12 ? 'card-enter ' : ''}relative flex flex-col justify-between gap-3 rounded-[22px] p-4`}
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex min-w-0 items-start gap-2">
@@ -370,9 +458,22 @@ export default function App() {
                             {srv.name}
                           </h2>
                         </div>
-                        <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
-                          {srv.country || 'RU'}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {(isFull || isTop) && (
+                            <GlassBadge
+                              className={
+                                isFull
+                                  ? 'bg-[#FF453A] text-white'
+                                  : 'bg-[#B4F01E] text-neutral-950'
+                              }
+                            >
+                              {isFull ? 'FULL' : 'TOP'}
+                            </GlassBadge>
+                          )}
+                          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
+                            {srv.country || 'RU'}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 text-xs">
@@ -384,7 +485,7 @@ export default function App() {
                         </span>
                         <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-black/40">
                           <div
-                            className={`h-full rounded-full ${
+                            className={`h-full rounded-full transition-all duration-300 ${
                               !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
                             }`}
                             style={{ width: `${pct}%` }}
@@ -430,14 +531,24 @@ export default function App() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
-                        <GlassButton
-                          asChild
+                        <GlassActionButton
                           size="sm"
                           material="tinted"
                           className="w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+                          pendingLabel="Запуск Steam..."
+                          successLabel="Готово!"
+                          resetAfter={1200}
+                          onAction={async () => {
+                            window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
+                            await new Promise((resolve) => setTimeout(resolve, 700))
+                            toast.success({
+                              title: 'Подключение через Steam',
+                              description: srv.ip,
+                            })
+                          }}
                         >
-                          <a href={`steam://connect/${encodeURIComponent(srv.ip)}`}>Подключиться</a>
-                        </GlassButton>
+                          Подключиться
+                        </GlassActionButton>
 
                         <GlassActionButton
                           size="sm"
@@ -465,10 +576,18 @@ export default function App() {
           </>
         )}
 
-        <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-7 text-center text-xs text-neutral-500">
-          <span>
-            {loadError || `База серверов • ${servers.length} серверов • Обновлено ${formatTimeHHMM(updatedAt)}`}
-          </span>
+        <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-7 text-center text-xs text-neutral-500">
+          {loadError ? (
+            <span>{loadError}</span>
+          ) : (
+            <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+              <span>База серверов •</span>
+              <GlassCounter value={servers.length} follow className="font-mono font-semibold text-neutral-300" />
+              <span>серверов • Онлайн:</span>
+              <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-[#B4F01E]" />
+              <span>• Обновлено {formatTimeHHMM(updatedAt)}</span>
+            </span>
+          )}
           <a
             href="./MasterServers.vdf"
             download="MasterServers.vdf"

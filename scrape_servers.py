@@ -567,52 +567,90 @@ def decode_goldsrc(raw: Any) -> str:
     return cleaned.strip()
 
 
-def detect_fake_bots(info_players: int, info_bots: int, players: List[Dict[str, Any]], map_name: str) -> bool:
-    """Heuristically detect fake/padded bot slots without flagging fresh maps or surf/kz."""
-    n = len(players)
-    if info_players < 6 or n < 6:
-        return False
+HLTV_RE = re.compile(
+    r"\b(hltv|gotv|demo|dem|rec|record|recorder|tv|spec|spectator|stats|bot_tv|auto\s*demo|pov)\b",
+    re.IGNORECASE,
+)
 
-    if (info_players - info_bots - n) > 4:
-        return True
 
-    scores = [int(p.get("score", 0) or 0) for p in players]
-    durations = [max(0.0, float(p.get("duration", 0.0) or 0.0)) for p in players]
-    names = [str(p.get("name", "")).strip() for p in players]
+def is_hltv_player(p: Dict[str, Any]) -> bool:
+    """Return True if player looks like an HLTV/demo spectator bot."""
+    name = str(p.get("name", ""))
+    score = int(p.get("score", 0) or 0)
+    return bool(HLTV_RE.search(name)) and score == 0
 
-    non_empty_names = [name for name in names if name and name != "Connecting..."]
-    dup_ratio = 1.0 - (len(set(non_empty_names)) / max(1, len(non_empty_names)))
 
-    max_dur = max(durations)
-    min_dur = min(durations)
-    dur_spread = max_dur - min_dur
-    dur_std = statistics.pstdev(durations) if n > 1 else 0.0
+def classify_bots(
+    info_players: int,
+    info_bots: int,
+    max_players: int,
+    players: List[Dict[str, Any]],
+    actual_players_count: int,
+    map_name: str,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Classify server bot presence into ('fake' | 'possible' | 'demo' | None, bot_note)."""
+    n = actual_players_count
+    if max_players > 0 and info_players > max_players:
+        return "fake", f"Спуфинг A2S_INFO: онлайн {info_players} больше слотов {max_players}"
 
-    zero_score_ratio = sum(1 for s in scores if s == 0) / n
-    unique_scores = len(set(scores))
-    is_fresh_map = max_dur < 180.0
+    # 1. Check 100% fake / heavy bot padding
+    if info_players >= 6 and n > 0:
+        diff = info_players - info_bots - n
+        if diff >= 4:
+            return "fake", f"Спуфинг A2S_INFO: заявлено {info_players}, в списке {n}"
+
+    if info_bots >= 8 or (info_bots >= 5 and (info_players - info_bots) <= 1):
+        return "fake", f"Сервер заполнен ботами ({info_bots} из {info_players})"
+
+    non_hltv = [p for p in players if not is_hltv_player(p)]
+    m = len(non_hltv)
     is_skill_map = map_name.lower().startswith(("kz_", "bhop_", "surf_", "deathrun_", "bkz_", "lj_"))
 
-    signal_score = 0
-    if not is_skill_map:
-        if max_dur > 600.0 and zero_score_ratio >= 0.85:
-            signal_score += 2
-        elif max_dur > 300.0 and zero_score_ratio >= 0.95:
-            signal_score += 2
+    if m >= 4:
+        scores = [int(p.get("score", 0) or 0) for p in non_hltv]
+        durations = [max(0.0, float(p.get("duration", 0.0) or 0.0)) for p in non_hltv]
+        names = [str(p.get("name", "")).strip() for p in non_hltv if str(p.get("name", "")).strip() not in ("", "Connecting...")]
+        max_dur = max(durations)
+        min_dur = min(durations)
+        dur_spread = max_dur - min_dur
+        dur_std = statistics.pstdev(durations) if m > 1 else 0.0
+        zero_score_ratio = sum(1 for s in scores if s == 0) / m
+        unique_scores = len(set(scores))
+        dup_count = len(names) - len(set(names))
 
-    if not is_fresh_map and dur_std < 15.0 and dur_spread < 45.0 and unique_scores <= 2:
-        signal_score += 2
+        if max_dur == 0.0 and m >= 6:
+            return "fake", f"У всех {m} игроков нулевое время в игре"
+        if dup_count >= 3 and m >= 6:
+            return "fake", f"Дублирующиеся ники ({dup_count} совпадений)"
+        if max_dur >= 180.0 and dur_std < 15.0 and dur_spread < 45.0 and unique_scores <= 2:
+            return "fake", f"Массовый вход: {m} игроков с одним таймингом и 0 фрагов"
+        if min_dur > 3600.0 and dur_std < 60.0 and m >= 8:
+            return "fake", f"Залипший онлайн: {m} игроков более 1 часа подряд"
+        if not is_skill_map and max_dur > 600.0 and zero_score_ratio >= 0.85 and m >= 6:
+            return "fake", f"Большинство игроков ({int(zero_score_ratio * 100)}%) с 0 фрагов"
 
-    if min_dur > 3600.0 and dur_std < 60.0 and n >= 8:
-        signal_score += 2
+    # 2. Check possible playing bots
+    if info_bots >= 3:
+        return "possible", f"Играющих ботов в A2S_INFO: {info_bots}"
+    if info_players >= 4 and n > 0 and (info_players - info_bots - n) >= 2:
+        return "possible", f"Расхождение списка игроков: {info_players} vs {n}"
+    if not is_skill_map and m >= 3:
+        long_zero = sum(
+            1 for p in non_hltv
+            if int(p.get("score", 0) or 0) == 0 and float(p.get("duration", 0.0) or 0.0) >= 300.0
+        )
+        if long_zero >= 3:
+            return "possible", f"Подозрительно: {long_zero} игроков 5+ мин с 0 фрагов"
 
-    if dup_ratio >= 0.25 and n >= 6:
-        signal_score += 2
+    # 3. Check legit HLTV / Demo spectator bots
+    hltv_players = [p for p in players if is_hltv_player(p)]
+    if hltv_players:
+        nicks = ", ".join(p["name"] for p in hltv_players[:2])
+        return "demo", f"Демо-бот (HLTV) в наблюдателях: {nicks}"
+    if 1 <= info_bots <= 2:
+        return "demo", f"Служебный бот в A2S_INFO ({info_bots} — вероятно HLTV/демо)"
 
-    if max_dur == 0.0:
-        signal_score += 3
-
-    return signal_score >= 2
+    return None, None
 
 
 def _probe_single_a2s(srv: Dict[str, Any]) -> None:
@@ -637,10 +675,13 @@ def _probe_single_a2s(srv: Dict[str, Any]) -> None:
                 srv["name_norm"] = normalize_text(n)
         srv["auto_tags"] = extract_auto_tags(srv["name"], srv["map"])
 
+        info_bots = int(getattr(info, "bot_count", 0) or 0)
+        plist: List[Dict[str, Any]] = []
+        actual_players_count = 0
         if srv["players"] > 0:
             try:
                 raw_players = a2s.players(addr, timeout=1.5, encoding=None)
-                plist = []
+                actual_players_count = len(raw_players)
                 for p in raw_players[:25]:
                     pname = decode_goldsrc(getattr(p, "name", b"")) or "Connecting..."
                     dur = getattr(p, "duration", 0.0)
@@ -652,11 +693,18 @@ def _probe_single_a2s(srv: Dict[str, Any]) -> None:
                     })
                 if plist:
                     srv["players_list"] = plist
-                    info_bots = int(getattr(info, "bot_count", 0) or 0)
-                    if detect_fake_bots(srv["players"], info_bots, plist, srv["map"]):
-                        srv["fake_bots"] = True
             except Exception:
                 pass
+
+        bot_status, bot_note = classify_bots(
+            srv["players"], info_bots, srv["max_players"], plist, actual_players_count, srv["map"]
+        )
+        if bot_status:
+            srv["bot_status"] = bot_status
+            if bot_note:
+                srv["bot_note"] = bot_note
+            if bot_status == "fake":
+                srv["fake_bots"] = True
     except Exception:
         # UDP blocked or server timed out — keep monitoring data
         pass

@@ -4,6 +4,8 @@ export interface ServerPlayer {
   duration: number
 }
 
+export type BotStatus = 'demo' | 'possible' | 'fake'
+
 export interface ServerItem {
   ip: string
   name: string
@@ -17,6 +19,8 @@ export interface ServerItem {
   source?: string
   players_list?: ServerPlayer[]
   fake_bots?: boolean
+  bot_status?: BotStatus
+  bot_note?: string
   history?: number[]
 }
 

@@ -140,6 +140,61 @@ body {
   box-shadow: inset 3px 0 0 #B4F01E;
 }
 
+.cmd-row.bot-demo {
+  box-shadow: inset 3px 0 0 #2ea043;
+}
+
+.cmd-row.bot-possible {
+  box-shadow: inset 3px 0 0 #d29922;
+}
+
+.cmd-row.bot-fake {
+  box-shadow: inset 3px 0 0 #f85149;
+}
+
+.cmd-row.is-active.bot-demo,
+.cmd-row.is-active.bot-possible,
+.cmd-row.is-active.bot-fake {
+  box-shadow: inset 3px 0 0 #B4F01E;
+}
+
+.bot-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.bot-pill {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+  padding: 2px 5px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.bot-pill-demo {
+  background: rgba(46, 160, 67, 0.18);
+  color: #7ee787;
+  border: 1px solid rgba(63, 185, 80, 0.35);
+}
+
+.bot-pill-possible {
+  background: rgba(210, 153, 34, 0.18);
+  color: #f2cc60;
+  border: 1px solid rgba(210, 153, 34, 0.38);
+}
+
+.bot-pill-fake {
+  background: rgba(248, 81, 73, 0.18);
+  color: #ffa198;
+  border: 1px solid rgba(248, 81, 73, 0.4);
+}
+
 /* Sticky Inspector Panel */
 .inspector-pane {
   position: sticky;

@@ -30,7 +30,7 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
-import { sanitizeUserText, scoreServer, type ServerItem } from './search'
+import { sanitizeUserText, scoreServer, type BotStatus, type ServerItem } from './search'
 
 // =============================================================================
 // КОНФИГ ВРЕМЕННЫХ ОТЗЫВОВ (Firebase Firestore REST API, без регистрации)
@@ -48,12 +48,13 @@ const PAGE_BATCH_SIZE = 30
 type CountryTab = 'ALL' | 'FAV' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
 type SortMode = 'relevance' | 'players' | 'slots'
 type SettingsTab = 'filters' | 'performance'
+type HideBotsMode = 'off' | 'fake_only' | 'fake_and_possible'
 
 interface MonitorSettings {
   sortBy: SortMode
   hideEmpty: boolean
   hideFull: boolean
-  hideFakeBots: boolean
+  hideBotsMode: HideBotsMode
   minPlayers: number
   reduceMotion: boolean
 }
@@ -62,7 +63,7 @@ const DEFAULT_SETTINGS: MonitorSettings = {
   sortBy: 'relevance',
   hideEmpty: false,
   hideFull: false,
-  hideFakeBots: false,
+  hideBotsMode: 'off',
   minPlayers: 0,
   reduceMotion: false,
 }
@@ -87,6 +88,20 @@ const SETTINGS_TABS: readonly GlassTabOption<SettingsTab>[] = [
   { value: 'filters', label: 'Фильтры и сортировка' },
   { value: 'performance', label: 'Интерфейс' },
 ]
+
+const HIDE_BOTS_TABS: readonly GlassTabOption<HideBotsMode>[] = [
+  { value: 'off', label: 'Все' },
+  { value: 'fake_only', label: 'Без фейка' },
+  { value: 'fake_and_possible', label: 'Без ботов' },
+]
+
+const HLTV_NAME_RE = /\b(hltv|gotv|demo|dem|rec|record|recorder|tv|spec|spectator|stats|bot_tv|auto\s*demo|pov)\b/i
+
+function getBotStatus(srv: ServerItem): BotStatus | null {
+  if (srv.bot_status) return srv.bot_status
+  if (srv.fake_bots) return 'fake'
+  return null
+}
 
 const POPULAR_CHIPS = [
   { label: 'Паблик', query: 'паблик' },
@@ -255,6 +270,9 @@ interface CommandRowProps {
 
 const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, onToggleFav }: CommandRowProps) {
   const isOnline = (srv.max_players || 0) > 0
+  const botStatus = getBotStatus(srv)
+  const botClass = botStatus ? `bot-${botStatus}` : ''
+
   return (
     <div
       role="button"
@@ -267,7 +285,7 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
           onSelect(srv.ip)
         }
       }}
-      className={`cmd-row ${isSelected ? 'is-active' : ''}`}
+      className={`cmd-row ${botClass} ${isSelected ? 'is-active' : ''}`}
     >
       <span
         className={`h-2.5 w-2.5 rounded-full ${
@@ -279,8 +297,24 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
       <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-neutral-300">
         {srv.country || 'RU'}
       </span>
-      <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
-        {srv.name}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
+          {srv.name}
+        </span>
+        {botStatus && (
+          <span
+            title={srv.bot_note || undefined}
+            className={`bot-pill ${
+              botStatus === 'demo'
+                ? 'bot-pill-demo'
+                : botStatus === 'possible'
+                  ? 'bot-pill-possible'
+                  : 'bot-pill-fake'
+            }`}
+          >
+            {botStatus === 'demo' ? 'HLTV' : botStatus === 'possible' ? 'Боты?' : 'Фейк'}
+          </span>
+        )}
       </span>
       <span className="cmd-row-map truncate font-mono text-[11px] text-neutral-400" title={srv.map}>
         {srv.map}
@@ -394,15 +428,16 @@ function ServerInspectorContent({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {srv.fake_bots && (
-            <span
-              title="Обнаружены признаки накрутки / ботов"
-              className="css-glass-badge bg-amber-500/25 text-amber-300 border border-amber-400/40"
-            >
-              ⚠ Боты
-            </span>
+          {getBotStatus(srv) === 'fake' && (
+            <span className="bot-pill bot-pill-fake">Фейк</span>
           )}
-          {(isFull || isTop) && !srv.fake_bots && (
+          {getBotStatus(srv) === 'possible' && (
+            <span className="bot-pill bot-pill-possible">Боты?</span>
+          )}
+          {getBotStatus(srv) === 'demo' && (
+            <span className="bot-pill bot-pill-demo">Демо HLTV</span>
+          )}
+          {(isFull || isTop) && getBotStatus(srv) !== 'fake' && (
             <span className={`css-glass-badge ${isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}`}>
               {isFull ? 'FULL' : 'TOP'}
             </span>
@@ -423,6 +458,41 @@ function ServerInspectorContent({
           </span>
         </div>
       </div>
+
+      {/* Clear Bot Status Explanation Banner */}
+      {getBotStatus(srv) && (
+        <div
+          className={`rounded-xl border px-3 py-2 text-xs ${
+            getBotStatus(srv) === 'demo'
+              ? 'border-[#3fb950]/40 bg-[#3fb950]/12 text-[#7ee787]'
+              : getBotStatus(srv) === 'possible'
+                ? 'border-[#d29922]/40 bg-[#d29922]/14 text-[#f2cc60]'
+                : 'border-[#f85149]/45 bg-[#f85149]/15 text-[#ffa198]'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-bold">
+            <span
+              className="bot-dot"
+              style={{
+                backgroundColor:
+                  getBotStatus(srv) === 'demo'
+                    ? '#3fb950'
+                    : getBotStatus(srv) === 'possible'
+                      ? '#d29922'
+                      : '#f85149',
+              }}
+            />
+            <span>
+              {getBotStatus(srv) === 'demo'
+                ? 'Демо-бот (HLTV) — честный сервер'
+                : getBotStatus(srv) === 'possible'
+                  ? 'На сервере возможны играющие боты'
+                  : 'Фейк-онлайн / накрутка ботов'}
+            </span>
+          </div>
+          {srv.bot_note && <div className="mt-0.5 text-[11px] opacity-85">{srv.bot_note}</div>}
+        </div>
+      )}
 
       {/* Map + Online progress + Sparkline */}
       <div className="rounded-2xl border border-white/8 bg-black/35 p-3">
@@ -483,6 +553,7 @@ function ServerInspectorContent({
             <div className="mt-1 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
               {srv.players_list.map((pl, i) => {
                 const isMatchedPl = matchedPlayers.has(pl.name)
+                const isDemoBot = HLTV_NAME_RE.test(pl.name) && pl.score === 0
                 return (
                   <div
                     key={`${pl.name}-${i}`}
@@ -491,10 +562,13 @@ function ServerInspectorContent({
                     }`}
                   >
                     <span
-                      className={`truncate font-medium ${isMatchedPl ? 'text-[#B4F01E]' : 'text-neutral-100'}`}
+                      className={`flex min-w-0 items-center gap-1.5 font-medium ${
+                        isMatchedPl ? 'text-[#B4F01E]' : 'text-neutral-100'
+                      }`}
                       title={pl.name}
                     >
-                      {pl.name}
+                      <span className="truncate">{pl.name}</span>
+                      {isDemoBot && <span className="bot-pill bot-pill-demo">HLTV</span>}
                     </span>
                     <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">{pl.score}</span>
                     <span className="text-right font-mono tabular-nums text-neutral-400">
@@ -652,7 +726,7 @@ export default function App() {
 
   useEffect(() => {
     setVisibleLimit(PAGE_BATCH_SIZE)
-  }, [deferredQuery, countryTab, settings.hideEmpty, settings.hideFull, settings.hideFakeBots, settings.minPlayers, settings.sortBy])
+  }, [deferredQuery, countryTab, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy])
 
   // Throttled scroll progress
   useEffect(() => {
@@ -732,7 +806,9 @@ export default function App() {
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
       if (settings.hideFull && srv.max_players > 0 && srv.players >= srv.max_players) return false
-      if (settings.hideFakeBots && srv.fake_bots) return false
+      const bStatus = getBotStatus(srv)
+      if (settings.hideBotsMode === 'fake_only' && bStatus === 'fake') return false
+      if (settings.hideBotsMode === 'fake_and_possible' && (bStatus === 'fake' || bStatus === 'possible')) return false
       if (settings.minPlayers > 0 && srv.players < settings.minPlayers) return false
       return true
     })
@@ -762,7 +838,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.hideFakeBots, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const spotlightServers = useMemo(() => matches.slice(0, 3), [matches])
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
@@ -1062,9 +1138,9 @@ export default function App() {
               </div>
               <GlassButton
                 size="md"
-                material={settings.hideEmpty || settings.hideFull || settings.minPlayers > 0 ? 'tinted' : 'clear'}
+                material={settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0 ? 'tinted' : 'clear'}
                 className={`tactile-press shrink-0 ${
-                  settings.hideEmpty || settings.hideFull || settings.minPlayers > 0
+                  settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
                     ? 'bg-[#B4F01E]/20 text-[#B4F01E]'
                     : 'text-neutral-200'
                 }`}
@@ -1166,8 +1242,25 @@ export default function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 items-start gap-4 min-[900px]:grid-cols-[1.45fr_1fr]">
-            {/* Left: High-Density Command List */}
-            <div className="flex flex-col gap-3">
+            {/* Left: Legend + High-Density Command List */}
+            <div className="flex flex-col gap-2.5">
+              {/* Instant-readability Bot Legend */}
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-1.5 text-[11px] text-neutral-300">
+                <span className="font-semibold text-neutral-400">Индикаторы ботов:</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="bot-dot" style={{ backgroundColor: '#3fb950' }} />
+                  <span className="text-[#7ee787]">Демо (HLTV)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="bot-dot" style={{ backgroundColor: '#d29922' }} />
+                  <span className="text-[#f2cc60]">Возможны боты</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="bot-dot" style={{ backgroundColor: '#f85149' }} />
+                  <span className="text-[#ffa198]">Фейк-онлайн</span>
+                </span>
+              </div>
+
               <div className="cmd-list-wrap overflow-hidden rounded-2xl">
                 <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,120px)_62px_28px] gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_56px_26px]">
                   <span />
@@ -1329,14 +1422,21 @@ export default function App() {
                 onChange={(hideFull) => setSettings((s) => ({ ...s, hideFull }))}
               />
 
-              <Switch
-                theme="dark"
-                color="#B4F01E"
-                size="sm"
-                label="Скрывать фейк-онлайн / ботов"
-                checked={settings.hideFakeBots}
-                onChange={(hideFakeBots) => setSettings((s) => ({ ...s, hideFakeBots }))}
-              />
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-neutral-300">Фильтр ботов</div>
+                <GlassTabs
+                  aria-label="Фильтр ботов"
+                  size="sm"
+                  options={HIDE_BOTS_TABS}
+                  value={settings.hideBotsMode}
+                  onValueChange={(hideBotsMode) => setSettings((s) => ({ ...s, hideBotsMode }))}
+                  highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+                  className="text-neutral-300"
+                />
+                <div className="mt-1 text-[10px] text-neutral-500">
+                  Серверы с честными HLTV / демо-ботами (зелёные) не скрываются.
+                </div>
+              </div>
 
               <RangeSlider
                 theme="dark"
@@ -1361,7 +1461,7 @@ export default function App() {
                       sortBy: 'relevance',
                       hideEmpty: false,
                       hideFull: false,
-                      hideFakeBots: false,
+                      hideBotsMode: 'off',
                       minPlayers: 0,
                     }))
                     setCountryTab('ALL')

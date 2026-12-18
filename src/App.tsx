@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
 } from 'react'
 import {
   GlassButton,
@@ -663,10 +662,12 @@ export default function App() {
     window.location.hash.startsWith('#server=') || window.location.hash.startsWith('#preset='),
   )
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
+  const [randomFlashKey, setRandomFlashKey] = useState<number>(0)
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
   const isSweepingRef = useRef(false)
 
   const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const inspectorWrapRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 820px), (max-height: 650px)')
@@ -1033,7 +1034,7 @@ export default function App() {
     toggleChip(mapName)
   }, [toggleChip])
 
-  const handleRandomServer = useCallback((e: MouseEvent<HTMLElement>) => {
+  const handleRandomServer = useCallback(() => {
     const pool = matches.filter(({ srv }) => {
       const isFake = Boolean(srv.fake_bots || srv.bot_status === 'fake')
       return !isFake && srv.players > 0 && (srv.max_players === 0 || srv.players < srv.max_players)
@@ -1044,37 +1045,36 @@ export default function App() {
     const finalPool = nonSame.length > 0 ? nonSame : candidates
     const pick = finalPool[Math.floor(Math.random() * finalPool.length)].srv
 
-    const applyPick = () => {
-      setHasInteracted(true)
-      setSelectedIp(pick.ip)
-      if (activePage !== 'servers') setActivePage('servers')
-      if (window.innerWidth < 900) setMobileInspectorOpen(true)
-      toast.success({ title: '🎲 Случайный сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
+    setHasInteracted(true)
+    setSelectedIp(pick.ip)
+    setRandomFlashKey((k) => k + 1)
+    if (activePage !== 'servers') setActivePage('servers')
+    if (window.innerWidth < 900) setMobileInspectorOpen(true)
+    toast.success({ title: '🎲 Случайный сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
+
+    window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        document.querySelector(`.cmd-row[data-ip="${CSS.escape(pick.ip)}"]`)?.scrollIntoView({ block: 'center' })
+        const rowEl = document.querySelector(`.cmd-row[data-ip="${CSS.escape(pick.ip)}"]`) as HTMLElement | null
+        rowEl?.scrollIntoView({ block: 'center' })
+
+        if (effectiveReduceMotion || isSweepingRef.current) return
+        const originEl = inspectorWrapRef.current && inspectorWrapRef.current.offsetParent !== null
+          ? inspectorWrapRef.current
+          : rowEl
+        if (!originEl) return
+
+        isSweepingRef.current = true
+        sweepPage({
+          ...sweepFrom(originEl, 'center'),
+          colors: ['#FFFFFF', '#F4F4F5', '#D4D4D8', '#FFFFFF'],
+          work: new Promise<void>((resolve) => window.setTimeout(resolve, 120)),
+          change: () => {},
+        })
+        window.setTimeout(() => {
+          isSweepingRef.current = false
+        }, 520)
       })
-    }
-
-    if (effectiveReduceMotion || isSweepingRef.current) {
-      applyPick()
-      return
-    }
-
-    isSweepingRef.current = true
-    const started = sweepPage({
-      ...sweepFrom(e.currentTarget, 'center'),
-      colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
-      work: new Promise<void>((resolve) => window.setTimeout(resolve, 220)),
-      change: applyPick,
     })
-    if (!started) {
-      isSweepingRef.current = false
-      applyPick()
-      return
-    }
-    window.setTimeout(() => {
-      isSweepingRef.current = false
-    }, 520)
   }, [matches, activePage, selectedIp, effectiveReduceMotion])
 
   const isStartScreen =
@@ -1495,29 +1495,34 @@ export default function App() {
 
             {/* Right: Sticky Official GlassCard Inspector Pane (Desktop >= 900px) */}
             {selectedMatch && (
-              <GlassCard
-                material="clear"
-                className="sticky top-4 hidden rounded-3xl p-4 min-[900px]:block"
+              <div
+                ref={inspectorWrapRef}
+                key={`insp-flash-${randomFlashKey}`}
+                className={`sticky top-4 hidden rounded-3xl min-[900px]:block ${
+                  randomFlashKey > 0 ? 'random-server-glow' : ''
+                }`}
               >
-                <GlassSwap>
-                  <ServerInspectorContent
-                    key={selectedMatch.srv.ip}
-                    srv={selectedMatch.srv}
-                    matchedTags={selectedMatch.matchedTags}
-                    matchedPlayers={selectedMatch.matchedPlayers}
-                    similarServers={similarServers}
-                    isFav={favSet.has(selectedMatch.srv.ip)}
-                    reduceMotion={effectiveReduceMotion}
-                    onToggleFav={toggleFavorite}
-                    onSelectSimilar={handleSelectServer}
-                    onOpenEmbed={setEmbedServer}
-                    onRecordRecent={recordRecent}
-                    onFilterCountry={handleFilterCountry}
-                    onFilterMap={handleFilterMap}
-                    onToggleTag={toggleChip}
-                  />
-                </GlassSwap>
-              </GlassCard>
+                <GlassCard material="clear" className="rounded-3xl p-4">
+                  <GlassSwap>
+                    <ServerInspectorContent
+                      key={selectedMatch.srv.ip}
+                      srv={selectedMatch.srv}
+                      matchedTags={selectedMatch.matchedTags}
+                      matchedPlayers={selectedMatch.matchedPlayers}
+                      similarServers={similarServers}
+                      isFav={favSet.has(selectedMatch.srv.ip)}
+                      reduceMotion={effectiveReduceMotion}
+                      onToggleFav={toggleFavorite}
+                      onSelectSimilar={handleSelectServer}
+                      onOpenEmbed={setEmbedServer}
+                      onRecordRecent={recordRecent}
+                      onFilterCountry={handleFilterCountry}
+                      onFilterMap={handleFilterMap}
+                      onToggleTag={toggleChip}
+                    />
+                  </GlassSwap>
+                </GlassCard>
+              </div>
             )}
           </div>
         )}

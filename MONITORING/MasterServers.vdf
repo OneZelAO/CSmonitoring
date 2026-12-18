@@ -1,0 +1,14 @@
+"MasterServers"
+{
+	"hl1"
+	{
+		"0"
+		{
+			"addr"		"hl1master.steampowered.com:27010"
+		}
+		"1"
+		{
+			"addr"		"hl1master.steampowered.com:27011"
+		}
+	}
+}

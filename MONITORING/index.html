@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CS 1.6 Monitor — Умный поиск серверов</title>
+  <style>
+    :root {
+      --bg: #121214;
+      --card: #1B1B1E;
+      --card-hover: #212126;
+      --border: #2C2C31;
+      --accent: #B4F01E;
+      --accent-dim: rgba(180, 240, 30, 0.14);
+      --online: #32D74B;
+      --offline: #FF453A;
+      --text: #F4F4F6;
+      --text-muted: #9A9AA3;
+      --mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 20px 48px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .brand-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      background: var(--accent);
+      color: #0D0E0F;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .meta-dot {
+      color: var(--border);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #232328;
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #2B2B32;
+      border-color: #3D3D45;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #0D0E0F;
+      border-color: var(--accent);
+    }
+
+    .btn-accent:hover {
+      background: #C4FA38;
+      border-color: #C4FA38;
+    }
+
+    .btn-copied {
+      background: var(--online) !important;
+      border-color: var(--online) !important;
+      color: #08120B !important;
+    }
+
+    /* Search Hero */
+    .search-hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 16px;
+      color: var(--accent);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      width: 100%;
+      background: #121214;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 46px 15px 46px;
+      font-family: var(--sans);
+      font-size: 1.08rem;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .search-input::placeholder {
+      color: #6B6B75;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 12px;
+      background: #25252A;
+      color: var(--text-muted);
+      border: none;
+      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear.visible {
+      display: flex;
+    }
+
+    .search-clear:hover {
+      color: var(--text);
+      background: #32323A;
+    }
+
+    /* Quick Chips */
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .chip {
+      background: #141417;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: #45454E;
+      background: #202025;
+    }
+
+    .chip.is-active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .chip-reset {
+      border-style: dashed;
+      color: #E07A73;
+    }
+
+    .chip-reset:hover {
+      border-color: var(--offline);
+      color: var(--offline);
+      background: rgba(255, 69, 58, 0.1);
+    }
+
+    .search-status {
+      margin-top: 12px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .search-status strong {
+      color: var(--accent);
+    }
+
+    /* Server Grid */
+    .servers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .server-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      will-change: transform;
+      transition: border-color 0.22s ease, opacity 0.22s ease, box-shadow 0.22s ease, background-color 0.2s ease;
+    }
+
+    .server-card:hover {
+      background: var(--card-hover);
+    }
+
+    .server-card.is-match {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(180, 240, 30, 0.08);
+    }
+
+    .server-card.is-dimmed {
+      opacity: 0.42;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 5px;
+      background: var(--online);
+      box-shadow: 0 0 8px rgba(50, 215, 75, 0.55);
+    }
+
+    .status-dot.offline {
+      background: var(--offline);
+      box-shadow: 0 0 8px rgba(255, 69, 58, 0.55);
+    }
+
+    .server-name {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .country-rank {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #121214;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .card-info {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 12px;
+      align-items: center;
+      font-size: 0.84rem;
+    }
+
+    .map-name {
+      color: #D2D2DA;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .players-text {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    .progress-track {
+      grid-column: 1 / -1;
+      height: 6px;
+      background: #121214;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #242429;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--online);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-fill.high {
+      background: var(--accent);
+    }
+
+    .progress-fill.empty {
+      background: var(--offline);
+    }
+
+    .ip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #121214;
+      border: 1px solid #25252A;
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+
+    .ip-code {
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      color: var(--accent);
+      user-select: all;
+    }
+
+    .tags-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-height: 24px;
+    }
+
+    .tag-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #232328;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+    }
+
+    .tag-badge.matched {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: rgba(180, 240, 30, 0.45);
+    }
+
+    .card-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .card-actions .btn {
+      padding: 8px 10px;
+      font-size: 0.82rem;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 20px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+
+    /* Steam Overlay (800x600) and narrow viewports */
+    @media (max-width: 840px) {
+      .container {
+        padding: 12px 12px 28px;
+      }
+
+      .header {
+        padding: 12px 14px;
+        margin-bottom: 12px;
+      }
+
+      .brand {
+        font-size: 1.08rem;
+      }
+
+      .search-hero {
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+
+      .search-input {
+        padding: 12px 40px 12px 40px;
+        font-size: 0.96rem;
+      }
+
+      .servers-grid {
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 10px;
+      }
+
+      .server-card {
+        padding: 12px;
+        gap: 10px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .servers-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .card-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand-group">
+        <div class="brand">
+          <span>CS 1.6 MONITOR</span>
+          <span class="brand-badge">Dark Lime</span>
+        </div>
+        <div class="meta-row">
+          <span id="statsSummary">Загрузка базы...</span>
+          <span class="meta-dot">•</span>
+          <span id="lastUpdated">Обновлено: —</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="refreshBtn" class="btn" title="Перезагрузить servers.json">
+          ↻ Обновить
+        </button>
+        <a href="./MasterServers.vdf" download="MasterServers.vdf" class="btn btn-accent">
+          ↓ Скачать поиск (.vdf / .exe)
+        </a>
+      </div>
+    </header>
+
+    <section class="search-hero" aria-label="Умный поиск серверов">
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </span>
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Поиск: паблик, бесплатный вип, de_dust2, зомби, 1000 fps, ip..."
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button type="button" id="clearSearchBtn" class="search-clear" title="Очистить поиск (Esc)">✕</button>
+      </div>
+
+      <div class="chips-row" id="chipsRow">
+        <button type="button" class="chip" data-query="бесплатный вип">Бесплатный VIP</button>
+        <button type="button" class="chip" data-query="паблик">Паблик</button>
+        <button type="button" class="chip" data-query="классика">Классика</button>
+        <button type="button" class="chip" data-query="только dust2">Только Dust2</button>
+        <button type="button" class="chip" data-query="зомби">Зомби</button>
+        <button type="button" class="chip" data-query="csdm">CSDM</button>
+        <button type="button" class="chip" data-query="awp">AWP</button>
+        <button type="button" class="chip" data-query="deathrun">DeathRun</button>
+        <button type="button" class="chip" data-query="парашют">Парашют</button>
+        <button type="button" class="chip" data-query="1000 fps">1000 FPS</button>
+        <button type="button" class="chip" data-query="скины">Скины</button>
+        <button type="button" class="chip chip-reset" id="resetChipsBtn">Сбросить</button>
+      </div>
+
+      <div class="search-status" id="searchStatus">
+        <span>Введите режим, карту, фишку или IP:Port — подходящие серверы плавно поднимутся наверх.</span>
+      </div>
+    </section>
+
+    <main class="servers-grid" id="serversGrid">
+      <div class="empty-state">Загрузка списка серверов...</div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const HOMOGLYPH_MAP = {
+        a: 'а', e: 'е', o: 'о', p: 'р',
+        c: 'с', x: 'х', k: 'к', m: 'м', t: 'т'
+      };
+
+      function normalizeText(str) {
+        return (str || '').toLowerCase().replace(/[aeopcxkmt]/g, (ch) => HOMOGLYPH_MAP[ch] || ch);
+      }
+
+      // Synonym dictionary: tag -> array of search aliases (RU/EN/slang/map prefixes)
+      const TAG_SYNONYMS = {
+        public: ['public', 'pub', 'паблик', 'паб', 'classic', 'классика', '18+', '21+', '30+', 'олдскул', 'мясо', 'мясной', 'народный', 'вечерний', 'душевный', 'уютный'],
+        classic: ['classic', 'классик', 'классика', 'oldschool', 'олдскул', 'без модов', 'no mods', 'pure', 'clean'],
+        dust_only: ['dust2 only', 'only dust2', 'only d2', 'd2 only', '24/7 dust', 'только даст', 'только dust', 'только д2', 'только де даст', 'онли даст', 'онли д2'],
+        de_dust2: ['de_dust2', 'dust2', 'dust', 'd2', 'даст', 'даст2', 'де даст'],
+        inferno: ['de_inferno', 'inferno', 'инферно'],
+        nuke: ['de_nuke', 'nuke', 'нюк'],
+        mirage: ['de_mirage', 'mirage', 'мираж'],
+        train: ['de_train', 'train', 'трейн'],
+        fy_maps: ['fy_', '$2000$', '2000', 'pool_day', 'fy'],
+        zombie: ['zombie', 'zombi', 'зомби', 'зомбак', 'зомбаки', 'зомбо', 'зм', 'zm', 'plague', 'biohazard', 'немезида', 'nemesis', 'выживший', 'survivor', 'мутант', 'заражение', 'инфекция', 'апокалипсис', 'undead', 'нежить', 'umbrella', 'амбрелла', 'resident evil', 'обитель зла', 'cso', 'zm_', 'ze_'],
+        zm_plague: ['plague', 'zp', '4.3', '5.0', 'чума', 'пушки', 'лазер', 'lasers', 'jetpack', 'джетпак', 'мины', 'базука'],
+        zm_escape: ['escape', 'побег', 'беги', 'ze_'],
+        zm_bio: ['biohazard', 'bio', 'биохазард', 'био'],
+        csdm: ['csdm', 'ксдм', 'дм', 'dm', 'deathmatch', 'дезматч', 'пушки и лазеры', 'sentry', 'разминка', 'warmup', 'ffa', 'respawn'],
+        aim: ['aim', 'аим', 'аимка', 'хс', 'hs', 'headshot', 'в голову', 'aim_'],
+        awp: ['awp', 'авп', 'авпшка', 'снайпер', 'sniper', 'india', 'awp_india', 'awp_'],
+        knife: ['knife', 'найф', 'ножи', 'ножевой', 'на ножах', '1hp', '35hp', '35хп', 'ka_'],
+        deathrun: ['deathrun', 'death run', 'dr', 'детран', 'дезран', 'ловушки', 'кнопка', 'deathrun_'],
+        surf: ['surf', 'серф', 'сёрф', 'рампы', 'surf_'],
+        kz: ['kz', 'kreedz', 'кз', 'кридз', 'паркур', 'прыжки', 'jump', 'climbing', 'lj', 'bkz_', 'lj_'],
+        bhop: ['bhop', 'b-hop', 'бхоп', 'банихоп', 'распрыжка', 'autobhop', 'bhop_'],
+        hns: ['hns', 'hide n seek', 'хнс', 'прятки', 'догонялки', 'blockmaker', 'hns_'],
+        jail: ['jail', 'jailbreak', 'jb', 'джайл', 'тюрьма', 'зек', 'саймон', 'охрана', 'jail_', 'jb_'],
+        warcraft: ['warcraft', 'wc3', 'war3', 'варкрафт', 'вар3', 'вк3', 'расы', 'уровни'],
+        gungame: ['gungame', 'gun game', 'gg', 'ган гейм', 'гангейм', 'гг', 'гонка вооружений', 'gg_'],
+        mix: ['mix', 'микс', 'миксы', 'cw', 'кв', '5x5', '5х5', 'fastcup', 'фасткап', 'турнир', 'eac', 'clanwar'],
+        basebuilder: ['basebuilder', 'bb', 'база', 'строитель', 'стройбаза', 'bb_'],
+        free_vip: ['free vip', 'vip free', 'бесплатный вип', 'бесплатная випка', 'вип бесплатно', 'випка бесплатно', 'vip test', 'вип тест', 'халявный вип', 'бесплатный'],
+        vip: ['vip', 'вип', 'випка', 'gold', 'голд'],
+        parachute: ['parachute', 'парашют', 'парашут'],
+        skins: ['skins', 'скины', 'csgo', 'cs:go', 'cs2', 'ксго', 'кс2', 'азимов', 'asiimov', 'перчатки'],
+        '1000fps': ['1000fps', '1000 fps', '1000фпс', '1000 фпс', 'rehlds', 'рехлдс', 'regamedll', '1000', 'fps', 'фпс'],
+        no_bots: ['no bots', 'nobots', 'без ботов', 'no fake', 'без фейков'],
+        girls_vip: ['girls', 'девушки', 'девушкам'],
+        double_jump: ['double jump', 'мультипрыжок', 'двойной прыжок'],
+        damager: ['damager', 'дамагер', 'показ урона', 'урон'],
+        rs: ['resetscore', 'обнуление', 'ресет', 'rs']
+      };
+
+      // Precompute normalized synonyms for fast lookup
+      const NORMALIZED_SYNONYMS = {};
+      for (const [tag, words] of Object.entries(TAG_SYNONYMS)) {
+        NORMALIZED_SYNONYMS[tag] = words.map((w) => ({
+          raw: w.toLowerCase(),
+          norm: normalizeText(w)
+        }));
+      }
+
+      const gridEl = document.getElementById('serversGrid');
+      const searchInput = document.getElementById('searchInput');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+      const chipsRow = document.getElementById('chipsRow');
+      const resetChipsBtn = document.getElementById('resetChipsBtn');
+      const refreshBtn = document.getElementById('refreshBtn');
+      const statsSummary = document.getElementById('statsSummary');
+      const lastUpdated = document.getElementById('lastUpdated');
+      const searchStatus = document.getElementById('searchStatus');
+
+      let serversData = [];
+      const cardsMap = new Map();
+      let flipRaf = 0;
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatUpdatedAt(isoStr) {
+        if (!isoStr) return '—';
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return isoStr;
+        return d.toLocaleString('ru-RU', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+
+      function fallbackCopy(text, onDone) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        try {
+          document.execCommand('copy');
+          onDone();
+        } catch (err) {
+          console.error('Copy failed:', err);
+        } finally {
+          document.body.removeChild(ta);
+        }
+      }
+
+      function copyConnect(ip, btn) {
+        const cmd = `connect ${ip}`;
+        const markCopied = () => {
+          if (btn._copyTimer) clearTimeout(btn._copyTimer);
+          btn.textContent = 'Скопировано!';
+          btn.classList.add('is-copied');
+          btn._copyTimer = setTimeout(() => {
+            btn.textContent = 'Копировать connect';
+            btn.classList.remove('is-copied');
+          }, 2000);
+        };
+
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(cmd).then(markCopied).catch(() => fallbackCopy(cmd, markCopied));
+        } else {
+          fallbackCopy(cmd, markCopied);
+        }
+      }
+
+      function createCardElement(srv) {
+        const card = document.createElement('article');
+        card.className = 'server-card';
+        card.dataset.ip = srv.ip;
+
+        const isOnline = (srv.max_players || 0) > 0;
+        const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0;
+        const fillClass = !isOnline ? 'empty' : pct >= 85 ? 'high' : '';
+        const tagsHtml = (srv.auto_tags || [])
+          .map((t) => `<span class="tag-badge" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`)
+          .join('');
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div class="title-wrap">
+              <span class="status-dot ${isOnline ? '' : 'offline'}" title="${isOnline ? 'Онлайн' : 'Офлайн'}"></span>
+              <h2 class="server-name" title="${escapeHtml(srv.name)}">${escapeHtml(srv.name)}</h2>
+            </div>
+            <div class="country-rank">
+              <span class="pill">${escapeHtml(srv.country || 'UN')}</span>
+              <span class="pill">#${Number(srv.rank) || 0}</span>
+            </div>
+          </div>
+
+          <div class="card-info">
+            <span class="map-name" title="${escapeHtml(srv.map)}">🗺 ${escapeHtml(srv.map)}</span>
+            <span class="players-text">${srv.players} / ${srv.max_players}</span>
+            <div class="progress-track">
+              <div class="progress-fill ${fillClass}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="ip-row">
+            <code class="ip-code">${escapeHtml(srv.ip)}</code>
+          </div>
+
+          <div class="tags-list">${tagsHtml || '<span class="tag-badge">cs 1.6</span>'}</div>
+
+          <div class="card-actions">
+            <a class="btn btn-accent" href="steam://connect/${encodeURIComponent(srv.ip)}">Играть (Steam)</a>
+            <button type="button" class="btn copy-btn">Копировать connect</button>
+          </div>
+        `;
+
+        const copyBtn = card.querySelector('.copy-btn');
+        copyBtn.addEventListener('click', () => copyConnect(srv.ip, copyBtn));
+
+        return card;
+      }
+
+      // Resolve which auto_tags are implied by a search token or full query
+      function resolveMatchingTags(tokenRaw, tokenNorm) {
+        const matched = new Set();
+        for (const [tag, syns] of Object.entries(NORMALIZED_SYNONYMS)) {
+          if (tag === tokenRaw || tag.replace(/_/g, ' ') === tokenRaw) {
+            matched.add(tag);
+            continue;
+          }
+          for (const syn of syns) {
+            if (
+              (tokenRaw.length >= 2 && (syn.raw === tokenRaw || (tokenRaw.length >= 3 && syn.raw.includes(tokenRaw)))) ||
+              (tokenNorm.length >= 2 && (syn.norm === tokenNorm || (tokenNorm.length >= 3 && syn.norm.includes(tokenNorm))))
+            ) {
+              matched.add(tag);
+              break;
+            }
+          }
+        }
+        return matched;
+      }
+
+      function scoreServer(srv, queryRaw, tokens) {
+        if (!tokens.length) {
+          return { score: 0, matchedTags: new Set() };
+        }
+
+        const nameRaw = (srv.name || '').toLowerCase();
+        const nameNorm = srv.name_norm || normalizeText(nameRaw);
+        const mapRaw = (srv.map || '').toLowerCase();
+        const ipRaw = (srv.ip || '').toLowerCase();
+        const tags = srv.auto_tags || [];
+
+        let totalScore = 0;
+        let matchedTokens = 0;
+        const matchedTags = new Set();
+
+        // Check full-phrase synonyms (e.g. "бесплатный вип", "только dust2", "1000 fps")
+        const queryNorm = normalizeText(queryRaw);
+        for (const [tag, syns] of Object.entries(NORMALIZED_SYNONYMS)) {
+          if (!tags.includes(tag)) continue;
+          for (const syn of syns) {
+            if (syn.raw.includes(' ') && (queryRaw.includes(syn.raw) || queryNorm.includes(syn.norm))) {
+              totalScore += 6;
+              matchedTags.add(tag);
+              break;
+            }
+          }
+        }
+
+        for (const token of tokens) {
+          const tokenNorm = normalizeText(token);
+          let tokenHit = false;
+
+          if (ipRaw.includes(token)) {
+            totalScore += 10;
+            tokenHit = true;
+          }
+          if (mapRaw.includes(token)) {
+            totalScore += 5;
+            tokenHit = true;
+          }
+          if (nameRaw.includes(token) || nameNorm.includes(tokenNorm)) {
+            totalScore += 4;
+            tokenHit = true;
+          }
+
+          const impliedTags = resolveMatchingTags(token, tokenNorm);
+          for (const tag of impliedTags) {
+            if (tags.includes(tag)) {
+              totalScore += 4;
+              matchedTags.add(tag);
+              tokenHit = true;
+            }
+          }
+
+          if (tokenHit) matchedTokens += 1;
+        }
+
+        // Bonus when all query tokens match
+        if (matchedTokens === tokens.length && tokens.length > 1) {
+          totalScore += 10;
+        }
+
+        return { score: totalScore, matchedTags };
+      }
+
+      function applySearchAndFlip() {
+        if (!serversData.length) return;
+
+        const queryRaw = searchInput.value.trim().toLowerCase();
+        clearSearchBtn.classList.toggle('visible', queryRaw.length > 0);
+        updateChipStates(queryRaw);
+
+        const tokens = queryRaw.split(/\s+/).filter(Boolean);
+        const hasQuery = tokens.length > 0;
+
+        const scored = serversData.map((srv) => {
+          const { score, matchedTags } = scoreServer(srv, queryRaw, tokens);
+          return { srv, score, matchedTags };
+        });
+
+        scored.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players;
+          return (a.srv.rank || 9999) - (b.srv.rank || 9999);
+        });
+
+        const matchCount = hasQuery ? scored.filter((item) => item.score > 0).length : serversData.length;
+        if (hasQuery) {
+          searchStatus.innerHTML = `<span>Найдено совпадений: <strong>${matchCount}</strong> из ${serversData.length} (подсвечены лаймом)</span>`;
+        } else {
+          searchStatus.innerHTML = `<span>Введите режим, карту, фишку или IP:Port — подходящие серверы плавно поднимутся наверх.</span>`;
+        }
+
+        if (flipRaf) cancelAnimationFrame(flipRaf);
+
+        // 1. FIRST: measure current positions after resetting active transforms
+        const firstRects = new Map();
+        for (const [ip, el] of cardsMap.entries()) {
+          el.style.transition = 'none';
+          el.style.transform = '';
+          firstRects.set(ip, el.getBoundingClientRect());
+        }
+
+        // 2. LAST: reorder DOM nodes and update highlight/tag classes
+        const frag = document.createDocumentFragment();
+        for (const { srv, score, matchedTags } of scored) {
+          const el = cardsMap.get(srv.ip);
+          el.classList.toggle('is-match', hasQuery && score > 0);
+          el.classList.toggle('is-dimmed', hasQuery && score === 0);
+
+          const tagEls = el.querySelectorAll('.tag-badge[data-tag]');
+          for (const tagEl of tagEls) {
+            tagEl.classList.toggle('matched', hasQuery && matchedTags.has(tagEl.dataset.tag));
+          }
+
+          frag.appendChild(el);
+        }
+        gridEl.appendChild(frag);
+
+        // 3. INVERT: calculate delta from FIRST to LAST
+        for (const [ip, el] of cardsMap.entries()) {
+          const first = firstRects.get(ip);
+          const last = el.getBoundingClientRect();
+          if (!first || !last) continue;
+          const dx = first.left - last.left;
+          const dy = first.top - last.top;
+          if (dx !== 0 || dy !== 0) {
+            el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+          }
+        }
+
+        // 4. PLAY: force reflow and animate to final position
+        void gridEl.offsetHeight;
+        flipRaf = requestAnimationFrame(() => {
+          for (const el of cardsMap.values()) {
+            el.style.transition = 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, opacity 220ms ease';
+            el.style.transform = 'translate3d(0, 0, 0)';
+          }
+        });
+      }
+
+      function updateChipStates(queryRaw) {
+        const chips = chipsRow.querySelectorAll('.chip[data-query]');
+        for (const chip of chips) {
+          const q = chip.dataset.query.toLowerCase();
+          chip.classList.toggle('is-active', queryRaw.includes(q));
+        }
+      }
+
+      function renderInitialServers(servers) {
+        gridEl.innerHTML = '';
+        cardsMap.clear();
+
+        if (!servers.length) {
+          gridEl.innerHTML = '<div class="empty-state">Список серверов пуст. Нажмите «Обновить» или запустите GitHub Actions.</div>';
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const srv of servers) {
+          const card = createCardElement(srv);
+          cardsMap.set(srv.ip, card);
+          frag.appendChild(card);
+        }
+        gridEl.appendChild(frag);
+      }
+
+      async function loadServers() {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = '↻ Загрузка...';
+        try {
+          const resp = await fetch(`./servers.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+
+          serversData = Array.isArray(data.servers) ? data.servers : [];
+          const totalPlayers = serversData.reduce((sum, s) => sum + (Number(s.players) || 0), 0);
+
+          statsSummary.textContent = `Найдено серверов: ${serversData.length} • Онлайн: ${totalPlayers} игроков`;
+          lastUpdated.textContent = `Обновлено: ${formatUpdatedAt(data.updated_at)}`;
+
+          renderInitialServers(serversData);
+          if (searchInput.value.trim()) {
+            applySearchAndFlip();
+          }
+        } catch (err) {
+          console.error('Failed to load servers.json:', err);
+          statsSummary.textContent = 'Ошибка загрузки servers.json';
+          gridEl.innerHTML = '<div class="empty-state">Не удалось загрузить <code>servers.json</code>. Если вы открыли файл локально через <code>file://</code>, запустите локальный сервер или откройте через GitHub Pages.</div>';
+        } finally {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = '↻ Обновить';
+        }
+      }
+
+      // Event listeners
+      searchInput.addEventListener('input', applySearchAndFlip);
+
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchInput.focus();
+        applySearchAndFlip();
+      });
+
+      resetChipsBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        applySearchAndFlip();
+      });
+
+      chipsRow.addEventListener('click', (e) => {
+        const chip = e.target.closest('.chip[data-query]');
+        if (!chip) return;
+        const q = chip.dataset.query;
+        const current = searchInput.value.trim();
+
+        if (current.toLowerCase().includes(q.toLowerCase())) {
+          const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig');
+          searchInput.value = current.replace(re, '').replace(/\s+/g, ' ').trim();
+        } else {
+          searchInput.value = current ? `${current} ${q}` : q;
+        }
+        applySearchAndFlip();
+      });
+
+      refreshBtn.addEventListener('click', loadServers);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement !== searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+        } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+          searchInput.value = '';
+          applySearchAndFlip();
+        }
+      });
+
+      loadServers();
+    })();
+  </script>
+</body>
+</html>

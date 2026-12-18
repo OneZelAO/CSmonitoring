@@ -25,6 +25,16 @@
       --z-card: 1;
       --z-modal: 100;
       --z-toast: 200;
+      --spring-snappy: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --spring-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-glass-out: cubic-bezier(0.4, 0, 1, 1);
+      --glass-blur-enter: 6px;
+    }
+
+    @media (max-width: 820px), (max-height: 620px) {
+      :root {
+        --glass-blur-enter: 0px;
+      }
     }
 
     * {
@@ -105,6 +115,7 @@
       letter-spacing: -0.03em;
       margin-bottom: 20px;
       text-align: center;
+      animation: glass-in 0.55s var(--spring-smooth) both;
       transition: font-size 0.3s ease, margin-bottom 0.3s ease;
     }
 
@@ -124,6 +135,7 @@
       position: relative;
       display: flex;
       align-items: center;
+      animation: glass-in 0.55s var(--spring-smooth) 0.08s both;
     }
 
     .search-icon {
@@ -183,24 +195,36 @@
       justify-content: center;
       font-size: 0.88rem;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transform: scale(0.55);
-      transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease;
+      transform: scale(0.35) rotate(-45deg);
+      transition:
+        opacity 0.2s var(--spring-smooth),
+        transform 0.38s var(--spring-snappy),
+        visibility 0.2s step-end,
+        background-color 0.15s ease;
     }
 
     .search-clear.visible {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
-      transform: scale(1);
+      transform: scale(1) rotate(0deg);
+      transition:
+        opacity 0.2s var(--spring-smooth),
+        transform 0.38s var(--spring-snappy),
+        visibility 0s step-start,
+        background-color 0.15s ease;
     }
 
-    .search-clear:hover {
+    .search-clear.visible:hover {
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
-      transform: scale(1.06);
+      transform: scale(1.08) rotate(0deg);
     }
 
-    .search-clear:active {
-      transform: scale(0.92);
+    .search-clear.visible:active {
+      transform: scale(0.84) rotate(0deg);
+      transition-duration: 0.1s;
     }
 
     /* Liquid Glass Suggestion Chips */
@@ -304,6 +328,85 @@
       justify-content: space-between;
       gap: 11px;
       transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Tactile Liquid Glass press & click-point ripple */
+    .lg-press {
+      position: relative;
+      overflow: clip;
+      isolation: isolate;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition:
+        transform 0.38s var(--spring-snappy),
+        box-shadow 0.25s var(--spring-smooth),
+        background-color 0.2s var(--spring-smooth),
+        border-color 0.2s var(--spring-smooth),
+        color 0.2s var(--spring-smooth);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .lg-press:hover {
+        transform: translate3d(0, 0, 0) scale(1.04);
+      }
+    }
+
+    .lg-press:active {
+      transform: translate3d(0, 0, 0) scale(0.92);
+      transition-duration: 0.12s;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .lg-ripple {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(180, 240, 30, 0.2) 45%,
+        rgba(180, 240, 30, 0) 72%
+      );
+      transform: translate(-50%, -50%) scale(0);
+      opacity: 0.9;
+      animation: lg-ripple-expand 0.56s var(--spring-smooth) forwards;
+    }
+
+    @keyframes lg-ripple-expand {
+      to {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0;
+      }
+    }
+
+    @keyframes glass-in {
+      from {
+        opacity: 0;
+        filter: blur(var(--glass-blur-enter));
+        transform: translate3d(0, 8px, 0) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        filter: blur(0px);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes glass-out {
+      from {
+        opacity: 1;
+        filter: blur(0px);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      to {
+        opacity: 0;
+        filter: blur(var(--glass-blur-enter));
+        transform: translate3d(0, 6px, 0) scale(0.96);
+      }
+    }
+
+    .server-card.is-entering {
+      animation: glass-in 0.42s var(--spring-smooth) var(--stagger-delay, 0ms) both;
     }
 
     .server-card.is-flipping {
@@ -633,26 +736,33 @@
       background: rgba(8, 8, 10, 0.64);
       -webkit-backdrop-filter: blur(8px);
       backdrop-filter: blur(8px);
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: var(--z-modal);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.24s var(--spring-smooth), visibility 0.24s step-end;
     }
 
-    .modal-backdrop.open {
-      display: flex;
+    .modal-backdrop[hidden] {
+      display: none;
     }
 
-    @keyframes glassIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.96);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+    .modal-backdrop[data-state="open"] {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.28s var(--spring-smooth), visibility 0s step-start;
+    }
+
+    .modal-backdrop[data-state="closing"] {
+      opacity: 0;
+      visibility: visible;
+      pointer-events: none;
+      transition: opacity 0.2s var(--ease-glass-out), visibility 0.2s step-end;
     }
 
     .modal {
@@ -670,7 +780,14 @@
       flex-direction: column;
       gap: 12px;
       overflow-y: auto;
-      animation: glassIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop[data-state="open"] .modal {
+      animation: glass-in 0.36s var(--spring-snappy) forwards;
+    }
+
+    .modal-backdrop[data-state="closing"] .modal {
+      animation: glass-out 0.18s var(--ease-glass-out) forwards;
     }
 
     .modal-header {
@@ -916,15 +1033,15 @@
 
       <div class="chips-wrap" id="chipsWrap">
         <span class="chips-label">Популярное сейчас:</span>
-        <button type="button" class="chip" data-query="паблик">Паблик</button>
-        <button type="button" class="chip" data-query="зомби-мод">Зомби-мод</button>
-        <button type="button" class="chip" data-query="классика">Классика</button>
-        <button type="button" class="chip" data-query="только dust2">Только Dust2</button>
-        <button type="button" class="chip" data-query="бесплатный вип">Бесплатный VIP</button>
-        <button type="button" class="chip" data-query="csdm">CSDM</button>
-        <button type="button" class="chip" data-query="awp">AWP</button>
-        <button type="button" class="chip" data-query="парашют">Парашют</button>
-        <button type="button" class="chip" data-query="deathrun">DeathRun</button>
+        <button type="button" class="chip lg-press" data-query="паблик">Паблик</button>
+        <button type="button" class="chip lg-press" data-query="зомби-мод">Зомби-мод</button>
+        <button type="button" class="chip lg-press" data-query="классика">Классика</button>
+        <button type="button" class="chip lg-press" data-query="только dust2">Только Dust2</button>
+        <button type="button" class="chip lg-press" data-query="бесплатный вип">Бесплатный VIP</button>
+        <button type="button" class="chip lg-press" data-query="csdm">CSDM</button>
+        <button type="button" class="chip lg-press" data-query="awp">AWP</button>
+        <button type="button" class="chip lg-press" data-query="парашют">Парашют</button>
+        <button type="button" class="chip lg-press" data-query="deathrun">DeathRun</button>
       </div>
     </section>
 
@@ -942,14 +1059,14 @@
   </div>
 
   <!-- Modal for 48h temporary reviews (mounted in body) -->
-  <div class="modal-backdrop" id="reviewModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalServerName">
+  <div class="modal-backdrop" id="reviewModalBackdrop" data-state="closed" hidden role="dialog" aria-modal="true" aria-labelledby="modalServerName">
     <div class="modal">
       <div class="modal-header">
         <div>
           <div class="modal-title" id="modalServerName">Отзывы о сервере</div>
           <div class="modal-sub" id="modalServerIp"></div>
         </div>
-        <button type="button" class="modal-close" id="modalCloseBtn" title="Закрыть">✕</button>
+        <button type="button" class="modal-close lg-press" id="modalCloseBtn" title="Закрыть">✕</button>
       </div>
 
       <div id="dbConfigNotice" class="notice-box" style="display: none;">
@@ -961,12 +1078,12 @@
       <form class="review-form" id="reviewForm">
         <input type="text" id="nickInput" class="field-input" maxlength="20" placeholder="Твой ник (необязательно)">
         <div class="vote-toggle">
-          <button type="button" class="vote-btn active-plus" id="votePlusBtn">👍 Плюс</button>
-          <button type="button" class="vote-btn" id="voteMinusBtn">👎 Минус</button>
+          <button type="button" class="vote-btn lg-press active-plus" id="votePlusBtn">👍 Плюс</button>
+          <button type="button" class="vote-btn lg-press" id="voteMinusBtn">👎 Минус</button>
         </div>
         <textarea id="commentInput" class="field-textarea" maxlength="120" placeholder="Короткий отзыв (до 120 символов, удалится через 48 ч)..."></textarea>
         <div class="form-msg" id="reviewFormMsg"></div>
-        <button type="submit" class="btn btn-accent" id="submitReviewBtn">Отправить отзыв</button>
+        <button type="submit" class="btn btn-accent lg-press" id="submitReviewBtn">Отправить отзыв</button>
       </form>
     </div>
   </div>
@@ -1196,14 +1313,14 @@
           <div class="tags-list">${tagsHtml || '<span class="tag-badge">cs 1.6</span>'}</div>
 
           <div class="reviews-bar">
-            <button type="button" class="rev-pill plus" data-rev-open="1" title="Положительные отзывы (48ч)">👍 <span class="plus-cnt">${stats.plus}</span></button>
-            <button type="button" class="rev-pill minus" data-rev-open="1" title="Отрицательные отзывы (48ч)">👎 <span class="minus-cnt">${stats.minus}</span></button>
-            <button type="button" class="rev-pill rev-pill-open" data-rev-open="1">Отзывы</button>
+            <button type="button" class="rev-pill lg-press plus" data-rev-open="1" title="Положительные отзывы (48ч)">👍 <span class="plus-cnt">${stats.plus}</span></button>
+            <button type="button" class="rev-pill lg-press minus" data-rev-open="1" title="Отрицательные отзывы (48ч)">👎 <span class="minus-cnt">${stats.minus}</span></button>
+            <button type="button" class="rev-pill lg-press rev-pill-open" data-rev-open="1">Отзывы</button>
           </div>
 
           <div class="card-actions">
-            <a class="btn btn-accent" href="steam://connect/${encodeURIComponent(srv.ip)}">Подключиться <span class="btn-arrow">→</span></a>
-            <button type="button" class="btn copy-btn">Копировать</button>
+            <a class="btn btn-accent lg-press" href="steam://connect/${encodeURIComponent(srv.ip)}">Подключиться <span class="btn-arrow">→</span></a>
+            <button type="button" class="btn lg-press copy-btn">Копировать</button>
           </div>
         `;
 
@@ -1214,6 +1331,29 @@
 
         cardsMap.set(srv.ip, card);
         return card;
+      }
+
+      // Delegated click-point liquid ripple for all .lg-press buttons/chips
+      if (!REDUCED_MOTION) {
+        document.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          const target = e.target.closest('.lg-press');
+          if (!target || target.disabled) return;
+
+          const rect = target.getBoundingClientRect();
+          const size = Math.max(rect.width, rect.height) * 2.2;
+          const ripple = document.createElement('span');
+          ripple.className = 'lg-ripple';
+          ripple.style.width = `${size}px`;
+          ripple.style.height = `${size}px`;
+          ripple.style.left = `${e.clientX - rect.left}px`;
+          ripple.style.top = `${e.clientY - rect.top}px`;
+
+          target.appendChild(ripple);
+          const cleanup = () => ripple.remove();
+          ripple.addEventListener('animationend', cleanup, { once: true });
+          setTimeout(cleanup, 620);
+        });
       }
 
       // Delegated pointer-tracking specular sheen (throttled via rAF, cached rect)
@@ -1385,11 +1525,12 @@
 
         if (flipRaf) cancelAnimationFrame(flipRaf);
 
-        // 1. FIRST: measure existing visible cards
+        // 1. FIRST: measure existing visible cards (abort any active glass-in before FLIP)
         const firstRects = new Map();
         for (const el of gridEl.children) {
           if (el.dataset && el.dataset.ip) {
-            el.classList.remove('is-hovered', 'is-flipping');
+            el.classList.remove('is-hovered', 'is-flipping', 'is-entering');
+            el.style.removeProperty('--stagger-delay');
             el.style.transition = 'none';
             el.style.transform = '';
             firstRects.set(el.dataset.ip, el.getBoundingClientRect());
@@ -1409,10 +1550,23 @@
         }
 
         const visibleCards = [];
+        let enterIdx = 0;
         for (const { srv, matchedTags } of matches) {
           const card = getOrCreateCard(srv);
           for (const tagEl of card.querySelectorAll('.tag-badge[data-tag]')) {
             tagEl.classList.toggle('matched', matchedTags.has(tagEl.dataset.tag));
+          }
+          if (!REDUCED_MOTION && !firstRects.has(srv.ip)) {
+            card.style.setProperty('--stagger-delay', `${Math.min(enterIdx, 8) * 35}ms`);
+            card.classList.add('is-entering');
+            card.addEventListener('animationend', function onEnterEnd(ev) {
+              if (ev.target === card && ev.animationName === 'glass-in') {
+                card.classList.remove('is-entering');
+                card.style.removeProperty('--stagger-delay');
+                card.removeEventListener('animationend', onEnterEnd);
+              }
+            });
+            enterIdx += 1;
           }
           visibleCards.push(card);
           frag.appendChild(card);
@@ -1567,7 +1721,13 @@
         }
       }
 
+      let modalCloseTimer = 0;
+
       async function openReviewModal(srv) {
+        if (modalCloseTimer) {
+          clearTimeout(modalCloseTimer);
+          modalCloseTimer = 0;
+        }
         activeModalServer = srv;
         modalServerName.textContent = srv.name;
         modalServerIp.textContent = srv.ip;
@@ -1582,7 +1742,9 @@
         reviewForm.style.display = configured ? 'flex' : 'none';
         reviewsList.innerHTML = configured ? '<div class="notice-box">Загрузка отзывов...</div>' : '';
 
-        modalBackdrop.classList.add('open');
+        modalBackdrop.hidden = false;
+        void modalBackdrop.offsetWidth;
+        modalBackdrop.dataset.state = 'open';
 
         if (configured) {
           try {
@@ -1597,14 +1759,33 @@
       }
 
       function closeReviewModal() {
-        modalBackdrop.classList.remove('open');
+        if (modalBackdrop.dataset.state !== 'open') return;
+        modalBackdrop.dataset.state = 'closing';
         activeModalServer = null;
+
+        const dialog = modalBackdrop.querySelector('.modal');
+        const finish = () => {
+          if (modalBackdrop.dataset.state !== 'closing') return;
+          modalBackdrop.dataset.state = 'closed';
+          modalBackdrop.hidden = true;
+          modalCloseTimer = 0;
+        };
+
+        if (REDUCED_MOTION || !dialog) {
+          finish();
+          return;
+        }
+
+        dialog.addEventListener('animationend', (ev) => {
+          if (ev.target === dialog && ev.animationName === 'glass-out') finish();
+        }, { once: true });
+        modalCloseTimer = setTimeout(finish, 240);
       }
 
       function setVote(val) {
         selectedVote = val;
-        votePlusBtn.className = val >= 0 ? 'vote-btn active-plus' : 'vote-btn';
-        voteMinusBtn.className = val < 0 ? 'vote-btn active-minus' : 'vote-btn';
+        votePlusBtn.className = val >= 0 ? 'vote-btn lg-press active-plus' : 'vote-btn lg-press';
+        voteMinusBtn.className = val < 0 ? 'vote-btn lg-press active-minus' : 'vote-btn lg-press';
       }
 
       votePlusBtn.addEventListener('click', () => setVote(1));
@@ -1720,7 +1901,7 @@
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          if (modalBackdrop.classList.contains('open')) {
+          if (modalBackdrop.dataset.state === 'open') {
             closeReviewModal();
           } else if (searchInput.value) {
             searchInput.value = '';

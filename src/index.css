@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg: #121214;
+  --accent: #B4F01E;
+}
+
+html,
+body {
+  background-color: #121214;
+  color: #f2f2f5;
+  min-height: 100vh;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ambient refraction backdrop: 40px hairline grid + soft lime/green orbs for WebGL2 glass */
+.bg-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bg-ambient::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 35%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 68% at 50% 35%, #000 35%, transparent 100%);
+}
+
+.bg-ambient::after {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  background:
+    radial-gradient(540px circle at 22% 20%, rgba(180, 240, 30, 0.11), transparent 65%),
+    radial-gradient(600px circle at 78% 74%, rgba(50, 215, 75, 0.09), transparent 68%);
+}

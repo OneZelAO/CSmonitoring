@@ -120,7 +120,7 @@ body {
   height: 48px;
   contain: strict;
   display: grid;
-  grid-template-columns: 14px 36px 1fr minmax(72px, 120px) 62px 28px;
+  grid-template-columns: 14px 36px 1fr minmax(72px, 115px) 58px 26px 26px;
   gap: 10px;
   align-items: center;
   padding: 0 14px;
@@ -387,7 +387,7 @@ body {
     background: rgba(20, 20, 24, 0.94);
   }
   .cmd-row {
-    grid-template-columns: 12px 32px 1fr 56px 26px;
+    grid-template-columns: 12px 32px 1fr 54px 26px 26px;
     gap: 8px;
     padding: 0 10px;
   }

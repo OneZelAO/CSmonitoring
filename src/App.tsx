@@ -107,13 +107,10 @@ function getBotStatus(srv: ServerItem): BotStatus | null {
   return null
 }
 
-const PRIMARY_CHIPS = [
+const ALL_MODE_CHIPS = [
   { label: 'Паблик', query: 'паблик' },
   { label: 'Классика', query: 'классика' },
-  { label: 'Зомби', query: 'зомби-мод' },
-]
-
-const EXTRA_CHIPS = [
+  { label: 'Зомби-мод', query: 'зомби-мод' },
   { label: 'Только Dust2', query: 'только dust2' },
   { label: 'Бесплатный VIP', query: 'бесплатный вип' },
   { label: 'CSDM', query: 'csdm' },
@@ -269,9 +266,21 @@ interface CommandRowProps {
   isFav: boolean
   onSelect: (ip: string) => void
   onToggleFav: (ip: string) => void
+  onQuickConnect: (srv: ServerItem) => void
+  onFilterCountry: (country: string) => void
+  onFilterMap: (mapName: string) => void
 }
 
-const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, onToggleFav }: CommandRowProps) {
+const CommandRow = memo(function CommandRow({
+  srv,
+  isSelected,
+  isFav,
+  onSelect,
+  onToggleFav,
+  onQuickConnect,
+  onFilterCountry,
+  onFilterMap,
+}: CommandRowProps) {
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
   const botClass = botStatus ? `bot-${botStatus}` : ''
@@ -297,9 +306,17 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
             : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.55)]'
         }`}
       />
-      <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-neutral-300">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onFilterCountry(srv.country || 'RU')
+        }}
+        title={`Фильтр по стране: ${srv.country || 'RU'}`}
+        className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-neutral-300 transition hover:border-white/35 hover:text-white"
+      >
         {srv.country || 'RU'}
-      </span>
+      </button>
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
           {srv.name}
@@ -319,12 +336,31 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
           </span>
         )}
       </span>
-      <span className="cmd-row-map truncate font-mono text-[11px] text-neutral-400" title={srv.map}>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onFilterMap(srv.map)
+        }}
+        className="cmd-row-map truncate text-left font-mono text-[11px] text-neutral-400 transition hover:text-white"
+        title={`Фильтр по карте: ${srv.map}`}
+      >
         {srv.map}
-      </span>
+      </button>
       <span className="text-right font-mono text-xs font-bold text-white">
         {srv.players}/{srv.max_players}
       </span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onQuickConnect(srv)
+        }}
+        title="Быстрый вход через Steam"
+        className="tactile-press flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-white/8 text-[10px] text-white transition hover:border-white/50 hover:bg-white/20"
+      >
+        ▶
+      </button>
       <button
         type="button"
         onClick={(e) => {
@@ -353,6 +389,9 @@ interface InspectorContentProps {
   onSelectSimilar: (ip: string) => void
   onOpenEmbed: (srv: ServerItem) => void
   onRecordRecent: (srv: ServerItem) => void
+  onFilterCountry: (country: string) => void
+  onFilterMap: (mapName: string) => void
+  onToggleTag: (tag: string) => void
 }
 
 function ServerInspectorContent({
@@ -366,6 +405,9 @@ function ServerInspectorContent({
   onSelectSimilar,
   onOpenEmbed,
   onRecordRecent,
+  onFilterCountry,
+  onFilterMap,
+  onToggleTag,
 }: InspectorContentProps) {
   const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
@@ -467,9 +509,14 @@ function ServerInspectorContent({
           >
             {isFav ? '★' : '☆'}
           </button>
-          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
+          <button
+            type="button"
+            onClick={() => onFilterCountry(srv.country || 'RU')}
+            title="Фильтр по стране"
+            className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300 transition hover:border-white/35 hover:text-white"
+          >
             {srv.country || 'RU'}
-          </span>
+          </button>
         </div>
       </div>
 
@@ -511,7 +558,14 @@ function ServerInspectorContent({
       {/* Map + Online progress + Sparkline */}
       <div className="rounded-2xl border border-white/8 bg-black/35 p-3">
         <div className="mb-2 flex items-center justify-between text-xs">
-          <span className="truncate font-mono text-neutral-200">🗺 {srv.map}</span>
+          <button
+            type="button"
+            onClick={() => onFilterMap(srv.map)}
+            title={`Фильтр по карте: ${srv.map}`}
+            className="truncate font-mono text-neutral-200 transition hover:text-white hover:underline"
+          >
+            🗺 {srv.map}
+          </button>
           <span className="font-mono font-bold tabular-nums text-white">
             {srv.players} / {srv.max_players}
           </span>
@@ -533,19 +587,24 @@ function ServerInspectorContent({
         {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
       </div>
 
-      {/* Tags */}
+      {/* Clickable Tags */}
       <div className="flex flex-wrap gap-1.5">
         {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
           const hit = matchedTags.has(tag)
           return (
-            <span
+            <button
               key={tag}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                hit ? 'border border-white/35 bg-white/15 text-white' : 'bg-white/6 text-neutral-400'
+              type="button"
+              onClick={() => onToggleTag(tag)}
+              title={`Фильтр по тегу: ${tag}`}
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                hit
+                  ? 'border border-white/35 bg-white/15 text-white'
+                  : 'bg-white/6 text-neutral-400 hover:bg-white/12 hover:text-neutral-200'
               }`}
             >
               {tag}
-            </span>
+            </button>
           )
         })}
       </div>
@@ -1044,6 +1103,28 @@ export default function App() {
     })
   }, [])
 
+  const handleQuickConnect = useCallback((srv: ServerItem) => {
+    recordRecent(srv)
+    window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
+    toast.success({ title: 'Подключение через Steam', description: srv.ip })
+  }, [recordRecent])
+
+  const handleFilterCountry = useCallback((country: string) => {
+    const upper = country.toUpperCase()
+    const mapped: CountryTab =
+      upper === 'RU' || upper === 'UA' || upper === 'BY' || upper === 'KZ'
+        ? upper
+        : upper === 'UZ' || upper === 'KG' || upper === 'TJ'
+          ? 'ASIA'
+          : 'ALL'
+    setCountryTab((prev) => (prev === mapped ? 'ALL' : mapped))
+  }, [])
+
+  const handleFilterMap = useCallback((mapName: string) => {
+    if (!mapName || mapName === 'unknown') return
+    toggleChip(mapName)
+  }, [toggleChip])
+
   return (
     <div className={settings.reduceMotion ? 'reduce-motion' : ''}>
       <GlassStyles />
@@ -1123,161 +1204,146 @@ export default function App() {
             </div>
           </div>
 
-          {/* Row 2: Unified Filter Bar (Countries + 3 Chips + More + Presets) */}
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-2.5">
-            <div className="max-w-full overflow-x-auto">
-              <GlassTabs
-                aria-label="Фильтр по стране"
-                size="sm"
-                options={COUNTRY_TABS}
-                value={countryTab}
-                onValueChange={setCountryTab}
-                highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
-                className="text-neutral-300"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PRIMARY_CHIPS.map((chip) => {
-                const activeChip = query.toLowerCase().includes(chip.query)
+          {/* Row 2: Open Presets Strip (instead of country tabs) + Modes Popover */}
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/8 pt-2.5">
+            <div className="chips-scroll flex-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePreset(null)
+                  if (countryTab === 'FAV') setCountryTab('ALL')
+                  if (window.location.hash.startsWith('#preset=')) {
+                    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                  }
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                  activePreset === null && countryTab !== 'FAV'
+                    ? 'border-white/45 bg-white/16 text-white'
+                    : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
+                }`}
+              >
+                Все
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePreset(null)
+                  setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                  countryTab === 'FAV'
+                    ? 'border-white/45 bg-white/16 text-white'
+                    : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
+                }`}
+              >
+                ⭐ Избранное
+              </button>
+              {QUICK_PRESETS.map((preset) => {
+                const isAct = activePreset === preset.id
                 return (
-                  <GlassButton
-                    key={chip.query}
-                    size="sm"
-                    material="clear"
-                    className={`tactile-press shrink-0 ${
-                      activeChip ? 'border border-white/40 bg-white/15 text-white' : 'text-neutral-200'
+                  <button
+                    key={preset.id}
+                    type="button"
+                    title={preset.description}
+                    onClick={() => {
+                      if (countryTab === 'FAV') setCountryTab('ALL')
+                      const next = isAct ? null : preset.id
+                      setActivePreset(next)
+                      if (next) {
+                        window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
+                      } else if (window.location.hash.startsWith('#preset=')) {
+                        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                      }
+                    }}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                      isAct
+                        ? 'border-white/45 bg-white/16 text-white'
+                        : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
                     }`}
-                    onClick={() => toggleChip(chip.query)}
                   >
-                    {chip.label}
-                  </GlassButton>
+                    {preset.label}
+                  </button>
                 )
               })}
-
-              <GlassPopover
-                open={openPopover === 'more'}
-                onOpenChange={(isOpen) => setOpenPopover(isOpen ? 'more' : null)}
-                width={230}
-                align="end"
-                trigger={({ ref, onClick }) => {
-                  const extraActiveCount = EXTRA_CHIPS.filter((c) => query.toLowerCase().includes(c.query)).length
-                  return (
-                    <button
-                      ref={ref}
-                      type="button"
-                      onClick={onClick}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                        extraActiveCount > 0
-                          ? 'border-white/40 bg-white/15 text-white'
-                          : 'border-white/12 bg-white/[0.04] text-neutral-300 hover:border-white/25 hover:text-white'
-                      }`}
-                    >
-                      Ещё{extraActiveCount > 0 ? ` (${extraActiveCount})` : ''} ▾
-                    </button>
-                  )
-                }}
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    Другие режимы
-                  </div>
-                  {EXTRA_CHIPS.map((chip) => {
-                    const activeChip = query.toLowerCase().includes(chip.query)
-                    return (
-                      <button
-                        key={chip.query}
-                        type="button"
-                        onClick={() => {
-                          toggleChip(chip.query)
-                          setOpenPopover(null)
-                        }}
-                        className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
-                          activeChip ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/8'
-                        }`}
-                      >
-                        <span>{chip.label}</span>
-                        {activeChip && <span className="text-[10px] text-neutral-300">✓</span>}
-                      </button>
-                    )
-                  })}
-                </div>
-              </GlassPopover>
-
-              <GlassPopover
-                open={openPopover === 'presets'}
-                onOpenChange={(isOpen) => setOpenPopover(isOpen ? 'presets' : null)}
-                width={265}
-                align="end"
-                trigger={({ ref, onClick }) => {
-                  const activeObj = QUICK_PRESETS.find((p) => p.id === activePreset)
-                  return (
-                    <button
-                      ref={ref}
-                      type="button"
-                      onClick={onClick}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                        activeObj
-                          ? 'border-white/45 bg-white/16 text-white'
-                          : 'border-white/12 bg-white/[0.04] text-neutral-300 hover:border-white/25 hover:text-white'
-                      }`}
-                    >
-                      {activeObj ? activeObj.label : '⚡ Подборки'} ▾
-                    </button>
-                  )
-                }}
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between px-2 py-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      Куда зайти
-                    </span>
-                    {activePreset && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActivePreset(null)
-                          if (window.location.hash.startsWith('#preset=')) {
-                            window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                          }
-                          setOpenPopover(null)
-                        }}
-                        className="text-[10px] text-neutral-400 hover:text-white"
-                      >
-                        Сбросить
-                      </button>
-                    )}
-                  </div>
-                  {QUICK_PRESETS.map((preset) => {
-                    const isAct = activePreset === preset.id
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          const next = isAct ? null : preset.id
-                          setActivePreset(next)
-                          if (next) {
-                            window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
-                          } else if (window.location.hash.startsWith('#preset=')) {
-                            window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                          }
-                          setOpenPopover(null)
-                        }}
-                        className={`flex flex-col rounded-xl px-2.5 py-1.5 text-left transition ${
-                          isAct ? 'bg-white/15 text-white' : 'text-neutral-200 hover:bg-white/8'
-                        }`}
-                      >
-                        <span className="text-xs font-semibold">{preset.label}</span>
-                        <span className="text-[10px] text-neutral-400">{preset.description}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </GlassPopover>
             </div>
+
+            <GlassPopover
+              open={openPopover === 'more'}
+              onOpenChange={(isOpen) => setOpenPopover(isOpen ? 'more' : null)}
+              width={235}
+              align="end"
+              trigger={({ ref, onClick }) => {
+                const activeModes = ALL_MODE_CHIPS.filter((c) => query.toLowerCase().includes(c.query)).length
+                return (
+                  <button
+                    ref={ref}
+                    type="button"
+                    onClick={onClick}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                      activeModes > 0
+                        ? 'border-white/45 bg-white/16 text-white'
+                        : 'border-white/12 bg-white/[0.04] text-neutral-300 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    🎛 Режимы{activeModes > 0 ? ` (${activeModes})` : ''} ▾
+                  </button>
+                )
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  Режимы игры
+                </div>
+                {ALL_MODE_CHIPS.map((chip) => {
+                  const activeChip = query.toLowerCase().includes(chip.query)
+                  return (
+                    <button
+                      key={chip.query}
+                      type="button"
+                      onClick={() => {
+                        toggleChip(chip.query)
+                        setOpenPopover(null)
+                      }}
+                      className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
+                        activeChip ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/8'
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      {activeChip && <span className="text-[10px] text-neutral-300">✓</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </GlassPopover>
           </div>
         </header>
+
+        {/* Active click-filter bar (shows only when country or query filter is active) */}
+        {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
+          <div className="flex flex-wrap items-center gap-2 px-1 text-[11px]">
+            <span className="text-neutral-500">Активно:</span>
+            {countryTab !== 'ALL' && countryTab !== 'FAV' && (
+              <button
+                type="button"
+                onClick={() => setCountryTab('ALL')}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+              >
+                <span>Страна: {countryTab}</span>
+                <span className="text-neutral-400">×</span>
+              </button>
+            )}
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+              >
+                <span>Поиск: {query.trim()}</span>
+                <span className="text-neutral-400">×</span>
+              </button>
+            )}
+          </div>
+        ) : null}
 
         {/* 2. Master-Detail Split-View (immediately visible above the fold) */}
         {matches.length === 0 ? (
@@ -1313,12 +1379,13 @@ export default function App() {
             {/* Left: High-Density Command List */}
             <div className="flex flex-col gap-2.5">
               <div className="cmd-list-wrap overflow-hidden rounded-2xl">
-                <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,120px)_62px_28px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_56px_26px]">
+                <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,115px)_58px_26px_26px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_54px_26px_26px]">
                   <span />
                   <span>Стр</span>
                   <span>Сервер</span>
                   <span className="max-[900px]:hidden">Карта</span>
                   <span className="text-right">Онлайн</span>
+                  <span />
                   <GlassPopover
                     open={openPopover === 'bots'}
                     onOpenChange={(isOpen) => setOpenPopover(isOpen ? 'bots' : null)}
@@ -1363,6 +1430,9 @@ export default function App() {
                       isFav={favSet.has(srv.ip)}
                       onSelect={handleSelectServer}
                       onToggleFav={toggleFavorite}
+                      onQuickConnect={handleQuickConnect}
+                      onFilterCountry={handleFilterCountry}
+                      onFilterMap={handleFilterMap}
                     />
                   ))}
                 </div>
@@ -1397,6 +1467,9 @@ export default function App() {
                   onSelectSimilar={handleSelectServer}
                   onOpenEmbed={setEmbedServer}
                   onRecordRecent={recordRecent}
+                  onFilterCountry={handleFilterCountry}
+                  onFilterMap={handleFilterMap}
+                  onToggleTag={toggleChip}
                 />
               </aside>
             )}
@@ -1465,6 +1538,18 @@ export default function App() {
                 setEmbedServer(s)
               }}
               onRecordRecent={recordRecent}
+              onFilterCountry={(c) => {
+                setMobileInspectorOpen(false)
+                handleFilterCountry(c)
+              }}
+              onFilterMap={(m) => {
+                setMobileInspectorOpen(false)
+                handleFilterMap(m)
+              }}
+              onToggleTag={(t) => {
+                setMobileInspectorOpen(false)
+                toggleChip(t)
+              }}
             />
           )}
           <GlassDialogFooter>
@@ -1495,6 +1580,21 @@ export default function App() {
 
           {settingsTab === 'filters' ? (
             <div className="flex flex-col gap-4 py-1">
+              <div>
+                <div className="mb-2 text-xs font-semibold text-neutral-300">Страна</div>
+                <div className="max-w-full overflow-x-auto">
+                  <GlassTabs
+                    aria-label="Фильтр по стране"
+                    size="sm"
+                    options={COUNTRY_TABS}
+                    value={countryTab}
+                    onValueChange={setCountryTab}
+                    highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
+                    className="text-neutral-300"
+                  />
+                </div>
+              </div>
+
               <div>
                 <div className="mb-2 text-xs font-semibold text-neutral-300">Сортировка списка</div>
                 <GlassTabs

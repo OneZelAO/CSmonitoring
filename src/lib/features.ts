@@ -7,7 +7,7 @@ export interface RecentServerEntry {
   visitedAt: number
 }
 
-export type PresetId = 'live_pub' | 'warmup' | 'night_rush' | 'pure_classic' | 'recent'
+export type PresetId = 'live_pub' | 'hot_pct' | 'quick_start' | 'warmup' | 'night_rush' | 'pure_classic' | 'recent'
 
 export interface QuickPreset {
   id: PresetId
@@ -17,18 +17,62 @@ export interface QuickPreset {
 
 export const QUICK_PRESETS: readonly QuickPreset[] = [
   { id: 'live_pub', label: '🔥 Живой паблик', description: '8–28 игроков, не полный, без фейков' },
+  { id: 'hot_pct', label: '📈 Горячее сейчас', description: 'Плотно заполненные серверы по % мест' },
+  { id: 'quick_start', label: '⚡ Быстрый старт', description: 'Есть 2–8 свободных мест без фейк-ботов' },
   { id: 'warmup', label: '🎯 Разминка AWP/CSDM', description: 'AWP / CSDM / AIM с живым онлайном' },
   { id: 'night_rush', label: '🌙 Макс. онлайн', description: 'Самые заполненные чистые серверы' },
   { id: 'pure_classic', label: '🛡 Чистая классика', description: 'Классика 1.6 без ботов' },
   { id: 'recent', label: '🕒 Недавно играл', description: 'Ваша история подключений' },
 ]
 
-export const REVIEW_QUICK_TAGS = [
-  'Топ атмосфера',
-  'Адекватные админы',
-  'Читеры',
-  'Лаги / пинг',
-] as const
+export function hashSeedIp(seed: number, ip: string): number {
+  let h = seed >>> 0
+  for (let i = 0; i < ip.length; i++) {
+    h ^= ip.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  h += 0x6d2b79f5
+  let t = Math.imul(h ^ (h >>> 15), 1 | h)
+  t ^= t + Math.imul(t ^ (t >>> 7), 61 | t)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+export function getServerTier(srv: ServerItem): 1 | 2 | 3 {
+  const isFake = Boolean(srv.fake_bots || srv.bot_status === 'fake')
+  if (isFake || srv.players <= 0) return 3
+  return srv.max_players > 0 && srv.players >= srv.max_players ? 2 : 1
+}
+
+export function findSimilarServers(
+  target: ServerItem,
+  servers: ServerItem[],
+  orderMap: Map<string, number>,
+  limit = 3,
+): ServerItem[] {
+  const targetTags = new Set(target.auto_tags)
+  const candidates: Array<{ srv: ServerItem; score: number }> = []
+
+  for (const s of servers) {
+    if (s.ip === target.ip) continue
+    const isFake = Boolean(s.fake_bots || s.bot_status === 'fake')
+    if (isFake || s.players <= 0) continue
+    if (s.max_players > 0 && s.players >= s.max_players) continue
+
+    let score = 0
+    if (s.map && target.map && s.map === target.map) score += 3
+    for (const tag of s.auto_tags) {
+      if (targetTags.has(tag)) score += 1
+    }
+    if (score > 0) candidates.push({ srv: s, score })
+  }
+
+  candidates.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    return (orderMap.get(a.srv.ip) ?? 0) - (orderMap.get(b.srv.ip) ?? 0)
+  })
+
+  return candidates.slice(0, limit).map((c) => c.srv)
+}
 
 const RECENT_KEY = 'csmon:v1:recent'
 const WATCHLIST_KEY = 'csmon:v1:watchlist'
@@ -145,6 +189,13 @@ export function matchesPreset(
   switch (preset) {
     case 'live_pub':
       return !isFake && srv.players >= 8 && srv.players < Math.max(srv.max_players, 1)
+    case 'hot_pct':
+      return !isFake && srv.players >= 4 && srv.max_players > 0
+    case 'quick_start': {
+      if (isFake || srv.players <= 0 || srv.max_players <= 0) return false
+      const free = srv.max_players - srv.players
+      return free >= 2 && free <= 8
+    }
     case 'warmup':
       return (
         !isFake &&

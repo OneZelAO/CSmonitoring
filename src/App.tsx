@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
   type MouseEvent,
 } from 'react'
 import {
@@ -30,13 +29,15 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
-import { sanitizeUserText, scoreServer, type BotStatus, type ServerItem } from './search'
+import { scoreServer, type BotStatus, type ServerItem } from './search'
 import { ConsoleGuideModal, PulseModal, WatchlistModal } from './components/ExtraModals'
 import {
   QUICK_PRESETS,
-  REVIEW_QUICK_TAGS,
   buildAddServerIssueUrl,
+  findSimilarServers,
   findWatchlistHits,
+  getServerTier,
+  hashSeedIp,
   loadRecentServers,
   loadWatchlistNicks,
   matchesPreset,
@@ -46,21 +47,10 @@ import {
   type RecentServerEntry,
 } from './lib/features'
 
-// =============================================================================
-// КОНФИГ ВРЕМЕННЫХ ОТЗЫВОВ (Firebase Firestore REST API, без регистрации)
-// Вставьте Project ID из Firebase Console -> Project settings.
-// =============================================================================
-const FIREBASE_CONFIG = {
-  projectId: '',
-  collection: 'server_reviews',
-}
-
-const REVIEW_TTL_MS = 48 * 3600 * 1000
-const VOTE_COOLDOWN_MS = 24 * 3600 * 1000
 const PAGE_BATCH_SIZE = 30
 
 type CountryTab = 'ALL' | 'FAV' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
-type SortMode = 'relevance' | 'players' | 'slots'
+type SortMode = 'random' | 'players' | 'slots'
 type SettingsTab = 'filters' | 'performance'
 type HideBotsMode = 'off' | 'fake_only' | 'fake_and_possible'
 
@@ -74,7 +64,7 @@ interface MonitorSettings {
 }
 
 const DEFAULT_SETTINGS: MonitorSettings = {
-  sortBy: 'relevance',
+  sortBy: 'random',
   hideEmpty: false,
   hideFull: false,
   hideBotsMode: 'off',
@@ -93,7 +83,7 @@ const COUNTRY_TABS: readonly GlassTabOption<CountryTab>[] = [
 ]
 
 const SORT_TABS: readonly GlassTabOption<SortMode>[] = [
-  { value: 'relevance', label: 'По совпадению' },
+  { value: 'random', label: '🎲 Случайно' },
   { value: 'players', label: 'По онлайну' },
   { value: 'slots', label: 'По слотам' },
 ]
@@ -129,18 +119,14 @@ const POPULAR_CHIPS = [
   { label: 'DeathRun', query: 'deathrun' },
 ]
 
-interface ReviewEntry {
-  nick: string
-  vote: number
-  text: string
-  createdAt: string
-}
-
 function loadSettings(): MonitorSettings {
   try {
     const raw = localStorage.getItem('cs_monitor_settings_v2')
     if (!raw) return DEFAULT_SETTINGS
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
+    const parsed = JSON.parse(raw)
+    const merged = { ...DEFAULT_SETTINGS, ...parsed }
+    if ((merged.sortBy as string) === 'relevance') merged.sortBy = 'random'
+    return merged
   } catch {
     return DEFAULT_SETTINGS
   }
@@ -357,11 +343,11 @@ interface InspectorContentProps {
   srv: ServerItem
   matchedTags: Set<string>
   matchedPlayers: Set<string>
+  similarServers: ServerItem[]
   isFav: boolean
-  counts: { plus: number; minus: number }
   reduceMotion: boolean
   onToggleFav: (ip: string) => void
-  onOpenReviews: (srv: ServerItem) => void
+  onSelectSimilar: (ip: string) => void
   onOpenEmbed: (srv: ServerItem) => void
   onRecordRecent: (srv: ServerItem) => void
 }
@@ -370,11 +356,11 @@ function ServerInspectorContent({
   srv,
   matchedTags,
   matchedPlayers,
+  similarServers,
   isFav,
-  counts,
   reduceMotion,
   onToggleFav,
-  onOpenReviews,
+  onSelectSimilar,
   onOpenEmbed,
   onRecordRecent,
 }: InspectorContentProps) {
@@ -616,22 +602,31 @@ function ServerInspectorContent({
         )}
       </div>
 
-      {/* Reviews + Share + Admin Embed */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="css-glass-pill-group" role="group" aria-label="Отзывы и действия">
-          <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
-            👍 {counts.plus}
-          </button>
-          <span className="css-glass-pill-sep" aria-hidden="true" />
-          <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
-            👎 {counts.minus}
-          </button>
-          <span className="css-glass-pill-sep" aria-hidden="true" />
-          <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
-            Отзывы
-          </button>
+      {/* Similar Servers + Share + Admin Embed */}
+      {similarServers.length > 0 && (
+        <div className="rounded-2xl border border-white/10 bg-black/35 p-2.5">
+          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+            Похожие живые серверы
+          </div>
+          <div className="flex flex-col gap-1">
+            {similarServers.map((sim) => (
+              <button
+                key={sim.ip}
+                type="button"
+                onClick={() => onSelectSimilar(sim.ip)}
+                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] transition hover:bg-white/8"
+              >
+                <span className="truncate font-medium text-neutral-200">{sim.name}</span>
+                <span className="shrink-0 font-mono text-[10px] text-neutral-400">
+                  {sim.map} • <strong className="text-white">{sim.players}/{sim.max_players}</strong>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
+      )}
 
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="css-glass-pill-group">
           <button
             type="button"
@@ -703,21 +698,11 @@ export default function App() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [pulseOpen, setPulseOpen] = useState(false)
   const [watchlistOpen, setWatchlistOpen] = useState(false)
+  const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
 
   const toolbarRef = useRef<HTMLElement | null>(null)
   const chipsRef = useRef<HTMLDivElement | null>(null)
-
-  // Reviews modal state
-  const [modalServer, setModalServer] = useState<ServerItem | null>(null)
-  const [reviews, setReviews] = useState<ReviewEntry[]>([])
-  const [reviewsLoading, setReviewsLoading] = useState(false)
-  const [reviewCounts, setReviewCounts] = useState<Record<string, { plus: number; minus: number }>>({})
-  const [nick, setNick] = useState<string>(() => localStorage.getItem('cs_monitor_nick') || '')
-  const [vote, setVote] = useState<1 | -1>(1)
-  const [comment, setComment] = useState<string>('')
-  const [formMsg, setFormMsg] = useState<{ text: string; ok: boolean }>({ text: '', ok: false })
-  const [submitting, setSubmitting] = useState(false)
 
   const fetchServersBase = useCallback(async (showToastMsg = false) => {
     setRefreshing(true)
@@ -871,6 +856,14 @@ export default function App() {
   const queryRaw = deferredQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
 
+  const orderMap = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const s of servers) {
+      map.set(s.ip, hashSeedIp(sessionSeed, s.ip))
+    }
+    return map
+  }, [servers, sessionSeed])
+
   const totalOnline = useMemo(
     () => servers.reduce((sum, s) => sum + (Number(s.players) || 0), 0),
     [servers],
@@ -900,21 +893,26 @@ export default function App() {
       .filter((item) => item.score > 0)
 
     scored.sort((a, b) => {
-      if (activePreset === 'night_rush' || settings.sortBy === 'players') {
+      if (activePreset === 'hot_pct') {
+        const pctA = a.srv.max_players > 0 ? a.srv.players / a.srv.max_players : 0
+        const pctB = b.srv.max_players > 0 ? b.srv.players / b.srv.max_players : 0
+        if (Math.abs(pctB - pctA) > 0.001) return pctB - pctA
+      } else if (activePreset === 'night_rush' || settings.sortBy === 'players') {
         if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players
       } else if (settings.sortBy === 'slots') {
         const freeA = Math.max(0, (a.srv.max_players || 0) - a.srv.players)
         const freeB = Math.max(0, (b.srv.max_players || 0) - b.srv.players)
         if (freeB !== freeA) return freeB - freeA
       } else {
-        if (b.score !== a.score) return b.score - a.score
+        if (tokens.length > 0 && b.score !== a.score) return b.score - a.score
+        const tierDiff = getServerTier(a.srv) - getServerTier(b.srv)
+        if (tierDiff !== 0) return tierDiff
       }
-      if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players
-      return (a.srv.rank || 9999) - (b.srv.rank || 9999)
+      return (orderMap.get(a.srv.ip) ?? 0) - (orderMap.get(b.srv.ip) ?? 0)
     })
 
     return scored
-  }, [servers, countryTab, favSet, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, orderMap, countryTab, favSet, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const spotlightServers = useMemo(() => matches.slice(0, 3), [matches])
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
@@ -927,6 +925,11 @@ export default function App() {
     if (!matches.length) return null
     return matches.find((m) => m.srv.ip === selectedIp) || matches[0]
   }, [matches, selectedIp])
+
+  const similarServers = useMemo(() => {
+    if (!selectedMatch) return []
+    return findSimilarServers(selectedMatch.srv, servers, orderMap, 3)
+  }, [selectedMatch, servers, orderMap])
 
   const handleSelectServer = useCallback((ip: string) => {
     setSelectedIp(ip)
@@ -972,7 +975,7 @@ export default function App() {
       }
 
       if (isEditableTarget(e.target)) return
-      if (settingsOpen || Boolean(modalServer) || mobileInspectorOpen) return
+      if (settingsOpen || mobileInspectorOpen || guideOpen || pulseOpen || watchlistOpen) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       if (e.key === '/') {
@@ -1028,7 +1031,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [visibleMatches, selectedMatch, settingsOpen, modalServer, mobileInspectorOpen])
+  }, [visibleMatches, selectedMatch, settingsOpen, mobileInspectorOpen, guideOpen, pulseOpen, watchlistOpen])
 
   const toggleChip = useCallback((chipQuery: string) => {
     setQuery((prev) => {
@@ -1052,129 +1055,6 @@ export default function App() {
       return next
     })
   }, [])
-
-  const hasFirestore = Boolean(FIREBASE_CONFIG.projectId.trim())
-  const firestoreBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId.trim())}/databases/(default)/documents`
-
-  const loadServerReviews = useCallback(async (ipPort: string) => {
-    if (!hasFirestore) return
-    setReviewsLoading(true)
-    try {
-      const cutoffIso = new Date(Date.now() - REVIEW_TTL_MS).toISOString()
-      const resp = await fetch(`${firestoreBase}:runQuery`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          structuredQuery: {
-            from: [{ collectionId: FIREBASE_CONFIG.collection || 'server_reviews' }],
-            where: {
-              compositeFilter: {
-                op: 'AND',
-                filters: [
-                  { fieldFilter: { field: { fieldPath: 'serverId' }, op: 'EQUAL', value: { stringValue: ipPort } } },
-                  { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: cutoffIso } } },
-                ],
-              },
-            },
-            orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
-            limit: 50,
-          },
-        }),
-      })
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      const rows = await resp.json()
-      const items: ReviewEntry[] = []
-      let plus = 0
-      let minus = 0
-      for (const row of rows) {
-        const f = row?.document?.fields
-        if (!f) continue
-        const createdAt = f.createdAt?.timestampValue || ''
-        const createdMs = Date.parse(createdAt)
-        if (Number.isNaN(createdMs) || createdMs < Date.now() - REVIEW_TTL_MS) continue
-        const v = Number(f.vote?.integerValue || 1)
-        if (v >= 0) plus += 1
-        else minus += 1
-        items.push({
-          nick: f.nick?.stringValue || 'Игрок',
-          vote: v,
-          text: f.text?.stringValue || '',
-          createdAt,
-        })
-      }
-      setReviews(items)
-      setReviewCounts((prev) => ({ ...prev, [ipPort]: { plus, minus } }))
-    } catch (err) {
-      console.error(err)
-      setFormMsg({ text: 'Не удалось загрузить отзывы. Проверьте настройки Firestore.', ok: false })
-    } finally {
-      setReviewsLoading(false)
-    }
-  }, [firestoreBase, hasFirestore])
-
-  const openReviews = useCallback((srv: ServerItem) => {
-    setModalServer(srv)
-    setFormMsg({ text: '', ok: false })
-    setComment('')
-    setVote(1)
-    setReviews([])
-    if (hasFirestore) {
-      void loadServerReviews(srv.ip)
-    }
-  }, [hasFirestore, loadServerReviews])
-
-  async function submitReview(e: FormEvent) {
-    e.preventDefault()
-    if (!modalServer || !hasFirestore) return
-
-    const lastVoteTs = Number(localStorage.getItem(`cs_voted_${modalServer.ip}`) || 0)
-    if (Date.now() - lastVoteTs < VOTE_COOLDOWN_MS) {
-      setFormMsg({ text: 'Можно оставлять только 1 отзыв на сервер раз в 24 часа.', ok: false })
-      return
-    }
-
-    const cleanNick = sanitizeUserText(nick, 20) || 'Игрок'
-    const cleanText = sanitizeUserText(comment, 120)
-    if (!cleanText) {
-      setFormMsg({ text: 'Введите текст отзыва.', ok: false })
-      return
-    }
-
-    localStorage.setItem('cs_monitor_nick', cleanNick === 'Игрок' ? '' : cleanNick)
-    setSubmitting(true)
-    setFormMsg({ text: '', ok: false })
-
-    const nowMs = Date.now()
-    const createdAt = new Date(nowMs).toISOString()
-    const expireAt = new Date(nowMs + REVIEW_TTL_MS).toISOString()
-
-    try {
-      const resp = await fetch(`${firestoreBase}/${encodeURIComponent(FIREBASE_CONFIG.collection || 'server_reviews')}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            serverId: { stringValue: modalServer.ip },
-            nick: { stringValue: cleanNick },
-            vote: { integerValue: String(vote) },
-            text: { stringValue: cleanText },
-            createdAt: { timestampValue: createdAt },
-            expireAt: { timestampValue: expireAt },
-          },
-        }),
-      })
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      localStorage.setItem(`cs_voted_${modalServer.ip}`, String(nowMs))
-      setComment('')
-      setFormMsg({ text: 'Отзыв добавлен на 48 часов!', ok: true })
-      await loadServerReviews(modalServer.ip)
-    } catch (err) {
-      console.error(err)
-      setFormMsg({ text: 'Ошибка отправки. Проверьте правила Firestore.', ok: false })
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   return (
     <div className={settings.reduceMotion ? 'reduce-motion' : ''}>
@@ -1200,6 +1080,18 @@ export default function App() {
                 <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
               </span>
               <div className="css-glass-pill-group">
+                <button
+                  type="button"
+                  className="css-glass-pill-item"
+                  title="Перемешать список серверов"
+                  onClick={() => {
+                    setSessionSeed(Math.floor(Math.random() * 0xffffffff))
+                    toast.success({ title: 'Список перемешан' })
+                  }}
+                >
+                  🎲 Микс
+                </button>
+                <span className="css-glass-pill-sep" aria-hidden="true" />
                 <button type="button" className="css-glass-pill-item" onClick={() => setPulseOpen(true)}>
                   📊 Пульс
                 </button>
@@ -1368,8 +1260,32 @@ export default function App() {
 
         {/* 3. Master-Detail Split-View */}
         {matches.length === 0 ? (
-          <div className="glass-toolbar rounded-3xl p-10 text-center text-sm text-neutral-400">
-            {loadError || 'По выбранным фильтрам серверы не найдены. Попробуйте сбросить поиск или фильтры.'}
+          <div className="glass-toolbar flex flex-col items-center gap-3 rounded-3xl p-10 text-center text-sm text-neutral-400">
+            <span>{loadError || 'По выбранным фильтрам серверы не найдены.'}</span>
+            {!loadError && (
+              <GlassButton
+                size="sm"
+                material="clear"
+                className="tactile-press border border-white/25 bg-white/10 text-xs text-white"
+                onClick={() => {
+                  setQuery('')
+                  setActivePreset(null)
+                  setCountryTab('ALL')
+                  setSettings((s) => ({
+                    ...s,
+                    hideEmpty: false,
+                    hideFull: false,
+                    hideBotsMode: 'off',
+                    minPlayers: 0,
+                  }))
+                  if (window.location.hash.startsWith('#preset=')) {
+                    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+                  }
+                }}
+              >
+                Сбросить фильтры и поиск
+              </GlassButton>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 items-start gap-4 min-[900px]:grid-cols-[1.45fr_1fr]">
@@ -1438,11 +1354,11 @@ export default function App() {
                   srv={selectedMatch.srv}
                   matchedTags={selectedMatch.matchedTags}
                   matchedPlayers={selectedMatch.matchedPlayers}
+                  similarServers={similarServers}
                   isFav={favSet.has(selectedMatch.srv.ip)}
-                  counts={reviewCounts[selectedMatch.srv.ip] || { plus: 0, minus: 0 }}
                   reduceMotion={settings.reduceMotion}
                   onToggleFav={toggleFavorite}
-                  onOpenReviews={openReviews}
+                  onSelectSimilar={handleSelectServer}
                   onOpenEmbed={setEmbedServer}
                   onRecordRecent={recordRecent}
                 />
@@ -1481,14 +1397,11 @@ export default function App() {
               srv={selectedMatch.srv}
               matchedTags={selectedMatch.matchedTags}
               matchedPlayers={selectedMatch.matchedPlayers}
+              similarServers={similarServers}
               isFav={favSet.has(selectedMatch.srv.ip)}
-              counts={reviewCounts[selectedMatch.srv.ip] || { plus: 0, minus: 0 }}
               reduceMotion={settings.reduceMotion}
               onToggleFav={toggleFavorite}
-              onOpenReviews={(s) => {
-                setMobileInspectorOpen(false)
-                openReviews(s)
-              }}
+              onSelectSimilar={handleSelectServer}
               onOpenEmbed={(s) => {
                 setMobileInspectorOpen(false)
                 setEmbedServer(s)
@@ -1591,7 +1504,7 @@ export default function App() {
                   onClick={() => {
                     setSettings((s) => ({
                       ...s,
-                      sortBy: 'relevance',
+                      sortBy: 'random',
                       hideEmpty: false,
                       hideFull: false,
                       hideBotsMode: 'off',
@@ -1638,125 +1551,6 @@ export default function App() {
 
           <GlassDialogFooter>
             <GlassDialogClose>Готово</GlassDialogClose>
-          </GlassDialogFooter>
-        </GlassDialogContent>
-      </GlassDialog>
-
-      {/* 48h Temporary Reviews Modal */}
-      <GlassDialog open={Boolean(modalServer)} onOpenChange={(open) => !open && setModalServer(null)}>
-        <GlassDialogContent className="max-w-md text-neutral-100">
-          <GlassDialogTitle>{modalServer?.name || 'Отзывы о сервере'}</GlassDialogTitle>
-          <GlassDialogDescription className="font-mono text-xs text-neutral-300">
-            {modalServer?.ip}
-          </GlassDialogDescription>
-
-          {!hasFirestore ? (
-            <div className="my-3 rounded-xl border border-white/10 bg-black/35 p-3 text-xs text-neutral-300">
-              Подключите БД в конфиге <code>FIREBASE_CONFIG</code> в начале <code>src/App.tsx</code>, чтобы включить
-              временные отзывы (на 48 часов).
-            </div>
-          ) : (
-            <>
-              <div className="my-3 flex max-h-52 flex-col gap-2 overflow-y-auto">
-                {reviewsLoading ? (
-                  <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-neutral-400">
-                    Загрузка отзывов...
-                  </div>
-                ) : reviews.length === 0 ? (
-                  <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-neutral-400">
-                    За последние 48 часов отзывов пока нет. Будьте первым!
-                  </div>
-                ) : (
-                  reviews.map((item, idx) => (
-                    <div
-                      key={`${item.createdAt}-${idx}`}
-                      className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs"
-                    >
-                      <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-400">
-                        <span className="font-bold text-white">
-                          {item.vote >= 0 ? '👍' : '👎'} {item.nick}
-                        </span>
-                        <span>{formatTimeHHMM(item.createdAt)}</span>
-                      </div>
-                      <div className="text-neutral-200">{item.text}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <form onSubmit={submitReview} className="flex flex-col gap-2.5 border-t border-white/10 pt-3">
-                <input
-                  type="text"
-                  maxLength={20}
-                  value={nick}
-                  onChange={(e) => setNick(e.target.value)}
-                  placeholder="Твой ник (необязательно)"
-                  className="w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-white/50"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <GlassButton
-                    type="button"
-                    size="sm"
-                    material="clear"
-                    className={`tactile-press ${vote === 1 ? 'border border-white/40 bg-white/15 text-white' : 'text-neutral-300'}`}
-                    onClick={() => setVote(1)}
-                  >
-                    👍 Плюс
-                  </GlassButton>
-                  <GlassButton
-                    type="button"
-                    size="sm"
-                    material="clear"
-                    className={`tactile-press ${vote === -1 ? 'border border-[#FF453A]/50 bg-[#FF453A]/15 text-[#FF453A]' : 'text-neutral-300'}`}
-                    onClick={() => setVote(-1)}
-                  >
-                    👎 Минус
-                  </GlassButton>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {REVIEW_QUICK_TAGS.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() =>
-                        setComment((prev) => {
-                          const cur = prev.trim()
-                          if (cur.includes(tag)) return cur
-                          const next = cur ? `${cur}, ${tag}` : tag
-                          return next.slice(0, 120)
-                        })
-                      }
-                      className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-neutral-300 hover:border-white/40 hover:text-white"
-                    >
-                      + {tag}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  maxLength={120}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Короткий отзыв (до 120 символов, удалится через 48 ч)..."
-                  className="min-h-[60px] w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-white/50"
-                />
-                {formMsg.text && (
-                  <div className={`text-xs ${formMsg.ok ? 'text-white' : 'text-[#FF453A]'}`}>{formMsg.text}</div>
-                )}
-                <GlassButton
-                  type="submit"
-                  size="sm"
-                  material="clear"
-                  disabled={submitting}
-                  className="tactile-press w-full justify-center border border-white/35 bg-white/12 font-semibold text-white"
-                >
-                  {submitting ? 'Отправка...' : 'Отправить отзыв'}
-                </GlassButton>
-              </form>
-            </>
-          )}
-
-          <GlassDialogFooter>
-            <GlassDialogClose>Закрыть</GlassDialogClose>
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>

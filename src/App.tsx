@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
 } from 'react'
 import {
   GlassBadge,
@@ -22,7 +23,7 @@ import {
   GlassTabs,
   type GlassTabOption,
 } from '@/components/liquid-glass'
-import { sweepPage } from '@/components/liquid-glass/glass-sweep'
+import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -772,8 +773,15 @@ export default function App() {
   const [modesOpen, setModesOpen] = useState(false)
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [isTurbo, setIsTurbo] = useState(false)
+  const [introPhase, setIntroPhase] = useState<'hero' | 'compact'>(() =>
+    window.matchMedia('(max-width: 820px), (max-height: 650px), (prefers-reduced-motion: reduce)').matches ||
+    window.location.hash.startsWith('#server=')
+      ? 'compact'
+      : 'hero',
+  )
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
+  const isSweepingRef = useRef(false)
 
   const toolbarRef = useRef<HTMLDivElement | null>(null)
 
@@ -784,6 +792,12 @@ export default function App() {
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
+
+  useEffect(() => {
+    if (introPhase === 'compact') return
+    const timer = window.setTimeout(() => setIntroPhase('compact'), 780)
+    return () => window.clearTimeout(timer)
+  }, [introPhase])
 
   const effectiveReduceMotion = settings.reduceMotion || isTurbo
 
@@ -1146,22 +1160,51 @@ export default function App() {
     toggleChip(mapName)
   }, [toggleChip])
 
-  const handleLuckyPick = useCallback(() => {
+  const handleRandomServer = useCallback((e: MouseEvent<HTMLElement>) => {
     const pool = matches.filter(({ srv }) => {
       const isFake = Boolean(srv.fake_bots || srv.bot_status === 'fake')
       return !isFake && srv.players > 0 && (srv.max_players === 0 || srv.players < srv.max_players)
     })
     const candidates = pool.length > 0 ? pool : matches
     if (!candidates.length) return
-    const pick = candidates[Math.floor(Math.random() * candidates.length)].srv
-    setSelectedIp(pick.ip)
-    if (activePage !== 'servers') setActivePage('servers')
-    if (window.innerWidth < 900) setMobileInspectorOpen(true)
-    toast.success({ title: '🎲 Подобран живой сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
-    window.requestAnimationFrame(() => {
-      document.querySelector(`.cmd-row[data-ip="${CSS.escape(pick.ip)}"]`)?.scrollIntoView({ block: 'center' })
+    const nonSame = candidates.filter((c) => c.srv.ip !== selectedIp)
+    const finalPool = nonSame.length > 0 ? nonSame : candidates
+    const pick = finalPool[Math.floor(Math.random() * finalPool.length)].srv
+
+    const applyPick = () => {
+      setIntroPhase('compact')
+      setSelectedIp(pick.ip)
+      if (activePage !== 'servers') setActivePage('servers')
+      if (window.innerWidth < 900) setMobileInspectorOpen(true)
+      toast.success({ title: '🎲 Случайный сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
+      window.requestAnimationFrame(() => {
+        document.querySelector(`.cmd-row[data-ip="${CSS.escape(pick.ip)}"]`)?.scrollIntoView({ block: 'center' })
+      })
+    }
+
+    if (effectiveReduceMotion || isSweepingRef.current) {
+      applyPick()
+      return
+    }
+
+    isSweepingRef.current = true
+    const started = sweepPage({
+      ...sweepFrom(e.currentTarget, 'center'),
+      colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
+      work: new Promise<void>((resolve) => window.setTimeout(resolve, 220)),
+      change: applyPick,
     })
-  }, [matches, activePage])
+    if (!started) {
+      isSweepingRef.current = false
+      applyPick()
+      return
+    }
+    window.setTimeout(() => {
+      isSweepingRef.current = false
+    }, 520)
+  }, [matches, activePage, selectedIp, effectiveReduceMotion])
+
+  const isHeroIntro = introPhase === 'hero' && activePage === 'servers' && !effectiveReduceMotion
 
   return (
     <div className={effectiveReduceMotion ? 'reduce-motion' : ''}>
@@ -1172,93 +1215,135 @@ export default function App() {
       <div className="bg-ambient" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-3 px-3 pt-3 pb-24 sm:px-5">
-        {/* 1. Compact Official GlassCard Toolbar */}
-        <GlassCard material="clear" className="rounded-3xl p-2.5 sm:p-3">
-          {/* Row 1: Brand + Native Instant Search + Mix + Lucky + Settings */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-                CS 1.6 <span className="text-neutral-300">Поиск</span>
-              </h1>
-              <span className="hidden rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1">
-                <GlassCounter value={matches.length} follow className="font-mono font-bold text-white" />
-                <span>/</span>
-                <GlassCounter value={servers.length} follow className="font-mono text-neutral-300" />
-                <span>•</span>
-                <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
-              </span>
+        {/* 1. Search-First Official GlassCard Toolbar (Hero Intro -> Smooth Lift) */}
+        <div
+          className={`transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+            isHeroIntro ? 'translate-y-[20vh] scale-[1.03]' : 'translate-y-0 scale-100'
+          }`}
+        >
+          <GlassCard material="clear" className="rounded-3xl p-3 sm:p-4">
+            {/* Top micro-bar: Brand + Counter + Mix + Settings */}
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
+                  CS 1.6 <span className="text-neutral-300">Поиск</span>
+                </h1>
+                <span className="hidden rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1">
+                  <GlassCounter value={matches.length} follow className="font-mono font-bold text-white" />
+                  <span>/</span>
+                  <GlassCounter value={servers.length} follow className="font-mono text-neutral-300" />
+                  <span>•</span>
+                  <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  className="shrink-0 text-white"
+                  onClick={() => {
+                    setIntroPhase('compact')
+                    setSessionSeed(Math.floor(Math.random() * 0xffffffff))
+                    if (activePage !== 'servers') setActivePage('servers')
+                    toast.success({ title: 'Список перемешан' })
+                  }}
+                  title="Перемешать порядок серверов"
+                >
+                  🎲 Микс
+                </GlassButton>
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  className={`shrink-0 ${
+                    settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
+                      ? 'border border-white/40 bg-white/15 text-white'
+                      : 'text-neutral-200'
+                  }`}
+                  onClick={() => setSettingsOpen(true)}
+                  title="Настройки, страна и фильтры"
+                >
+                  ⚙
+                </GlassButton>
+              </div>
             </div>
 
-            <div className="flex w-full items-center gap-1.5 lg:w-auto lg:min-w-[360px] lg:flex-1 lg:max-w-[540px]">
+            {/* Hero Search Centerpiece + Random Server Action */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div
                 ref={toolbarRef}
                 data-glass-host=""
-                className="relative flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-sm text-white"
+                className="relative flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.08] px-4 text-sm text-white shadow-[0_0_24px_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] focus-within:border-white/55 focus-within:shadow-[0_0_28px_rgba(255,255,255,0.14)]"
               >
                 {!effectiveReduceMotion && (
                   <GlassLayer material="clear" tint={0.74} blur={3.5} swell={false} droplet="none" />
                 )}
-                <span className="relative z-10 flex shrink-0 items-center text-neutral-400">
+                <span className="relative z-10 flex shrink-0 items-center text-neutral-300">
                   <SearchIcon />
                 </span>
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => {
+                    setIntroPhase('compact')
                     setQuery(e.target.value)
                     if (activePage !== 'servers') setActivePage('servers')
                   }}
-                  placeholder="Поиск ( / ): паблик, @ник, de_dust2, IP..."
-                  className="relative z-10 h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:font-normal placeholder:text-neutral-500"
+                  placeholder="Впиши режим, карту, IP или @ник_друга..."
+                  className="relative z-10 h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:font-normal placeholder:text-neutral-400"
                 />
                 {query && (
                   <button
                     type="button"
                     aria-label="Очистить"
                     onClick={() => setQuery('')}
-                    className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/12 text-xs text-neutral-300 hover:bg-white/25 hover:text-white"
+                    className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs text-neutral-200 hover:bg-white/30 hover:text-white"
                   >
                     ×
                   </button>
                 )}
               </div>
+
               <GlassButton
-                size="sm"
+                size="lg"
                 material="clear"
-                className="shrink-0 text-white"
-                onClick={() => {
-                  setSessionSeed(Math.floor(Math.random() * 0xffffffff))
-                  if (activePage !== 'servers') setActivePage('servers')
-                  toast.success({ title: 'Список перемешан' })
-                }}
-                title="Перемешать список серверов"
+                className="shrink-0 justify-center border border-white/35 bg-white/14 font-semibold text-white shadow-[0_0_20px_rgba(255,255,255,0.08)]"
+                onClick={handleRandomServer}
+                title="Анимация и случайный живой сервер"
               >
-                🎲 Микс
-              </GlassButton>
-              <GlassButton
-                size="sm"
-                material="clear"
-                className="shrink-0 text-white"
-                onClick={handleLuckyPick}
-                title="Выбрать случайный живой сервер"
-              >
-                🎯 Везёт
-              </GlassButton>
-              <GlassButton
-                size="sm"
-                material="clear"
-                className={`shrink-0 ${
-                  settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
-                    ? 'border border-white/40 bg-white/15 text-white'
-                    : 'text-neutral-200'
-                }`}
-                onClick={() => setSettingsOpen(true)}
-                title="Настройки, страна и фильтры"
-              >
-                ⚙
+                🎲 Случайный сервер
               </GlassButton>
             </div>
-          </div>
+
+            {/* Search Hint Examples */}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-neutral-400">
+              <span>Попробуй:</span>
+              {[
+                { label: '@ник_друга', val: '@', focusOnly: true },
+                { label: 'de_dust2', val: 'de_dust2', focusOnly: false },
+                { label: 'паблик', val: 'паблик', focusOnly: false },
+                { label: 'ксдм', val: 'csdm', focusOnly: false },
+                { label: '27015', val: '27015', focusOnly: false },
+              ].map((hint) => (
+                <button
+                  key={hint.label}
+                  type="button"
+                  onClick={() => {
+                    setIntroPhase('compact')
+                    if (activePage !== 'servers') setActivePage('servers')
+                    if (hint.focusOnly) {
+                      setQuery('@')
+                      toolbarRef.current?.querySelector('input')?.focus()
+                    } else {
+                      toggleChip(hint.val)
+                    }
+                  }}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-300 transition hover:border-white/30 hover:text-white"
+                >
+                  {hint.label}
+                </button>
+              ))}
+            </div>
 
           {/* Row 2: Open Presets Strip + Official GlassPopover for Modes */}
           {activePage === 'servers' && (
@@ -1361,6 +1446,13 @@ export default function App() {
             </div>
           )}
         </GlassCard>
+        </div>
+
+        <div
+          className={`flex flex-col gap-3 transition-[transform,opacity] duration-500 ease-out ${
+            isHeroIntro ? 'pointer-events-none translate-y-6 opacity-0' : 'translate-y-0 opacity-100'
+          }`}
+        >
 
         {activePage === 'pulse' ? (
           <PulseView
@@ -1397,32 +1489,37 @@ export default function App() {
         ) : (
           <>
 
-        {/* Active click-filter bar (shows only when country or query filter is active) */}
-        {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
-          <div className="flex flex-wrap items-center gap-2 px-1 text-[11px]">
-            <span className="text-neutral-500">Активно:</span>
-            {countryTab !== 'ALL' && countryTab !== 'FAV' && (
-              <button
-                type="button"
-                onClick={() => setCountryTab('ALL')}
-                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
-              >
-                <span>Страна: {countryTab}</span>
-                <span className="text-neutral-400">×</span>
-              </button>
-            )}
-            {query.trim() && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
-              >
-                <span>Поиск: {query.trim()}</span>
-                <span className="text-neutral-400">×</span>
-              </button>
-            )}
-          </div>
-        ) : null}
+        {/* Honest Random Status + Active Click-Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 text-neutral-400">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/75" />
+            <span>Честный рандом · без купленных топов · перемешивается при каждом заходе</span>
+          </span>
+          {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {countryTab !== 'ALL' && countryTab !== 'FAV' && (
+                <button
+                  type="button"
+                  onClick={() => setCountryTab('ALL')}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+                >
+                  <span>Страна: {countryTab}</span>
+                  <span className="text-neutral-400">×</span>
+                </button>
+              )}
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+                >
+                  <span>Поиск: {query.trim()}</span>
+                  <span className="text-neutral-400">×</span>
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
 
         {/* 2. Master-Detail Split-View (immediately visible above the fold) */}
         {matches.length === 0 ? (
@@ -1551,6 +1648,7 @@ export default function App() {
         )}
           </>
         )}
+        </div>
 
         <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4 text-center text-xs text-neutral-500">
           {loadError ? (

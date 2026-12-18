@@ -7,18 +7,24 @@
   <style>
     :root {
       --bg: #121214;
-      --card: #1B1B1E;
-      --card-hover: #212126;
-      --border: #2C2C31;
+      --glass-bg: rgba(27, 27, 30, 0.62);
+      --glass-bg-hover: rgba(36, 36, 42, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.11);
+      --glass-specular: rgba(255, 255, 255, 0.16);
+      --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
       --accent: #B4F01E;
-      --accent-soft: rgba(180, 240, 30, 0.12);
+      --accent-soft: rgba(180, 240, 30, 0.14);
       --online: #32D74B;
       --offline: #FF453A;
       --text: #F2F2F5;
-      --text-muted: #8E8E98;
+      --text-muted: #9A9AA6;
       --mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
-      --radius: 14px;
+      --radius: 20px;
+      --z-bg: -1;
+      --z-card: 1;
+      --z-modal: 100;
+      --z-toast: 200;
     }
 
     * {
@@ -33,12 +39,44 @@
       font-family: var(--sans);
       line-height: 1.45;
       min-height: 100vh;
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Layout shell: transitions smoothly between start and active states */
+    /* Fixed ambient refraction backdrop (hairline grid + soft lime/green orbs) */
+    .bg-ambient {
+      position: fixed;
+      inset: 0;
+      z-index: var(--z-bg);
+      pointer-events: none;
+      transform: translateZ(0);
+      overflow: hidden;
+    }
+
+    .bg-ambient::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+      background-size: 40px 40px;
+      -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 35%, transparent 100%);
+      mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 35%, transparent 100%);
+    }
+
+    .bg-ambient::after {
+      content: '';
+      position: absolute;
+      inset: -15%;
+      background:
+        radial-gradient(520px circle at 24% 22%, rgba(180, 240, 30, 0.075), transparent 65%),
+        radial-gradient(580px circle at 78% 72%, rgba(50, 215, 75, 0.06), transparent 68%);
+    }
+
+    /* Layout shell */
     .app-shell {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
       padding: 20px 20px 44px;
       min-height: 100vh;
@@ -53,7 +91,7 @@
       width: 100%;
       margin-top: 18vh;
       margin-bottom: 24px;
-      transition: margin-top 0.34s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.28s ease;
+      transition: margin-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.28s ease;
     }
 
     .app-shell.is-active .search-stage {
@@ -62,7 +100,7 @@
     }
 
     .hero-title {
-      font-size: 2.15rem;
+      font-size: 2.2rem;
       font-weight: 800;
       letter-spacing: -0.03em;
       margin-bottom: 20px;
@@ -79,7 +117,7 @@
       margin-bottom: 12px;
     }
 
-    /* Search input */
+    /* Liquid Glass Search Pill */
     .search-wrap {
       width: 100%;
       max-width: 680px;
@@ -90,75 +128,92 @@
 
     .search-icon {
       position: absolute;
-      left: 18px;
+      left: 19px;
       color: var(--text-muted);
       display: flex;
       pointer-events: none;
+      z-index: 2;
       transition: color 0.18s ease;
     }
 
     .search-input {
       width: 100%;
-      background: var(--card);
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      backdrop-filter: blur(18px) saturate(155%);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--glass-border);
       border-radius: 999px;
-      padding: 15px 48px 15px 48px;
+      padding: 15px 50px 15px 50px;
       font-family: var(--sans);
       font-size: 1.04rem;
       outline: none;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.26);
-      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+      box-shadow: var(--glass-shadow);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
     }
 
     .search-input::placeholder {
-      color: #6B6B75;
+      color: #747480;
     }
 
     .search-input:focus {
-      border-color: rgba(180, 240, 30, 0.7);
-      box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 28px rgba(0, 0, 0, 0.32);
+      background: rgba(32, 32, 38, 0.75);
+      border-color: rgba(180, 240, 30, 0.65);
+      box-shadow: 0 0 0 3px var(--accent-soft), var(--glass-shadow);
     }
 
     .search-wrap:focus-within .search-icon {
       color: var(--accent);
     }
 
+    /* Spring droplet clear button */
     .search-clear {
       position: absolute;
-      right: 14px;
-      width: 28px;
-      height: 28px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
-      border: none;
-      background: #27272D;
-      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 10px rgba(0, 0, 0, 0.3);
+      color: var(--text);
       cursor: pointer;
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.55);
+      transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease;
     }
 
     .search-clear.visible {
-      display: flex;
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
     }
 
     .search-clear:hover {
-      background: #33333B;
-      color: var(--text);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
+      transform: scale(1.06);
     }
 
-    /* Suggestion chips */
+    .search-clear:active {
+      transform: scale(0.92);
+    }
+
+    /* Liquid Glass Suggestion Chips */
     .chips-wrap {
       width: 100%;
-      max-width: 760px;
+      max-width: 780px;
       margin-top: 14px;
+      padding-block: 4px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 8px;
     }
 
     .chips-label {
@@ -168,27 +223,36 @@
     }
 
     .chip {
-      background: var(--card);
-      color: #C7C7D1;
-      border: 1px solid var(--border);
+      background: rgba(27, 27, 30, 0.56);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      backdrop-filter: blur(12px) saturate(140%);
+      color: #D0D0DA;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.22);
       border-radius: 999px;
-      padding: 5px 12px;
+      padding: 6px 13px;
       font-size: 0.8rem;
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
     }
 
     .chip:hover {
-      border-color: #464650;
+      transform: translateY(-1px) scale(1.03);
+      border-color: rgba(255, 255, 255, 0.24);
       color: var(--text);
-      background: #232329;
+      background: rgba(42, 42, 48, 0.72);
+    }
+
+    .chip:active {
+      transform: scale(0.96);
     }
 
     .chip.is-active {
-      background: var(--accent-soft);
+      background: linear-gradient(180deg, rgba(180, 240, 30, 0.24), rgba(180, 240, 30, 0.1));
       color: var(--accent);
       border-color: rgba(180, 240, 30, 0.55);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 16px rgba(180, 240, 30, 0.12);
     }
 
     /* Results meta & grid */
@@ -208,13 +272,13 @@
     }
 
     .results-meta strong {
-      color: var(--text);
+      color: var(--accent);
     }
 
     .servers-grid {
       display: none;
       grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-      gap: 12px;
+      gap: 14px;
       align-items: stretch;
     }
 
@@ -222,22 +286,55 @@
       display: grid;
     }
 
+    /* Liquid Glass Server Card */
     .server-card {
-      background: var(--card);
-      border: 1px solid var(--border);
+      position: relative;
+      z-index: var(--z-card);
+      overflow: clip;
+      isolation: isolate;
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      backdrop-filter: blur(18px) saturate(155%);
+      border: 1px solid var(--glass-border);
       border-radius: var(--radius);
-      padding: 14px 16px;
+      box-shadow: var(--glass-shadow);
+      padding: 15px 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 11px;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .server-card.is-flipping {
       will-change: transform;
-      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    /* Pointer-tracking specular sheen */
+    .server-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.1), transparent 65%);
+      transition: opacity 0.22s ease;
+      z-index: 0;
+    }
+
+    .server-card.is-hovered::before {
+      opacity: 1;
     }
 
     .server-card:hover {
-      background: var(--card-hover);
-      border-color: #3A3A42;
+      background: var(--glass-bg-hover);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .server-card > * {
+      position: relative;
+      z-index: 1;
     }
 
     .card-top {
@@ -261,12 +358,12 @@
       flex-shrink: 0;
       margin-top: 6px;
       background: var(--online);
-      box-shadow: 0 0 6px rgba(50, 215, 75, 0.45);
+      box-shadow: 0 0 8px rgba(50, 215, 75, 0.55);
     }
 
     .status-dot.offline {
       background: var(--offline);
-      box-shadow: 0 0 6px rgba(255, 69, 58, 0.45);
+      box-shadow: 0 0 8px rgba(255, 69, 58, 0.55);
     }
 
     .server-name {
@@ -284,11 +381,12 @@
       font-family: var(--mono);
       font-size: 0.72rem;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: #121214;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: #D2D2DC;
       flex-shrink: 0;
     }
 
@@ -302,7 +400,7 @@
 
     .map-name {
       font-family: var(--mono);
-      color: #D2D2DC;
+      color: #D4D4DF;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -317,7 +415,8 @@
     .progress-track {
       grid-column: 1 / -1;
       height: 5px;
-      background: #121214;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 999px;
       overflow: hidden;
     }
@@ -337,9 +436,10 @@
     }
 
     .ip-box {
-      background: #121214;
-      border: 1px solid #26262C;
-      border-radius: 8px;
+      background: rgba(12, 12, 15, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
       padding: 6px 10px;
       font-family: var(--mono);
       font-size: 0.82rem;
@@ -353,7 +453,7 @@
 
     .source-hint {
       font-size: 0.7rem;
-      color: #6B6B75;
+      color: #7A7A85;
     }
 
     .tags-list {
@@ -365,18 +465,20 @@
     .tag-badge {
       font-size: 0.71rem;
       font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: #242429;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.06);
       color: var(--text-muted);
     }
 
     .tag-badge.matched {
       background: var(--accent-soft);
+      border-color: rgba(180, 240, 30, 0.4);
       color: var(--accent);
     }
 
-    /* Reviews compact bar inside card */
+    /* Glass Review Pills (layered gradients inside card, no nested backdrop-filter) */
     .reviews-bar {
       display: flex;
       align-items: center;
@@ -385,38 +487,44 @@
     }
 
     .rev-pill {
-      background: #151518;
-      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
       color: var(--text-muted);
-      border-radius: 8px;
-      padding: 4px 9px;
+      border-radius: 999px;
+      padding: 4px 10px;
       font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      transition: border-color 0.15s ease, color 0.15s ease;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s ease, color 0.15s ease;
     }
 
     .rev-pill:hover {
-      border-color: #45454F;
+      transform: translateY(-1px) scale(1.03);
+      border-color: rgba(255, 255, 255, 0.22);
       color: var(--text);
     }
 
+    .rev-pill:active {
+      transform: scale(0.95);
+    }
+
     .rev-pill.plus {
-      color: #7EE08B;
+      color: #82E690;
     }
 
     .rev-pill.minus {
-      color: #F28B82;
+      color: #F48D84;
     }
 
     .rev-pill-open {
       margin-left: auto;
     }
 
-    /* Card action buttons */
+    /* Liquid Glass Action Buttons */
     .card-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -427,47 +535,68 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
       font-family: var(--sans);
       font-size: 0.82rem;
       font-weight: 600;
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: #25252B;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.25);
       color: var(--text);
       text-decoration: none;
       cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .btn:hover {
-      background: #2E2E36;
-      border-color: #3E3E48;
+      transform: translateY(-1px) scale(1.02);
+      border-color: rgba(255, 255, 255, 0.24);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+    }
+
+    .btn:active {
+      transform: scale(0.96);
     }
 
     .btn-accent {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #101112;
+      background: linear-gradient(180deg, rgba(196, 252, 56, 0.96), rgba(164, 224, 20, 0.92));
+      border-color: rgba(220, 255, 120, 0.65);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 18px rgba(180, 240, 30, 0.22);
+      color: #0E100A;
     }
 
     .btn-accent:hover {
-      background: #C1F73B;
-      border-color: #C1F73B;
+      background: linear-gradient(180deg, rgba(208, 255, 82, 0.98), rgba(180, 240, 30, 0.95));
+      border-color: rgba(235, 255, 165, 0.8);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 8px 22px rgba(180, 240, 30, 0.3);
+    }
+
+    .btn-arrow {
+      display: inline-block;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-accent:hover .btn-arrow {
+      transform: translateX(3px);
     }
 
     .btn-copied {
-      background: var(--online) !important;
-      border-color: var(--online) !important;
-      color: #08120B !important;
+      background: linear-gradient(180deg, rgba(66, 228, 92, 0.96), rgba(44, 198, 68, 0.92)) !important;
+      border-color: rgba(160, 255, 175, 0.6) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px rgba(50, 215, 75, 0.28) !important;
+      color: #071409 !important;
     }
 
     .empty-state {
       grid-column: 1 / -1;
       text-align: center;
       padding: 40px 20px;
-      background: var(--card);
-      border: 1px dashed var(--border);
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border: 1px dashed var(--glass-border);
       border-radius: var(--radius);
       color: var(--text-muted);
     }
@@ -478,7 +607,7 @@
       padding-top: 28px;
       text-align: center;
       font-size: 0.78rem;
-      color: #6E6E78;
+      color: #7A7A86;
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
@@ -489,7 +618,7 @@
     .footer-link {
       color: var(--text-muted);
       text-decoration: none;
-      border-bottom: 1px dashed #3F3F48;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.22);
     }
 
     .footer-link:hover {
@@ -497,34 +626,51 @@
       border-bottom-color: var(--accent);
     }
 
-    /* Modal for 48h reviews */
+    /* Liquid Glass Modal (mounted directly in body) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(8, 8, 10, 0.64);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 1000;
+      z-index: var(--z-modal);
     }
 
     .modal-backdrop.open {
       display: flex;
     }
 
+    @keyframes glassIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
     .modal {
       width: 100%;
       max-width: 460px;
       max-height: 88vh;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
+      background: rgba(24, 24, 28, 0.82);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
       padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       overflow-y: auto;
+      animation: glassIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .modal-header {
@@ -542,29 +688,30 @@
 
     .modal-sub {
       font-size: 0.78rem;
-      color: var(--text-muted);
+      color: var(--accent);
       font-family: var(--mono);
     }
 
     .modal-close {
-      background: #27272D;
-      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       color: var(--text-muted);
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
       cursor: pointer;
       flex-shrink: 0;
     }
 
     .modal-close:hover {
       color: var(--text);
+      background: rgba(255, 255, 255, 0.15);
     }
 
     .notice-box {
-      background: #141417;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      background: rgba(12, 12, 15, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
       padding: 10px 12px;
       font-size: 0.8rem;
       color: var(--text-muted);
@@ -574,22 +721,17 @@
       display: flex;
       flex-direction: column;
       gap: 9px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       padding-top: 12px;
-    }
-
-    .form-row {
-      display: flex;
-      gap: 8px;
     }
 
     .field-input, .field-textarea {
       width: 100%;
-      background: #121214;
+      background: rgba(12, 12, 15, 0.65);
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 9px 12px;
       font-family: var(--sans);
       font-size: 0.84rem;
       outline: none;
@@ -601,7 +743,7 @@
 
     .field-textarea {
       resize: vertical;
-      min-height: 60px;
+      min-height: 62px;
     }
 
     .vote-toggle {
@@ -611,10 +753,10 @@
     }
 
     .vote-btn {
-      padding: 7px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: #141417;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--text-muted);
       font-size: 0.82rem;
       font-weight: 600;
@@ -622,13 +764,13 @@
     }
 
     .vote-btn.active-plus {
-      background: rgba(50, 215, 75, 0.14);
+      background: rgba(50, 215, 75, 0.16);
       border-color: var(--online);
       color: var(--online);
     }
 
     .vote-btn.active-minus {
-      background: rgba(255, 69, 58, 0.14);
+      background: rgba(255, 69, 58, 0.16);
       border-color: var(--offline);
       color: var(--offline);
     }
@@ -642,9 +784,9 @@
     }
 
     .review-item {
-      background: #141417;
-      border: 1px solid #242429;
-      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
       padding: 8px 10px;
       font-size: 0.82rem;
     }
@@ -672,7 +814,34 @@
       color: var(--online);
     }
 
-    /* Steam Overlay (800x600) */
+    /* Floating Liquid Glass Toast */
+    .glass-toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px) scale(0.95);
+      opacity: 0;
+      pointer-events: none;
+      z-index: var(--z-toast);
+      background: rgba(26, 26, 30, 0.84);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(180, 240, 30, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 999px;
+      transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .glass-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    /* Steam Overlay (800x600) optimization */
     @media (max-width: 840px) {
       .app-shell {
         padding: 12px 12px 24px;
@@ -688,7 +857,7 @@
       }
 
       .search-input {
-        padding: 12px 42px 12px 42px;
+        padding: 12px 44px 12px 44px;
         font-size: 0.96rem;
       }
 
@@ -700,6 +869,9 @@
       .server-card {
         padding: 12px;
         gap: 9px;
+        background: rgba(27, 27, 30, 0.84);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
       }
     }
 
@@ -708,9 +880,18 @@
         grid-template-columns: 1fr;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
+  <div class="bg-ambient" aria-hidden="true"></div>
+
   <div class="app-shell" id="appShell">
     <section class="search-stage" aria-label="Поиск серверов">
       <h1 class="hero-title">CS 1.6 <span>Поиск</span></h1>
@@ -760,7 +941,7 @@
     </footer>
   </div>
 
-  <!-- Modal for 48h temporary reviews -->
+  <!-- Modal for 48h temporary reviews (mounted in body) -->
   <div class="modal-backdrop" id="reviewModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalServerName">
     <div class="modal">
       <div class="modal-header">
@@ -778,9 +959,7 @@
       <div class="reviews-list" id="reviewsList"></div>
 
       <form class="review-form" id="reviewForm">
-        <div class="form-row">
-          <input type="text" id="nickInput" class="field-input" maxlength="20" placeholder="Твой ник (необязательно)">
-        </div>
+        <input type="text" id="nickInput" class="field-input" maxlength="20" placeholder="Твой ник (необязательно)">
         <div class="vote-toggle">
           <button type="button" class="vote-btn active-plus" id="votePlusBtn">👍 Плюс</button>
           <button type="button" class="vote-btn" id="voteMinusBtn">👎 Минус</button>
@@ -791,6 +970,8 @@
       </form>
     </div>
   </div>
+
+  <div class="glass-toast" id="glassToast" role="status" aria-live="polite"></div>
 
   <script>
     // =========================================================================
@@ -808,6 +989,8 @@
 
       const REVIEW_TTL_MS = 48 * 3600 * 1000;
       const VOTE_COOLDOWN_MS = 24 * 3600 * 1000;
+      const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const CAN_HOVER = window.matchMedia('(hover: hover)').matches;
 
       const HOMOGLYPH_MAP = {
         a: 'а', e: 'е', o: 'о', p: 'р',
@@ -873,6 +1056,7 @@
       const resultsCount = document.getElementById('resultsCount');
       const gridEl = document.getElementById('serversGrid');
       const footerStatus = document.getElementById('footerStatus');
+      const glassToast = document.getElementById('glassToast');
 
       // Modal elements
       const modalBackdrop = document.getElementById('reviewModalBackdrop');
@@ -891,10 +1075,20 @@
 
       let serversData = [];
       const cardsMap = new Map();
-      const reviewStatsCache = new Map(); // ip -> { plus, minus, loaded }
+      const reviewStatsCache = new Map();
       let flipRaf = 0;
+      let toastTimer = 0;
       let activeModalServer = null;
       let selectedVote = 1;
+
+      function showToast(message) {
+        if (toastTimer) clearTimeout(toastTimer);
+        glassToast.textContent = message;
+        glassToast.classList.add('show');
+        toastTimer = setTimeout(() => {
+          glassToast.classList.remove('show');
+        }, 2000);
+      }
 
       function escapeHtml(str) {
         return String(str)
@@ -945,6 +1139,7 @@
           if (btn._copyTimer) clearTimeout(btn._copyTimer);
           btn.textContent = 'Скопировано!';
           btn.classList.add('btn-copied');
+          showToast(`Скопировано: ${cmd}`);
           btn._copyTimer = setTimeout(() => {
             btn.textContent = 'Копировать';
             btn.classList.remove('btn-copied');
@@ -1007,7 +1202,7 @@
           </div>
 
           <div class="card-actions">
-            <a class="btn btn-accent" href="steam://connect/${encodeURIComponent(srv.ip)}">Подключиться</a>
+            <a class="btn btn-accent" href="steam://connect/${encodeURIComponent(srv.ip)}">Подключиться <span class="btn-arrow">→</span></a>
             <button type="button" class="btn copy-btn">Копировать</button>
           </div>
         `;
@@ -1019,6 +1214,57 @@
 
         cardsMap.set(srv.ip, card);
         return card;
+      }
+
+      // Delegated pointer-tracking specular sheen (throttled via rAF, cached rect)
+      if (CAN_HOVER && !REDUCED_MOTION) {
+        let hoveredCard = null;
+        let cachedRect = null;
+        let sheenRaf = 0;
+        let pendingX = 0;
+        let pendingY = 0;
+
+        gridEl.addEventListener('pointerover', (e) => {
+          const card = e.target.closest('.server-card');
+          if (!card || card === hoveredCard) return;
+          if (hoveredCard) hoveredCard.classList.remove('is-hovered');
+          hoveredCard = card;
+          cachedRect = card.getBoundingClientRect();
+          card.classList.add('is-hovered');
+        });
+
+        gridEl.addEventListener('pointermove', (e) => {
+          const card = e.target.closest('.server-card');
+          if (!card) return;
+          if (card !== hoveredCard || !cachedRect) {
+            hoveredCard = card;
+            cachedRect = card.getBoundingClientRect();
+            card.classList.add('is-hovered');
+          }
+          pendingX = e.clientX - cachedRect.left;
+          pendingY = e.clientY - cachedRect.top;
+          if (!sheenRaf) {
+            sheenRaf = requestAnimationFrame(() => {
+              if (hoveredCard) {
+                hoveredCard.style.setProperty('--mx', `${pendingX}px`);
+                hoveredCard.style.setProperty('--my', `${pendingY}px`);
+              }
+              sheenRaf = 0;
+            });
+          }
+        });
+
+        gridEl.addEventListener('pointerleave', () => {
+          if (hoveredCard) {
+            hoveredCard.classList.remove('is-hovered');
+            hoveredCard = null;
+            cachedRect = null;
+          }
+        });
+
+        window.addEventListener('scroll', () => {
+          cachedRect = null;
+        }, { passive: true });
       }
 
       function resolveMatchingTags(tokenRaw, tokenNorm) {
@@ -1143,6 +1389,7 @@
         const firstRects = new Map();
         for (const el of gridEl.children) {
           if (el.dataset && el.dataset.ip) {
+            el.classList.remove('is-hovered', 'is-flipping');
             el.style.transition = 'none';
             el.style.transform = '';
             firstRects.set(el.dataset.ip, el.getBoundingClientRect());
@@ -1173,7 +1420,10 @@
         gridEl.innerHTML = '';
         gridEl.appendChild(frag);
 
+        if (REDUCED_MOTION) return;
+
         // 3. INVERT
+        const movedCards = [];
         for (const card of visibleCards) {
           const first = firstRects.get(card.dataset.ip);
           if (!first) continue;
@@ -1181,16 +1431,28 @@
           const dx = first.left - last.left;
           const dy = first.top - last.top;
           if (dx !== 0 || dy !== 0) {
+            card.classList.add('is-flipping');
             card.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+            movedCards.push(card);
           }
         }
+
+        if (!movedCards.length) return;
 
         // 4. PLAY
         void gridEl.offsetHeight;
         flipRaf = requestAnimationFrame(() => {
-          for (const card of visibleCards) {
+          for (const card of movedCards) {
             card.style.transition = 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease';
             card.style.transform = 'translate3d(0, 0, 0)';
+            card.addEventListener('transitionend', function onEnd(ev) {
+              if (ev.propertyName === 'transform') {
+                card.classList.remove('is-flipping');
+                card.style.transition = '';
+                card.style.transform = '';
+                card.removeEventListener('transitionend', onEnd);
+              }
+            });
           }
         });
       }

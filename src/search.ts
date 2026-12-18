@@ -90,8 +90,8 @@ function resolveMatchingTags(tokenRaw: string, tokenNorm: string): Set<string> {
     }
     for (const syn of syns) {
       if (
-        (tokenRaw.length >= 2 && (syn.raw === tokenRaw || (tokenRaw.length >= 3 && syn.raw.includes(tokenRaw)))) ||
-        (tokenNorm.length >= 2 && (syn.norm === tokenNorm || (tokenNorm.length >= 3 && syn.norm.includes(tokenNorm))))
+        (tokenRaw.length >= 2 && syn.raw === tokenRaw) ||
+        (tokenNorm.length >= 2 && syn.norm === tokenNorm)
       ) {
         matched.add(tag)
         break
@@ -119,6 +119,18 @@ export function scoreServer(
   const matchedTags = new Set<string>()
   const matchedPlayers = new Set<string>()
 
+  if (queryRaw.length >= 2 && !queryRaw.startsWith('@')) {
+    if (ipRaw.includes(queryRaw)) totalScore += 25
+    if (mapRaw.includes(queryRaw)) totalScore += 18
+    if (nameRaw.includes(queryRaw)) totalScore += 20
+    for (const pl of playersList) {
+      if (pl.name.toLowerCase().includes(queryRaw)) {
+        totalScore += 24
+        matchedPlayers.add(pl.name)
+      }
+    }
+  }
+
   for (const [tag, syns] of Object.entries(NORMALIZED_SYNONYMS)) {
     if (!tags.includes(tag)) continue
     for (const syn of syns) {
@@ -139,8 +151,8 @@ export function scoreServer(
     if (isPlayerPrefix) {
       for (const pl of playersList) {
         const pLow = pl.name.toLowerCase()
-        if (pLow.includes(cleanToken) || normalizeText(pLow).includes(tokenNorm)) {
-          totalScore += 12
+        if (pLow.includes(cleanToken)) {
+          totalScore += 16
           matchedPlayers.add(pl.name)
           tokenHit = true
         }
@@ -150,22 +162,25 @@ export function scoreServer(
     }
 
     if (ipRaw.includes(token)) {
-      totalScore += 10
+      totalScore += 12
       tokenHit = true
     }
     if (mapRaw.includes(token)) {
-      totalScore += 5
+      totalScore += 8
       tokenHit = true
     }
-    if (nameRaw.includes(token) || nameNorm.includes(tokenNorm)) {
-      totalScore += 4
+    if (nameRaw.includes(token)) {
+      totalScore += 10
+      tokenHit = true
+    } else if (nameNorm.includes(tokenNorm)) {
+      totalScore += 3
       tokenHit = true
     }
 
     for (const pl of playersList) {
       const pLow = pl.name.toLowerCase()
-      if (pLow.includes(token) || normalizeText(pLow).includes(tokenNorm)) {
-        totalScore += 3
+      if (pLow.includes(token)) {
+        totalScore += 10
         matchedPlayers.add(pl.name)
         tokenHit = true
       }
@@ -181,6 +196,10 @@ export function scoreServer(
     }
 
     if (tokenHit) matchedTokens += 1
+  }
+
+  if (tokens.length > 0 && matchedTokens < tokens.length) {
+    return { score: 0, matchedTags: new Set<string>(), matchedPlayers: new Set<string>() }
   }
 
   if (matchedTokens === tokens.length && tokens.length > 1) {

@@ -18,7 +18,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Ambient refraction backdrop: 40px hairline grid + soft lime/green orbs for WebGL2 glass */
+/* Ambient refraction backdrop: 40px hairline grid + soft lime/green orbs */
 .bg-ambient {
   position: fixed;
   inset: 0;
@@ -63,21 +63,98 @@ body {
   box-shadow: 0 0 10px rgba(180, 240, 30, 0.6);
 }
 
-/* Layout & paint isolation for offscreen cards */
-.card-perf-shell {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 260px;
-  contain: layout style paint;
-}
-
-/* Zero-GC CSS Liquid Glass Card */
-.perf-css-card {
-  background: linear-gradient(180deg, rgba(32, 32, 38, 0.78), rgba(22, 22, 26, 0.82));
+/* Top glass toolbar */
+.glass-toolbar {
+  background: rgba(18, 18, 22, 0.76);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
   border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* Zero-rAF CSS Glass Badge with compositor shimmer */
+/* Horizontal chips scroll with edge fade mask */
+.chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 14px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}
+
+.chips-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Spotlight mini-cards */
+.spotlight-card {
+  background: linear-gradient(180deg, rgba(34, 34, 40, 0.76), rgba(22, 22, 26, 0.84));
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: transform 0.24s var(--spring-snappy), border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.spotlight-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(180, 240, 30, 0.42);
+}
+
+.spotlight-card.is-selected {
+  border-color: rgba(180, 240, 30, 0.65);
+  box-shadow: 0 0 0 1px rgba(180, 240, 30, 0.25), 0 10px 26px rgba(180, 240, 30, 0.1);
+}
+
+/* High-density Command Table rows (zero WebGL2, zero layout shift) */
+.cmd-list-wrap {
+  background: rgba(20, 20, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  contain: layout paint style;
+}
+
+.cmd-row {
+  height: 48px;
+  contain: strict;
+  display: grid;
+  grid-template-columns: 14px 36px 1fr minmax(72px, 120px) 62px 28px;
+  gap: 10px;
+  align-items: center;
+  padding: 0 14px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.015);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.cmd-row:hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.cmd-row.is-active {
+  background: rgba(180, 240, 30, 0.09);
+  box-shadow: inset 3px 0 0 #B4F01E;
+}
+
+/* Sticky Inspector Panel */
+.inspector-pane {
+  position: sticky;
+  top: 14px;
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(180deg, rgba(28, 28, 34, 0.8), rgba(18, 18, 22, 0.88));
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Zero-rAF CSS Glass Badge */
 .css-glass-badge {
   position: relative;
   overflow: hidden;
@@ -110,7 +187,7 @@ body {
   }
 }
 
-/* Lightweight CSS Liquid Glass buttons & pill groups inside cards */
+/* Lightweight CSS Liquid Glass buttons & pill groups */
 .css-glass-pill-group {
   display: inline-flex;
   align-items: center;
@@ -122,7 +199,7 @@ body {
 }
 
 .css-glass-pill-item {
-  padding: 4px 10px;
+  padding: 5px 11px;
   font-size: 11px;
   font-weight: 600;
   color: #d4d4dc;
@@ -153,10 +230,10 @@ body {
   justify-content: center;
   gap: 6px;
   width: 100%;
-  height: 34px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 14px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.13);
@@ -184,7 +261,7 @@ body {
 .css-glass-btn-accent {
   background: linear-gradient(180deg, rgba(196, 252, 56, 0.96), rgba(164, 224, 20, 0.92));
   border-color: rgba(220, 255, 120, 0.65);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 5px 16px rgba(180, 240, 30, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 5px 16px rgba(180, 240, 30, 0.22);
   color: #0e100a;
 }
 
@@ -228,7 +305,6 @@ body {
   }
 }
 
-/* Bouncy press squish on interactive controls */
 .tactile-press {
   transition: transform 0.32s var(--spring-snappy);
 }
@@ -238,76 +314,21 @@ body {
   transition-duration: 0.09s;
 }
 
-/* Safe 3D tilt + radial glare inside card */
-.card-tilt-stage {
-  perspective: 900px;
-}
-
-.card-tilt-content {
-  position: relative;
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0);
-  transition: transform 0.28s var(--spring-smooth);
-}
-
-.card-tilt-stage.is-tilting .card-tilt-content {
-  transition: transform 0.06s linear;
-}
-
-.card-tilt-glare {
-  pointer-events: none;
-  position: absolute;
-  inset: -16px;
-  border-radius: 22px;
-  z-index: 0;
-  opacity: var(--glare-o, 0);
-  background: radial-gradient(
-    360px circle at var(--mx, 50%) var(--my, 30%),
-    rgba(255, 255, 255, 0.12),
-    rgba(180, 240, 30, 0.05) 35%,
-    transparent 65%
-  );
-  transition: opacity 0.22s ease;
-}
-
-/* Pure compositor entrance (no filter: blur() to avoid GPU frame drops) */
-@keyframes card-glass-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.98);
+/* Steam Overlay 800x600 optimizations */
+@media (max-width: 900px), (max-height: 650px) {
+  .glass-toolbar,
+  .spotlight-card,
+  .inspector-pane {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(20, 20, 24, 0.94);
   }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+  .cmd-row {
+    grid-template-columns: 12px 32px 1fr 56px 26px;
+    gap: 8px;
+    padding: 0 10px;
   }
-}
-
-.card-enter {
-  animation: card-glass-in 0.32s var(--spring-smooth) var(--enter-delay, 0ms) both;
-}
-
-/* Smooth CSS Grid Accordion for card "Info" dropdown */
-.info-accordion {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 0.26s var(--spring-smooth), opacity 0.2s ease;
-}
-
-.info-accordion[data-open="true"] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.info-accordion-inner {
-  overflow: hidden;
-  min-height: 0;
-}
-
-@media (max-width: 840px), (max-height: 620px) {
-  .card-tilt-content {
-    transform: none !important;
-  }
-  .card-tilt-glare {
+  .cmd-row-map {
     display: none;
   }
 }
@@ -320,14 +341,13 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card-enter,
   .lg-ripple,
   .css-glass-badge::after {
     animation: none !important;
   }
-  .card-tilt-content,
   .tactile-press,
-  .css-glass-btn {
+  .css-glass-btn,
+  .spotlight-card {
     transition: none !important;
     transform: none !important;
   }

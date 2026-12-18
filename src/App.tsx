@@ -4,15 +4,13 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
   type MouseEvent,
-  type ReactNode,
 } from 'react'
 import {
   GlassButton,
-  GlassCard,
   GlassCounter,
   GlassStyles,
   GlassSwap,
@@ -37,7 +35,6 @@ import { sanitizeUserText, scoreServer, type ServerItem } from './search'
 // =============================================================================
 // КОНФИГ ВРЕМЕННЫХ ОТЗЫВОВ (Firebase Firestore REST API, без регистрации)
 // Вставьте Project ID из Firebase Console -> Project settings.
-// Если оставить projectId пустым, сайт работает полностью, а отзывы покажут подсказку.
 // =============================================================================
 const FIREBASE_CONFIG = {
   projectId: '',
@@ -46,7 +43,7 @@ const FIREBASE_CONFIG = {
 
 const REVIEW_TTL_MS = 48 * 3600 * 1000
 const VOTE_COOLDOWN_MS = 24 * 3600 * 1000
-const PAGE_BATCH_SIZE = 24
+const PAGE_BATCH_SIZE = 30
 
 type CountryTab = 'ALL' | 'FAV' | 'RU' | 'UA' | 'BY' | 'KZ' | 'ASIA'
 type SortMode = 'relevance' | 'players' | 'slots'
@@ -57,8 +54,6 @@ interface MonitorSettings {
   hideEmpty: boolean
   hideFull: boolean
   minPlayers: number
-  lightCards: boolean
-  tiltEnabled: boolean
   reduceMotion: boolean
 }
 
@@ -67,8 +62,6 @@ const DEFAULT_SETTINGS: MonitorSettings = {
   hideEmpty: false,
   hideFull: false,
   minPlayers: 0,
-  lightCards: true,
-  tiltEnabled: true,
   reduceMotion: false,
 }
 
@@ -90,7 +83,7 @@ const SORT_TABS: readonly GlassTabOption<SortMode>[] = [
 
 const SETTINGS_TABS: readonly GlassTabOption<SettingsTab>[] = [
   { value: 'filters', label: 'Фильтры и сортировка' },
-  { value: 'performance', label: 'Вид и производительность' },
+  { value: 'performance', label: 'Интерфейс' },
 ]
 
 const POPULAR_CHIPS = [
@@ -178,6 +171,18 @@ function matchesCountryTab(country: string, tab: CountryTab, ip: string, favSet:
   return country === tab
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target.isContentEditable ||
+    Boolean(target.closest('[contenteditable="true"], [role="textbox"], [role="combobox"]'))
+  )
+}
+
 function SearchIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -187,63 +192,97 @@ function SearchIcon() {
   )
 }
 
-interface CardShellProps {
-  lightCards: boolean
-  style?: CSSProperties
-  className: string
-  children: ReactNode
+interface CommandRowProps {
+  srv: ServerItem
+  isSelected: boolean
+  isFav: boolean
+  onSelect: (ip: string) => void
+  onToggleFav: (ip: string) => void
 }
 
-function CardShell({ lightCards, style, className, children }: CardShellProps) {
-  if (lightCards) {
-    return (
-      <article style={style} className={`card-perf-shell perf-css-card ${className}`}>
-        {children}
-      </article>
-    )
-  }
+const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, onToggleFav }: CommandRowProps) {
+  const isOnline = (srv.max_players || 0) > 0
   return (
-    <GlassCard material="clear" style={style} className={`card-perf-shell ${className}`}>
-      {children}
-    </GlassCard>
+    <div
+      role="button"
+      tabIndex={0}
+      data-ip={srv.ip}
+      onClick={() => onSelect(srv.ip)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onSelect(srv.ip)
+        }
+      }}
+      className={`cmd-row ${isSelected ? 'is-active' : ''}`}
+    >
+      <span
+        className={`h-2.5 w-2.5 rounded-full ${
+          isOnline
+            ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.55)]'
+            : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.55)]'
+        }`}
+      />
+      <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-neutral-300">
+        {srv.country || 'RU'}
+      </span>
+      <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
+        {srv.name}
+      </span>
+      <span className="cmd-row-map truncate font-mono text-[11px] text-neutral-400" title={srv.map}>
+        {srv.map}
+      </span>
+      <span className="text-right font-mono text-xs font-bold text-white">
+        {srv.players}/{srv.max_players}
+      </span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onToggleFav(srv.ip)
+        }}
+        title={isFav ? 'Убрать из избранного' : 'В избранное'}
+        className={`tactile-press text-center text-sm ${
+          isFav ? 'text-[#B4F01E]' : 'text-neutral-500 hover:text-neutral-200'
+        }`}
+      >
+        {isFav ? '★' : '☆'}
+      </button>
+    </div>
   )
-}
+})
 
-interface ServerCardProps {
+interface InspectorContentProps {
   srv: ServerItem
   matchedTags: Set<string>
-  idx: number
   isFav: boolean
   counts: { plus: number; minus: number }
-  lightCards: boolean
-  tiltEnabled: boolean
   reduceMotion: boolean
   onToggleFav: (ip: string) => void
   onOpenReviews: (srv: ServerItem) => void
 }
 
-const ServerCardItem = memo(function ServerCardItem({
+function ServerInspectorContent({
   srv,
   matchedTags,
-  idx,
   isFav,
   counts,
-  lightCards,
-  tiltEnabled,
   reduceMotion,
   onToggleFav,
   onOpenReviews,
-}: ServerCardProps) {
+}: InspectorContentProps) {
   const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
-  const [infoOpen, setInfoOpen] = useState(false)
+
+  useEffect(() => {
+    setConnectState('idle')
+    setCopyState('idle')
+  }, [srv.ip])
 
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
   const isFull = isOnline && srv.players >= srv.max_players
   const isTop = isOnline && !isFull && pct >= 80
-  const shouldStagger = !reduceMotion && idx < 12
-  const enterStyle = shouldStagger ? ({ '--enter-delay': `${idx * 20}ms` } as CSSProperties) : undefined
 
   const handleConnect = (e: MouseEvent<HTMLButtonElement>) => {
     if (connectState !== 'idle') return
@@ -280,188 +319,170 @@ const ServerCardItem = memo(function ServerCardItem({
     await copyConnectCommand(srv.ip)
     setCopyState('success')
     toast.success({ title: 'Команда скопирована', description: `connect ${srv.ip}` })
-    window.setTimeout(() => setCopyState('idle'), 1800)
+    window.setTimeout(() => setCopyState('idle'), 1600)
   }
 
   return (
-    <CardShell
-      lightCards={lightCards}
-      style={enterStyle}
-      className={`${shouldStagger ? 'card-enter ' : ''}${tiltEnabled ? 'card-tilt-stage ' : ''}relative rounded-[22px] p-4`}
-    >
-      <div className={`${tiltEnabled ? 'card-tilt-content ' : ''}flex h-full flex-col justify-between gap-3`}>
-        {tiltEnabled && <div className="card-tilt-glare" aria-hidden="true" />}
+    <div className="flex flex-col gap-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span
+            className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${
+              isOnline
+                ? 'bg-[#32D74B] shadow-[0_0_10px_rgba(50,215,75,0.65)]'
+                : 'bg-[#FF453A] shadow-[0_0_10px_rgba(255,69,58,0.65)]'
+            }`}
+          />
+          <h2 className="break-words text-base font-extrabold leading-snug text-white">{srv.name}</h2>
+        </div>
 
-        <div className="relative z-10 flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2">
-            <span
-              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
-                isOnline
-                  ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.6)]'
-                  : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.6)]'
-              }`}
-            />
-            <h2 className="line-clamp-2 break-words text-sm font-bold text-neutral-100" title={srv.name}>
-              {srv.name}
-            </h2>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {(isFull || isTop) && (
-              <span className={`css-glass-badge ${isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}`}>
-                {isFull ? 'FULL' : 'TOP'}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => onToggleFav(srv.ip)}
-              title={isFav ? 'Убрать из избранного' : 'В избранное'}
-              className={`tactile-press rounded-full border px-1.5 py-0.5 text-xs ${
-                isFav
-                  ? 'border-[#B4F01E]/50 bg-[#B4F01E]/15 text-[#B4F01E]'
-                  : 'border-white/10 bg-white/5 text-neutral-400 hover:text-white'
-              }`}
-            >
-              {isFav ? '★' : '☆'}
-            </button>
-            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
-              {srv.country || 'RU'}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {(isFull || isTop) && (
+            <span className={`css-glass-badge ${isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}`}>
+              {isFull ? 'FULL' : 'TOP'}
             </span>
-          </div>
-        </div>
-
-        <div className="relative z-10 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 text-xs">
-          <span className="truncate font-mono text-neutral-300" title={srv.map}>
-            🗺 {srv.map}
-          </span>
-          <span className="font-mono font-bold text-white">
-            {srv.players} / {srv.max_players}
-          </span>
-          <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-black/40">
-            <div
-              className={`h-full rounded-full transition-[width] duration-300 ${
-                !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
-              }`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="relative z-10 flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/35 px-2.5 py-1.5 font-mono text-xs">
-          <code className="select-all text-[#B4F01E]">{srv.ip}</code>
-          {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
-        </div>
-
-        <div className="relative z-10 flex flex-wrap gap-1.5">
-          {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
-            const hit = matchedTags.has(tag)
-            return (
-              <span
-                key={tag}
-                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                  hit ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]' : 'bg-white/6 text-neutral-400'
-                }`}
-              >
-                {tag}
-              </span>
-            )
-          })}
-        </div>
-
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="css-glass-pill-group" role="group" aria-label="Отзывы о сервере">
-            <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
-              👍 {counts.plus}
-            </button>
-            <span className="css-glass-pill-sep" aria-hidden="true" />
-            <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
-              👎 {counts.minus}
-            </button>
-            <span className="css-glass-pill-sep" aria-hidden="true" />
-            <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
-              Отзывы
-            </button>
-          </div>
-
+          )}
           <button
             type="button"
-            onClick={() => setInfoOpen((prev) => !prev)}
-            aria-expanded={infoOpen}
-            className={`tactile-press inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-              infoOpen
-                ? 'border-[#B4F01E]/55 bg-[#B4F01E]/18 text-[#B4F01E]'
-                : 'border-white/12 bg-white/6 text-neutral-300 hover:border-white/25 hover:text-white'
+            onClick={() => onToggleFav(srv.ip)}
+            className={`tactile-press rounded-full border px-2 py-0.5 text-xs ${
+              isFav
+                ? 'border-[#B4F01E]/50 bg-[#B4F01E]/15 text-[#B4F01E]'
+                : 'border-white/12 bg-white/5 text-neutral-400 hover:text-white'
             }`}
           >
-            <span>👥 Игроки ({srv.players_list?.length ?? 0})</span>
-            <span className={`inline-block transition-transform duration-200 ${infoOpen ? 'rotate-180' : ''}`}>▾</span>
+            {isFav ? '★' : '☆'}
           </button>
-        </div>
-
-        <div className="info-accordion relative z-10" data-open={infoOpen}>
-          <div className="info-accordion-inner">
-            <div className="mt-1 rounded-2xl border border-white/10 bg-black/45 p-2.5 text-xs">
-              {srv.players_list && srv.players_list.length > 0 ? (
-                <>
-                  <div className="grid grid-cols-[1fr_48px_62px] gap-2 border-b border-white/10 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    <span>Игрок</span>
-                    <span className="text-right">Счёт</span>
-                    <span className="text-right">Время</span>
-                  </div>
-                  <div className="mt-1 max-h-40 overflow-y-auto pr-0.5">
-                    {srv.players_list.map((pl, i) => (
-                      <div
-                        key={`${pl.name}-${i}`}
-                        className="grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] odd:bg-white/[0.03]"
-                      >
-                        <span className="truncate font-medium text-neutral-100" title={pl.name}>
-                          {pl.name}
-                        </span>
-                        <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">
-                          {pl.score}
-                        </span>
-                        <span className="text-right font-mono tabular-nums text-neutral-400">
-                          {formatDuration(pl.duration)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="py-2 text-center text-[11px] text-neutral-500">
-                  Сервер скрыл список игроков или сейчас пуст.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="relative z-10 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={handleConnect}
-            className={`css-glass-btn ${
-              connectState === 'success' ? 'css-glass-btn-success' : 'css-glass-btn-accent'
-            }`}
-          >
-            {connectState === 'pending'
-              ? 'Запуск Steam...'
-              : connectState === 'success'
-                ? '✓ Готово!'
-                : 'Подключиться →'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className={`css-glass-btn ${copyState === 'success' ? 'css-glass-btn-success' : ''}`}
-          >
-            {copyState === 'success' ? '✓ Скопировано!' : 'Копировать'}
-          </button>
+          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold text-neutral-300">
+            {srv.country || 'RU'}
+          </span>
         </div>
       </div>
-    </CardShell>
+
+      {/* Map + Online progress */}
+      <div className="rounded-2xl border border-white/8 bg-black/35 p-3">
+        <div className="mb-2 flex items-center justify-between text-xs">
+          <span className="truncate font-mono text-neutral-200">🗺 {srv.map}</span>
+          <span className="font-mono font-bold tabular-nums text-white">
+            {srv.players} / {srv.max_players}
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div
+            className={`h-full rounded-full transition-[width] duration-300 ${
+              !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
+            }`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* IP + Source */}
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs">
+        <code className="select-all text-[#B4F01E]">{srv.ip}</code>
+        {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
+      </div>
+
+      {/* Tags */}
+      <div className="flex flex-wrap gap-1.5">
+        {(srv.auto_tags?.length ? srv.auto_tags : ['cs 1.6']).map((tag) => {
+          const hit = matchedTags.has(tag)
+          return (
+            <span
+              key={tag}
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                hit ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]' : 'bg-white/6 text-neutral-400'
+              }`}
+            >
+              {tag}
+            </span>
+          )
+        })}
+      </div>
+
+      {/* 3-Column Players Table (always visible in Inspector, zero accordion jumps) */}
+      <div className="rounded-2xl border border-white/10 bg-black/40 p-3">
+        <div className="mb-2 flex items-center justify-between text-xs font-bold text-neutral-200">
+          <span>👥 Игроки на сервере</span>
+          <span className="font-mono text-[11px] text-[#B4F01E]">{srv.players_list?.length ?? 0}</span>
+        </div>
+
+        {srv.players_list && srv.players_list.length > 0 ? (
+          <>
+            <div className="grid grid-cols-[1fr_48px_62px] gap-2 border-b border-white/10 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+              <span>Игрок</span>
+              <span className="text-right">Счёт</span>
+              <span className="text-right">Время</span>
+            </div>
+            <div className="mt-1 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
+              {srv.players_list.map((pl, i) => (
+                <div
+                  key={`${pl.name}-${i}`}
+                  className="grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] odd:bg-white/[0.03]"
+                >
+                  <span className="truncate font-medium text-neutral-100" title={pl.name}>
+                    {pl.name}
+                  </span>
+                  <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">{pl.score}</span>
+                  <span className="text-right font-mono tabular-nums text-neutral-400">
+                    {formatDuration(pl.duration)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="py-3 text-center text-[11px] text-neutral-500">
+            Сервер скрыл список игроков или сейчас пуст.
+          </div>
+        )}
+      </div>
+
+      {/* Reviews */}
+      <div className="flex items-center justify-between">
+        <div className="css-glass-pill-group" role="group" aria-label="Отзывы о сервере">
+          <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
+            👍 {counts.plus}
+          </button>
+          <span className="css-glass-pill-sep" aria-hidden="true" />
+          <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
+            👎 {counts.minus}
+          </button>
+          <span className="css-glass-pill-sep" aria-hidden="true" />
+          <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
+            Отзывы
+          </button>
+        </div>
+        <span className="hidden text-[10px] text-neutral-500 sm:inline">Enter — играть • C — копировать</span>
+      </div>
+
+      {/* Connect + Copy */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={handleConnect}
+          className={`css-glass-btn ${
+            connectState === 'success' ? 'css-glass-btn-success' : 'css-glass-btn-accent'
+          }`}
+        >
+          {connectState === 'pending'
+            ? 'Запуск Steam...'
+            : connectState === 'success'
+              ? '✓ Готово!'
+              : 'Подключиться →'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className={`css-glass-btn ${copyState === 'success' ? 'css-glass-btn-success' : ''}`}
+        >
+          {copyState === 'success' ? '✓ Скопировано!' : 'Копировать'}
+        </button>
+      </div>
+    </div>
   )
-})
+}
 
 export default function App() {
   const [servers, setServers] = useState<ServerItem[]>([])
@@ -473,12 +494,16 @@ export default function App() {
   const deferredQuery = useDeferredValue(query)
   const [countryTab, setCountryTab] = useState<CountryTab>('ALL')
   const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_BATCH_SIZE)
-  const [scrolled, setScrolled] = useState(false)
+  const [selectedIp, setSelectedIp] = useState<string>('')
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false)
 
   const [settings, setSettings] = useState<MonitorSettings>(loadSettings)
   const [favorites, setFavorites] = useState<string[]>(loadFavorites)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('filters')
+
+  const toolbarRef = useRef<HTMLElement | null>(null)
+  const chipsRef = useRef<HTMLDivElement | null>(null)
 
   // Reviews modal state
   const [modalServer, setModalServer] = useState<ServerItem | null>(null)
@@ -498,11 +523,12 @@ export default function App() {
       const r = await fetch(`${base}servers.json?t=${Date.now()}`, { cache: 'no-store' })
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const data = await r.json()
-      setServers(Array.isArray(data.servers) ? data.servers : [])
+      const list: ServerItem[] = Array.isArray(data.servers) ? data.servers : []
+      setServers(list)
       setUpdatedAt(data.updated_at || '')
       setLoadError('')
       if (showToastMsg) {
-        toast.success({ title: 'База обновлена', description: `Серверов: ${data.servers?.length || 0}` })
+        toast.success({ title: 'База обновлена', description: `Серверов: ${list.length}` })
       }
     } catch (err) {
       console.error(err)
@@ -524,19 +550,17 @@ export default function App() {
     localStorage.setItem('cs_monitor_favs', JSON.stringify(favorites))
   }, [favorites])
 
-  // Reset pagination batch when filters change
   useEffect(() => {
     setVisibleLimit(PAGE_BATCH_SIZE)
   }, [deferredQuery, countryTab, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy])
 
-  // Throttled scroll progress bar & sticky header state
+  // Throttled scroll progress
   useEffect(() => {
     let raf = 0
     const onScroll = () => {
       if (raf) return
       raf = requestAnimationFrame(() => {
         const y = window.scrollY
-        setScrolled(y > 24)
         const docH = document.documentElement.scrollHeight - window.innerHeight
         const ratio = docH > 0 ? Math.min(1, Math.max(0, y / docH)) : 0
         document.documentElement.style.setProperty('--scroll-progress', String(ratio))
@@ -551,12 +575,26 @@ export default function App() {
     }
   }, [])
 
+  // Horizontal mouse-wheel scroll on chips row
+  useEffect(() => {
+    const el = chipsRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault()
+        el.scrollLeft += e.deltaY
+      }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
   // Delegated click-point liquid ripple
   useEffect(() => {
     if (settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return
-      const target = (e.target as HTMLElement | null)?.closest('button, a[href^="steam://"], [role="radio"]') as HTMLElement | null
+      const target = (e.target as HTMLElement | null)?.closest('button, [role="radio"]') as HTMLElement | null
       if (!target || (target as HTMLButtonElement).disabled) return
 
       const rect = target.getBoundingClientRect()
@@ -580,83 +618,9 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [settings.reduceMotion])
 
-  // Delegated 3D tilt + radial cursor glare on .card-tilt-stage
-  useEffect(() => {
-    if (
-      !settings.tiltEnabled ||
-      settings.reduceMotion ||
-      !window.matchMedia('(hover: hover)').matches ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return
-    }
-    let activeCard: HTMLElement | null = null
-    let rect: DOMRect | null = null
-    let rafId = 0
-    let px = 0
-    let py = 0
-
-    const resetCard = (el: HTMLElement | null) => {
-      if (!el) return
-      el.classList.remove('is-tilting')
-      el.style.setProperty('--rx', '0deg')
-      el.style.setProperty('--ry', '0deg')
-      el.style.setProperty('--glare-o', '0')
-    }
-
-    const onMove = (e: PointerEvent) => {
-      const stage = (e.target as HTMLElement | null)?.closest('.card-tilt-stage') as HTMLElement | null
-      if (!stage) {
-        if (activeCard) {
-          resetCard(activeCard)
-          activeCard = null
-          rect = null
-        }
-        return
-      }
-      if (stage !== activeCard || !rect) {
-        if (activeCard && activeCard !== stage) resetCard(activeCard)
-        activeCard = stage
-        rect = stage.getBoundingClientRect()
-        stage.classList.add('is-tilting')
-      }
-      px = e.clientX - rect.left
-      py = e.clientY - rect.top
-      if (!rafId) {
-        rafId = requestAnimationFrame(() => {
-          if (activeCard && rect && rect.width && rect.height) {
-            const nx = (px / rect.width - 0.5) * 2
-            const ny = (py / rect.height - 0.5) * 2
-            activeCard.style.setProperty('--rx', `${(-ny * 4).toFixed(2)}deg`)
-            activeCard.style.setProperty('--ry', `${(nx * 4.5).toFixed(2)}deg`)
-            activeCard.style.setProperty('--mx', `${px.toFixed(0)}px`)
-            activeCard.style.setProperty('--my', `${py.toFixed(0)}px`)
-            activeCard.style.setProperty('--glare-o', '1')
-          }
-          rafId = 0
-        })
-      }
-    }
-
-    const onScroll = () => {
-      rect = null
-    }
-
-    document.addEventListener('pointermove', onMove, { passive: true })
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      document.removeEventListener('pointermove', onMove)
-      window.removeEventListener('scroll', onScroll)
-      if (rafId) cancelAnimationFrame(rafId)
-      resetCard(activeCard)
-    }
-  }, [settings.tiltEnabled, settings.reduceMotion])
-
   const favSet = useMemo(() => new Set(favorites), [favorites])
   const queryRaw = deferredQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
-  const hasExtraFilters = settings.hideEmpty || settings.hideFull || settings.minPlayers > 0
-  const isActive = tokens.length > 0 || countryTab !== 'ALL' || hasExtraFilters
 
   const totalOnline = useMemo(
     () => servers.reduce((sum, s) => sum + (Number(s.players) || 0), 0),
@@ -664,7 +628,6 @@ export default function App() {
   )
 
   const matches = useMemo(() => {
-    if (!isActive) return []
     const filtered = servers.filter((srv) => {
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
@@ -673,13 +636,15 @@ export default function App() {
       return true
     })
 
-    const scored = filtered.map((srv) => {
-      if (tokens.length === 0) {
-        return { srv, score: 1, matchedTags: new Set<string>() }
-      }
-      const res = scoreServer(srv, queryRaw, tokens)
-      return { srv, score: res.score, matchedTags: res.matchedTags }
-    }).filter((item) => item.score > 0)
+    const scored = filtered
+      .map((srv) => {
+        if (tokens.length === 0) {
+          return { srv, score: 1, matchedTags: new Set<string>() }
+        }
+        const res = scoreServer(srv, queryRaw, tokens)
+        return { srv, score: res.score, matchedTags: res.matchedTags }
+      })
+      .filter((item) => item.score > 0)
 
     scored.sort((a, b) => {
       if (settings.sortBy === 'players') {
@@ -696,13 +661,93 @@ export default function App() {
     })
 
     return scored
-  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy, queryRaw, tokens, isActive])
+  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
+  const spotlightServers = useMemo(() => matches.slice(0, 3), [matches])
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
   const matchedOnline = useMemo(
     () => matches.reduce((sum, item) => sum + (Number(item.srv.players) || 0), 0),
     [matches],
   )
+
+  const selectedMatch = useMemo(() => {
+    if (!matches.length) return null
+    return matches.find((m) => m.srv.ip === selectedIp) || matches[0]
+  }, [matches, selectedIp])
+
+  const handleSelectServer = useCallback((ip: string) => {
+    setSelectedIp(ip)
+    if (window.innerWidth < 900) {
+      setMobileInspectorOpen(true)
+    }
+  }, [])
+
+  // Keyboard navigation: /, ArrowUp, ArrowDown, Enter, C
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return
+
+      if (e.key === 'Escape' && isEditableTarget(e.target)) {
+        ;(e.target as HTMLElement).blur()
+        return
+      }
+
+      if (isEditableTarget(e.target)) return
+      if (settingsOpen || Boolean(modalServer) || mobileInspectorOpen) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      if (e.key === '/') {
+        e.preventDefault()
+        const input = toolbarRef.current?.querySelector('input')
+        input?.focus()
+        return
+      }
+
+      if (!visibleMatches.length) return
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const curIdx = visibleMatches.findIndex((m) => m.srv.ip === selectedMatch?.srv.ip)
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? Math.min(visibleMatches.length - 1, curIdx + 1)
+            : Math.max(0, curIdx - 1)
+        const nextIp = visibleMatches[nextIdx]?.srv.ip
+        if (nextIp) {
+          setSelectedIp(nextIp)
+          const rowEl = document.querySelector(`.cmd-row[data-ip="${CSS.escape(nextIp)}"]`)
+          rowEl?.scrollIntoView({ block: 'nearest' })
+        }
+        return
+      }
+
+      if (e.repeat) return
+
+      const targetEl = e.target as HTMLElement | null
+      if (targetEl?.closest('button, a, [role="tab"], [role="button"]') && !targetEl.classList.contains('cmd-row')) {
+        return
+      }
+
+      if (e.key === 'Enter' && selectedMatch) {
+        if (window.innerWidth < 900) {
+          setMobileInspectorOpen(true)
+        } else {
+          window.location.href = `steam://connect/${encodeURIComponent(selectedMatch.srv.ip)}`
+          toast.success({ title: 'Подключение через Steam', description: selectedMatch.srv.ip })
+        }
+        return
+      }
+
+      if (e.code === 'KeyC' && selectedMatch) {
+        void copyConnectCommand(selectedMatch.srv.ip).then(() => {
+          toast.success({ title: 'Команда скопирована', description: `connect ${selectedMatch.srv.ip}` })
+        })
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [visibleMatches, selectedMatch, settingsOpen, modalServer, mobileInspectorOpen])
 
   const toggleChip = useCallback((chipQuery: string) => {
     setQuery((prev) => {
@@ -858,156 +903,208 @@ export default function App() {
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1140px] flex-col px-3 pt-4 pb-8 sm:px-5">
-        <section
-          className={`flex w-full flex-col items-center transition-[transform,opacity] duration-200 ${
-            isActive
-              ? `sticky top-2 z-30 mb-5 rounded-3xl px-3 py-2.5 ${
-                  scrolled ? 'bg-[#121214]/80 shadow-2xl backdrop-blur-xl' : ''
-                }`
-              : 'mt-[14vh] mb-6'
-          }`}
-        >
-          <h1
-            className={`text-center font-extrabold tracking-tight text-white ${
-              isActive ? 'mb-2.5 text-xl' : 'mb-5 text-3xl sm:text-4xl'
-            }`}
-          >
-            CS 1.6 <span className="text-[#B4F01E]">Поиск</span>
-          </h1>
-
-          <div className="flex w-full max-w-[740px] items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <GlassInput
-                size="lg"
-                material="clear"
-                start={<SearchIcon />}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                clearLabel="Очистить"
-                placeholder="Паблик, бесплатный вип, de_dust2, зомби, 1000 fps или IP..."
-                className="w-full text-white placeholder:text-neutral-500"
-              />
-            </div>
-            <GlassButton
-              size="lg"
-              material={hasExtraFilters ? 'tinted' : 'clear'}
-              className={`tactile-press shrink-0 ${
-                hasExtraFilters ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'
-              }`}
-              onClick={() => setSettingsOpen(true)}
-              title="Дополнительные настройки"
-            >
-              ⚙ Настройки
-            </GlassButton>
-          </div>
-
-          <div className="mt-3 flex w-full max-w-[780px] flex-wrap items-center justify-center gap-2 py-1">
-            <span className="mr-1 text-xs text-neutral-400">Популярное сейчас:</span>
-            {POPULAR_CHIPS.map((chip) => {
-              const activeChip = query.toLowerCase().includes(chip.query)
-              return (
-                <GlassButton
-                  key={chip.query}
-                  size="sm"
-                  material={activeChip ? 'tinted' : 'clear'}
-                  className={`tactile-press ${activeChip ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'}`}
-                  onClick={() => toggleChip(chip.query)}
-                >
-                  {chip.label}
-                </GlassButton>
-              )
-            })}
-          </div>
-
-          <div className="mt-2.5 max-w-full overflow-x-auto py-1">
-            <GlassTabs
-              aria-label="Фильтр по стране"
-              size="sm"
-              options={COUNTRY_TABS}
-              value={countryTab}
-              onValueChange={setCountryTab}
-              highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
-              className="text-neutral-300"
-            />
-          </div>
-        </section>
-
-        {isActive && (
-          <>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400 sm:text-sm">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <GlassSwap>
-                  <span key={matches.length > 0 ? 'found' : 'empty'}>
-                    {matches.length > 0 ? 'Найдено серверов:' : 'Совпадений нет:'}
-                  </span>
-                </GlassSwap>
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 px-3 pt-4 pb-8 sm:px-5">
+        {/* 1. Top Glass Toolbar */}
+        <header ref={toolbarRef} className="glass-toolbar rounded-3xl p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                CS 1.6 <span className="text-[#B4F01E]">Поиск</span>
+              </h1>
+              <span className="hidden rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1.5">
                 <GlassCounter value={matches.length} follow className="font-mono font-bold text-[#B4F01E]" />
+                <span>/</span>
+                <GlassCounter value={servers.length} follow className="font-mono text-neutral-300" />
                 <span>• Онлайн:</span>
                 <GlassCounter value={matchedOnline} follow className="font-mono font-bold text-white" />
-              </div>
-              <span>
-                {settings.sortBy === 'players'
-                  ? 'Сортировка: по онлайну'
-                  : settings.sortBy === 'slots'
-                    ? 'Сортировка: по свободным слотам'
-                    : 'Сортировка: по совпадениям'}
               </span>
             </div>
 
-            {matches.length === 0 ? (
-              <GlassCard material="clear" className="rounded-3xl p-8 text-center text-sm text-neutral-400">
-                <GlassSwap>
-                  <span key={`${countryTab}-${queryRaw}`}>
-                    По этому запросу серверы не найдены. Попробуйте другой режим, страну или ослабьте фильтры.
-                  </span>
-                </GlassSwap>
-              </GlassCard>
-            ) : (
-              <>
-                <main className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleMatches.map(({ srv, matchedTags }, idx) => (
-                    <ServerCardItem
-                      key={srv.ip}
-                      srv={srv}
-                      matchedTags={matchedTags}
-                      idx={idx}
-                      isFav={favSet.has(srv.ip)}
-                      counts={reviewCounts[srv.ip] || { plus: 0, minus: 0 }}
-                      lightCards={settings.lightCards}
-                      tiltEnabled={settings.tiltEnabled}
-                      reduceMotion={settings.reduceMotion}
-                      onToggleFav={toggleFavorite}
-                      onOpenReviews={openReviews}
-                    />
-                  ))}
-                </main>
+            <div className="flex w-full items-center gap-2 lg:w-auto lg:min-w-[440px] lg:flex-1 lg:max-w-[560px]">
+              <div className="min-w-0 flex-1">
+                <GlassInput
+                  size="md"
+                  material="clear"
+                  start={<SearchIcon />}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  clearLabel="Очистить"
+                  placeholder="Поиск ( / ): паблик, вип, de_dust2, зомби, IP..."
+                  className="w-full text-white placeholder:text-neutral-500"
+                />
+              </div>
+              <GlassButton
+                size="md"
+                material={settings.hideEmpty || settings.hideFull || settings.minPlayers > 0 ? 'tinted' : 'clear'}
+                className={`tactile-press shrink-0 ${
+                  settings.hideEmpty || settings.hideFull || settings.minPlayers > 0
+                    ? 'bg-[#B4F01E]/20 text-[#B4F01E]'
+                    : 'text-neutral-200'
+                }`}
+                onClick={() => setSettingsOpen(true)}
+                title="Дополнительные настройки"
+              >
+                ⚙ Настройки
+              </GlassButton>
+            </div>
+          </div>
 
-                {visibleLimit < matches.length && (
-                  <div className="mt-6 flex justify-center">
-                    <GlassButton
-                      size="md"
-                      material="clear"
-                      className="tactile-press text-neutral-200"
-                      onClick={() => setVisibleLimit((prev) => prev + PAGE_BATCH_SIZE)}
-                    >
-                      Показать ещё ({Math.min(PAGE_BATCH_SIZE, matches.length - visibleLimit)} из {matches.length - visibleLimit})
-                    </GlassButton>
+          <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-full overflow-x-auto">
+              <GlassTabs
+                aria-label="Фильтр по стране"
+                size="sm"
+                options={COUNTRY_TABS}
+                value={countryTab}
+                onValueChange={setCountryTab}
+                highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+                className="text-neutral-300"
+              />
+            </div>
+
+            <div ref={chipsRef} className="chips-scroll flex-1">
+              {POPULAR_CHIPS.map((chip) => {
+                const activeChip = query.toLowerCase().includes(chip.query)
+                return (
+                  <GlassButton
+                    key={chip.query}
+                    size="sm"
+                    material={activeChip ? 'tinted' : 'clear'}
+                    className={`tactile-press shrink-0 ${
+                      activeChip ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'
+                    }`}
+                    onClick={() => toggleChip(chip.query)}
+                  >
+                    {chip.label}
+                  </GlassButton>
+                )
+              })}
+            </div>
+          </div>
+        </header>
+
+        {/* 2. Spotlight Bento Row (Top 3 fast-join cards) */}
+        {spotlightServers.length > 0 && (
+          <section aria-label="Топ серверы сейчас" className="hidden sm:block">
+            <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold text-neutral-400">
+              <span>🔥 Топ серверы сейчас</span>
+              <GlassSwap>
+                <span key={countryTab} className="text-[11px] text-neutral-500">
+                  Клик — открыть в инспекторе
+                </span>
+              </GlassSwap>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {spotlightServers.map(({ srv }) => {
+                const selected = selectedMatch?.srv.ip === srv.ip
+                return (
+                  <div
+                    key={`spot-${srv.ip}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleSelectServer(srv.ip)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleSelectServer(srv.ip)
+                      }
+                    }}
+                    className={`spotlight-card flex h-[88px] cursor-pointer flex-col justify-between rounded-2xl px-3.5 py-2.5 ${
+                      selected ? 'is-selected' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-bold text-white" title={srv.name}>
+                        {srv.name}
+                      </span>
+                      <span className="css-glass-badge shrink-0 bg-[#B4F01E] text-neutral-950">TOP</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="truncate font-mono text-neutral-400">{srv.map}</span>
+                      <span className="shrink-0 font-mono font-bold tabular-nums text-[#32D74B]">
+                        {srv.players}/{srv.max_players}
+                      </span>
+                    </div>
                   </div>
-                )}
-              </>
-            )}
-          </>
+                )
+              })}
+            </div>
+          </section>
         )}
 
-        <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-7 text-center text-xs text-neutral-500">
+        {/* 3. Master-Detail Split-View */}
+        {matches.length === 0 ? (
+          <div className="glass-toolbar rounded-3xl p-10 text-center text-sm text-neutral-400">
+            {loadError || 'По выбранным фильтрам серверы не найдены. Попробуйте сбросить поиск или фильтры.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-4 min-[900px]:grid-cols-[1.45fr_1fr]">
+            {/* Left: High-Density Command List */}
+            <div className="flex flex-col gap-3">
+              <div className="cmd-list-wrap overflow-hidden rounded-2xl">
+                <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,120px)_62px_28px] gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_56px_26px]">
+                  <span />
+                  <span>Стр</span>
+                  <span>Сервер</span>
+                  <span className="max-[900px]:hidden">Карта</span>
+                  <span className="text-right">Онлайн</span>
+                  <span />
+                </div>
+
+                <div>
+                  {visibleMatches.map(({ srv }) => (
+                    <CommandRow
+                      key={srv.ip}
+                      srv={srv}
+                      isSelected={selectedMatch?.srv.ip === srv.ip}
+                      isFav={favSet.has(srv.ip)}
+                      onSelect={handleSelectServer}
+                      onToggleFav={toggleFavorite}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {visibleLimit < matches.length && (
+                <div className="flex justify-center">
+                  <GlassButton
+                    size="md"
+                    material="clear"
+                    className="tactile-press text-neutral-200"
+                    onClick={() => setVisibleLimit((prev) => prev + PAGE_BATCH_SIZE)}
+                  >
+                    Показать ещё ({Math.min(PAGE_BATCH_SIZE, matches.length - visibleLimit)} из{' '}
+                    {matches.length - visibleLimit})
+                  </GlassButton>
+                </div>
+              )}
+            </div>
+
+            {/* Right: Sticky Inspector Pane (Desktop >= 900px) */}
+            {selectedMatch && (
+              <aside className="inspector-pane hidden rounded-3xl p-4 min-[900px]:block">
+                <ServerInspectorContent
+                  srv={selectedMatch.srv}
+                  matchedTags={selectedMatch.matchedTags}
+                  isFav={favSet.has(selectedMatch.srv.ip)}
+                  counts={reviewCounts[selectedMatch.srv.ip] || { plus: 0, minus: 0 }}
+                  reduceMotion={settings.reduceMotion}
+                  onToggleFav={toggleFavorite}
+                  onOpenReviews={openReviews}
+                />
+              </aside>
+            )}
+          </div>
+        )}
+
+        <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4 text-center text-xs text-neutral-500">
           {loadError ? (
             <span>{loadError}</span>
           ) : (
             <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
               <span>База серверов •</span>
               <GlassCounter value={servers.length} follow className="font-mono font-semibold text-neutral-300" />
-              <span>серверов • Онлайн:</span>
+              <span>серверов • Общий онлайн:</span>
               <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-[#B4F01E]" />
               <span>• Обновлено {formatTimeHHMM(updatedAt)}</span>
             </span>
@@ -1022,12 +1119,35 @@ export default function App() {
         </footer>
       </div>
 
-      {/* Additional Settings Modal (GlassDialog + GlassTabs + Switch + RangeSlider) */}
+      {/* Mobile / Steam Overlay Inspector Drawer (< 900px) */}
+      <GlassDialog open={mobileInspectorOpen && Boolean(selectedMatch)} onOpenChange={setMobileInspectorOpen}>
+        <GlassDialogContent className="max-w-md text-neutral-100">
+          {selectedMatch && (
+            <ServerInspectorContent
+              srv={selectedMatch.srv}
+              matchedTags={selectedMatch.matchedTags}
+              isFav={favSet.has(selectedMatch.srv.ip)}
+              counts={reviewCounts[selectedMatch.srv.ip] || { plus: 0, minus: 0 }}
+              reduceMotion={settings.reduceMotion}
+              onToggleFav={toggleFavorite}
+              onOpenReviews={(s) => {
+                setMobileInspectorOpen(false)
+                openReviews(s)
+              }}
+            />
+          )}
+          <GlassDialogFooter>
+            <GlassDialogClose>Закрыть</GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      {/* Additional Settings Modal */}
       <GlassDialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <GlassDialogContent className="max-w-md text-neutral-100">
           <GlassDialogTitle>Дополнительные настройки</GlassDialogTitle>
           <GlassDialogDescription className="text-xs text-neutral-400">
-            Фильтры, сортировка и режим производительности сохраняются автоматически.
+            Фильтры, сортировка и параметры интерфейса сохраняются автоматически.
           </GlassDialogDescription>
 
           <div className="my-3 flex justify-center">
@@ -1123,25 +1243,6 @@ export default function App() {
                 theme="dark"
                 color="#B4F01E"
                 size="sm"
-                label="Лёгкий режим карточек (максимальный FPS)"
-                description="Быстрое CSS-стекло вместо WebGL2 на карточках списка"
-                checked={settings.lightCards}
-                onChange={(lightCards) => setSettings((s) => ({ ...s, lightCards }))}
-              />
-
-              <Switch
-                theme="dark"
-                color="#B4F01E"
-                size="sm"
-                label="3D-наклон и блик за курсором"
-                checked={settings.tiltEnabled}
-                onChange={(tiltEnabled) => setSettings((s) => ({ ...s, tiltEnabled }))}
-              />
-
-              <Switch
-                theme="dark"
-                color="#B4F01E"
-                size="sm"
                 label="Уменьшить анимации (Steam Overlay)"
                 checked={settings.reduceMotion}
                 onChange={(reduceMotion) => setSettings((s) => ({ ...s, reduceMotion }))}
@@ -1155,7 +1256,7 @@ export default function App() {
         </GlassDialogContent>
       </GlassDialog>
 
-      {/* 48h Temporary Reviews Modal (Official GlassDialog) */}
+      {/* 48h Temporary Reviews Modal */}
       <GlassDialog open={Boolean(modalServer)} onOpenChange={(open) => !open && setModalServer(null)}>
         <GlassDialogContent className="max-w-md text-neutral-100">
           <GlassDialogTitle>{modalServer?.name || 'Отзывы о сервере'}</GlassDialogTitle>
@@ -1183,8 +1284,7 @@ export default function App() {
                   reviews.map((item, idx) => (
                     <div
                       key={`${item.createdAt}-${idx}`}
-                      style={{ '--enter-delay': `${Math.min(idx, 8) * 30}ms` } as CSSProperties}
-                      className="card-enter rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs"
+                      className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs"
                     >
                       <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-400">
                         <span className="font-bold text-white">

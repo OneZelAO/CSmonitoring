@@ -10,12 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
-  GlassActionButton,
-  GlassBadge,
   GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassButtonGroupSeparator,
   GlassCard,
   GlassCounter,
   GlassStyles,
@@ -70,7 +65,7 @@ const DEFAULT_SETTINGS: MonitorSettings = {
   hideEmpty: false,
   hideFull: false,
   minPlayers: 0,
-  lightCards: false,
+  lightCards: true,
   tiltEnabled: true,
   reduceMotion: false,
 }
@@ -117,7 +112,7 @@ interface ReviewEntry {
 
 function loadSettings(): MonitorSettings {
   try {
-    const raw = localStorage.getItem('cs_monitor_settings')
+    const raw = localStorage.getItem('cs_monitor_settings_v2')
     if (!raw) return DEFAULT_SETTINGS
     return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
   } catch {
@@ -191,13 +186,13 @@ interface CardShellProps {
 function CardShell({ lightCards, style, className, children }: CardShellProps) {
   if (lightCards) {
     return (
-      <article style={style} className={`perf-css-card ${className}`}>
+      <article style={style} className={`card-perf-shell perf-css-card ${className}`}>
         {children}
       </article>
     )
   }
   return (
-    <GlassCard material="clear" style={style} className={className}>
+    <GlassCard material="clear" style={style} className={`card-perf-shell ${className}`}>
       {children}
     </GlassCard>
   )
@@ -228,12 +223,33 @@ const ServerCardItem = memo(function ServerCardItem({
   onToggleFav,
   onOpenReviews,
 }: ServerCardProps) {
+  const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
+  const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
+
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
   const isFull = isOnline && srv.players >= srv.max_players
   const isTop = isOnline && !isFull && pct >= 80
   const shouldStagger = !reduceMotion && idx < 12
-  const enterStyle = shouldStagger ? ({ '--enter-delay': `${idx * 24}ms` } as CSSProperties) : undefined
+  const enterStyle = shouldStagger ? ({ '--enter-delay': `${idx * 20}ms` } as CSSProperties) : undefined
+
+  const handleConnect = () => {
+    if (connectState !== 'idle') return
+    window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
+    setConnectState('pending')
+    window.setTimeout(() => {
+      setConnectState('success')
+      toast.success({ title: 'Подключение через Steam', description: srv.ip })
+      window.setTimeout(() => setConnectState('idle'), 1200)
+    }, 650)
+  }
+
+  const handleCopy = async () => {
+    await copyConnectCommand(srv.ip)
+    setCopyState('success')
+    toast.success({ title: 'Команда скопирована', description: `connect ${srv.ip}` })
+    window.setTimeout(() => setCopyState('idle'), 1800)
+  }
 
   return (
     <CardShell
@@ -259,9 +275,9 @@ const ServerCardItem = memo(function ServerCardItem({
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {(isFull || isTop) && (
-              <GlassBadge className={isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}>
+              <span className={`css-glass-badge ${isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}`}>
                 {isFull ? 'FULL' : 'TOP'}
-              </GlassBadge>
+              </span>
             )}
             <button
               type="button"
@@ -320,52 +336,43 @@ const ServerCardItem = memo(function ServerCardItem({
         </div>
 
         <div className="relative z-10 flex items-center justify-between">
-          <GlassButtonGroup size="sm" material="clear" aria-label="Отзывы о сервере">
-            <GlassButtonGroupItem onClick={() => onOpenReviews(srv)}>👍 {counts.plus}</GlassButtonGroupItem>
-            <GlassButtonGroupSeparator />
-            <GlassButtonGroupItem onClick={() => onOpenReviews(srv)}>👎 {counts.minus}</GlassButtonGroupItem>
-            <GlassButtonGroupSeparator />
-            <GlassButtonGroupItem onClick={() => onOpenReviews(srv)}>Отзывы</GlassButtonGroupItem>
-          </GlassButtonGroup>
+          <div className="css-glass-pill-group" role="group" aria-label="Отзывы о сервере">
+            <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
+              👍 {counts.plus}
+            </button>
+            <span className="css-glass-pill-sep" aria-hidden="true" />
+            <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
+              👎 {counts.minus}
+            </button>
+            <span className="css-glass-pill-sep" aria-hidden="true" />
+            <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
+              Отзывы
+            </button>
+          </div>
         </div>
 
         <div className="relative z-10 grid grid-cols-2 gap-2">
-          <GlassActionButton
-            size="sm"
-            material="tinted"
-            className="tactile-press w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
-            pendingLabel="Запуск Steam..."
-            successLabel="Готово!"
-            resetAfter={1200}
-            onAction={async () => {
-              window.location.href = `steam://connect/${encodeURIComponent(srv.ip)}`
-              await new Promise((resolve) => setTimeout(resolve, 700))
-              toast.success({
-                title: 'Подключение через Steam',
-                description: srv.ip,
-              })
-            }}
+          <button
+            type="button"
+            onClick={handleConnect}
+            className={`css-glass-btn ${
+              connectState === 'success' ? 'css-glass-btn-success' : 'css-glass-btn-accent'
+            }`}
           >
-            Подключиться
-          </GlassActionButton>
+            {connectState === 'pending'
+              ? 'Запуск Steam...'
+              : connectState === 'success'
+                ? '✓ Готово!'
+                : 'Подключиться →'}
+          </button>
 
-          <GlassActionButton
-            size="sm"
-            material="clear"
-            className="tactile-press w-full justify-center text-white"
-            pendingLabel="Копирую"
-            successLabel="Скопировано!"
-            resetAfter={2000}
-            onAction={async () => {
-              await copyConnectCommand(srv.ip)
-              toast.success({
-                title: 'Команда скопирована',
-                description: `connect ${srv.ip}`,
-              })
-            }}
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className={`css-glass-btn ${copyState === 'success' ? 'css-glass-btn-success' : ''}`}
           >
-            Копировать
-          </GlassActionButton>
+            {copyState === 'success' ? '✓ Скопировано!' : 'Копировать'}
+          </button>
         </div>
       </div>
     </CardShell>
@@ -426,7 +433,7 @@ export default function App() {
   }, [fetchServersBase])
 
   useEffect(() => {
-    localStorage.setItem('cs_monitor_settings', JSON.stringify(settings))
+    localStorage.setItem('cs_monitor_settings_v2', JSON.stringify(settings))
   }, [settings])
 
   useEffect(() => {

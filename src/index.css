@@ -63,13 +63,140 @@ body {
   box-shadow: 0 0 10px rgba(180, 240, 30, 0.6);
 }
 
-/* Lightweight CSS glass card for "Performance" mode */
+/* Layout & paint isolation for offscreen cards */
+.card-perf-shell {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 260px;
+  contain: layout style paint;
+}
+
+/* Zero-GC CSS Liquid Glass Card */
 .perf-css-card {
-  background: rgba(24, 24, 28, 0.72);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
+  background: linear-gradient(180deg, rgba(32, 32, 38, 0.78), rgba(22, 22, 26, 0.82));
   border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+/* Zero-rAF CSS Glass Badge with compositor shimmer */
+.css-glass-badge {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.css-glass-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%);
+  animation: badge-shimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes badge-shimmer {
+  0%, 55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+/* Lightweight CSS Liquid Glass buttons & pill groups inside cards */
+.css-glass-pill-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: clip;
+}
+
+.css-glass-pill-item {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #d4d4dc;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.25s var(--spring-snappy);
+}
+
+.css-glass-pill-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.css-glass-pill-item:active {
+  transform: scale(0.93);
+}
+
+.css-glass-pill-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.css-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.24);
+  color: #f4f4f6;
+  transition:
+    transform 0.3s var(--spring-snappy),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.css-glass-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+}
+
+.css-glass-btn:active {
+  transform: scale(0.94);
+  transition-duration: 0.09s;
+}
+
+.css-glass-btn-accent {
+  background: linear-gradient(180deg, rgba(196, 252, 56, 0.96), rgba(164, 224, 20, 0.92));
+  border-color: rgba(220, 255, 120, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 5px 16px rgba(180, 240, 30, 0.2);
+  color: #0e100a;
+}
+
+.css-glass-btn-accent:hover {
+  background: linear-gradient(180deg, rgba(208, 255, 82, 0.98), rgba(180, 240, 30, 0.95));
+  border-color: rgba(235, 255, 165, 0.8);
+}
+
+.css-glass-btn-success {
+  background: linear-gradient(180deg, rgba(66, 228, 92, 0.96), rgba(44, 198, 68, 0.92)) !important;
+  border-color: rgba(160, 255, 175, 0.6) !important;
+  color: #071409 !important;
 }
 
 /* Click-point radial liquid ripple */
@@ -111,7 +238,7 @@ body {
   transition-duration: 0.09s;
 }
 
-/* Safe 3D tilt + radial glare inside GlassCard (never tilts GlassCard DOM node itself) */
+/* Safe 3D tilt + radial glare inside card */
 .card-tilt-stage {
   perspective: 900px;
 }
@@ -142,7 +269,7 @@ body {
   transition: opacity 0.22s ease;
 }
 
-/* Pure compositor entrance (no filter: blur() to avoid WebGL2 frame drops) */
+/* Pure compositor entrance (no filter: blur() to avoid GPU frame drops) */
 @keyframes card-glass-in {
   from {
     opacity: 0;
@@ -155,7 +282,7 @@ body {
 }
 
 .card-enter {
-  animation: card-glass-in 0.34s var(--spring-smooth) var(--enter-delay, 0ms) both;
+  animation: card-glass-in 0.32s var(--spring-smooth) var(--enter-delay, 0ms) both;
 }
 
 @media (max-width: 840px), (max-height: 620px) {
@@ -176,11 +303,13 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .card-enter,
-  .lg-ripple {
+  .lg-ripple,
+  .css-glass-badge::after {
     animation: none !important;
   }
   .card-tilt-content,
-  .tactile-press {
+  .tactile-press,
+  .css-glass-btn {
     transition: none !important;
     transform: none !important;
   }

@@ -5,14 +5,10 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
-      pages:
-        description: 'Number of GameTracker pages to scrape (50 servers per page)'
+      use_a2s:
+        description: 'Run optional UDP A2S_INFO live check (true/false)'
         required: false
-        default: '4'
-      countries:
-        description: 'Comma-separated country codes (e.g. RU,UA,KZ or EU; empty = world)'
-        required: false
-        default: ''
+        default: 'false'
 
 permissions:
   contents: write
@@ -35,13 +31,15 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: python -m pip install --no-cache-dir requests beautifulsoup4
+        run: python -m pip install --no-cache-dir requests beautifulsoup4 python-a2s
 
-      - name: Scrape GameTracker CS 1.6 servers
-        env:
-          GT_PAGES: ${{ github.event.inputs.pages || '4' }}
-          GT_COUNTRIES: ${{ github.event.inputs.countries || '' }}
-        run: python scrape_gt.py
+      - name: Scrape CS 1.6 servers (multi-source)
+        run: |
+          if [ "${{ github.event.inputs.use_a2s }}" = "true" ]; then
+            python scrape_servers.py --a2s
+          else
+            python scrape_servers.py
+          fi
 
       - name: Commit and push updated servers.json
         run: |
@@ -51,6 +49,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to servers.json"
           else
-            git commit -m "chore: update servers.json from GameTracker"
+            git commit -m "chore: update servers.json from multi-source scraper"
             git push
           fi

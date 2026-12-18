@@ -40,7 +40,6 @@ import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
 import { MapPreview } from './components/MapPreview'
 import {
   CS_MODES,
-  QUICK_PRESETS,
   buildAddServerIssueUrl,
   findSimilarServers,
   findWatchlistHits,
@@ -50,11 +49,9 @@ import {
   loadRecentServers,
   loadWatchlistNicks,
   matchesMode,
-  matchesPreset,
   pushRecentServer,
   saveWatchlistNicks,
   type ModeId,
-  type PresetId,
   type RecentServerEntry,
 } from './lib/features'
 
@@ -649,14 +646,12 @@ export default function App() {
   const [embedServer, setEmbedServer] = useState<ServerItem | null>(null)
   const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(loadRecentServers)
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
-  const [activePreset, setActivePreset] = useState<PresetId | null>(null)
   const [selectedMode, setSelectedMode] = useState<ModeId | null>(null)
   const [activePage, setActivePage] = useState<ActivePage>('servers')
-  const [modesOpen, setModesOpen] = useState(false)
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [isTurbo, setIsTurbo] = useState(false)
   const [hasInteracted, setHasInteracted] = useState<boolean>(() =>
-    window.location.hash.startsWith('#server=') || window.location.hash.startsWith('#preset='),
+    window.location.hash.startsWith('#server='),
   )
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const [randomFlashKey, setRandomFlashKey] = useState<number>(0)
@@ -706,11 +701,6 @@ export default function App() {
       if (targetIp) {
         setSelectedIp(targetIp)
         if (window.innerWidth < 900) setMobileInspectorOpen(true)
-      }
-    } else if (hash.startsWith('#preset=')) {
-      const presetId = decodeURIComponent(hash.slice('#preset='.length)).trim() as PresetId
-      if (QUICK_PRESETS.some((p) => p.id === presetId)) {
-        setActivePreset(presetId)
       }
     }
     const poll = window.setInterval(() => {
@@ -810,7 +800,6 @@ export default function App() {
   }, [settings.reduceMotion])
 
   const favSet = useMemo(() => new Set(favorites), [favorites])
-  const recentSet = useMemo(() => new Set(recentServers.map((r) => r.ip)), [recentServers])
   const queryRaw = deferredQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
 
@@ -831,7 +820,6 @@ export default function App() {
     const filtered = servers.filter((srv) => {
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
       if (!matchesMode(srv, selectedMode)) return false
-      if (!matchesPreset(srv, activePreset, recentSet)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
       if (settings.hideFull && srv.max_players > 0 && srv.players >= srv.max_players) return false
       const bStatus = getBotStatus(srv)
@@ -852,11 +840,7 @@ export default function App() {
       .filter((item) => item.score > 0)
 
     scored.sort((a, b) => {
-      if (activePreset === 'hot_pct') {
-        const pctA = a.srv.max_players > 0 ? a.srv.players / a.srv.max_players : 0
-        const pctB = b.srv.max_players > 0 ? b.srv.players / b.srv.max_players : 0
-        if (Math.abs(pctB - pctA) > 0.001) return pctB - pctA
-      } else if (activePreset === 'night_rush' || settings.sortBy === 'players') {
+      if (settings.sortBy === 'players') {
         if (b.srv.players !== a.srv.players) return b.srv.players - a.srv.players
       } else if (settings.sortBy === 'slots') {
         const freeA = Math.max(0, (a.srv.max_players || 0) - a.srv.players)
@@ -871,7 +855,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, orderMap, countryTab, favSet, selectedMode, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, orderMap, countryTab, favSet, selectedMode, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
 
@@ -1080,7 +1064,6 @@ export default function App() {
     !hasInteracted &&
     !query.trim() &&
     selectedMode === null &&
-    activePreset === null &&
     countryTab === 'ALL'
 
   return (
@@ -1160,7 +1143,7 @@ export default function App() {
                   aria-label="Очистить"
                   onClick={() => {
                     setQuery('')
-                    if (selectedMode === null && activePreset === null && countryTab === 'ALL') {
+                    if (selectedMode === null && countryTab === 'ALL') {
                       setHasInteracted(false)
                     }
                   }}
@@ -1212,60 +1195,42 @@ export default function App() {
             ))}
           </div>
 
-          {/* Centered Mode Pills */}
+          {/* Direct Mode Pills from the left */}
           {activePage === 'servers' && (
-            <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5">
+            <div className="flex w-full max-w-[740px] flex-wrap items-center justify-start gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   setHasInteracted(true)
                   setSelectedMode(null)
-                  setActivePreset(null)
                   if (countryTab === 'FAV') setCountryTab('ALL')
-                  if (window.location.hash.startsWith('#preset=')) {
-                    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                  }
                 }}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  !isStartScreen && selectedMode === null && activePreset === null && countryTab !== 'FAV'
+                  !isStartScreen && selectedMode === null && countryTab !== 'FAV'
                     ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
                 }`}
               >
                 Все
               </button>
-              {[
-                { id: 'pure_classic' as const, label: 'Классик' },
-                { id: 'live_pub' as const, label: 'Паблик' },
-                { id: 'hot_pct' as const, label: 'Живой' },
-                { id: 'quick_start' as const, label: 'Быстрый старт' },
-                { id: 'warmup' as const, label: 'Разминка' },
-                { id: 'recent' as const, label: 'Недавно' },
-              ].map((pill) => {
-                const isAct = activePreset === pill.id
+              {CS_MODES.map((mode) => {
+                const activeMode = selectedMode === mode.id
                 return (
                   <button
-                    key={pill.id}
+                    key={mode.id}
                     type="button"
                     onClick={() => {
                       setHasInteracted(true)
-                      setSelectedMode(null)
                       if (countryTab === 'FAV') setCountryTab('ALL')
-                      const next = isAct ? null : pill.id
-                      setActivePreset(next)
-                      if (next) {
-                        window.history.replaceState(null, '', `#preset=${encodeURIComponent(next)}`)
-                      } else if (window.location.hash.startsWith('#preset=')) {
-                        window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                      }
+                      setSelectedMode(activeMode ? null : mode.id)
                     }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                      isAct
+                      activeMode
                         ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                         : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
                     }`}
                   >
-                    {pill.label}
+                    {mode.label}
                   </button>
                 )
               })}
@@ -1274,7 +1239,6 @@ export default function App() {
                 onClick={() => {
                   setHasInteracted(true)
                   setSelectedMode(null)
-                  setActivePreset(null)
                   setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
                 }}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
@@ -1285,62 +1249,6 @@ export default function App() {
               >
                 Избранное
               </button>
-              <GlassPopover open={modesOpen} onOpenChange={setModesOpen} from="top">
-                <GlassPopoverTrigger
-                  className={`h-8 px-3 text-xs ${
-                    selectedMode
-                      ? '!bg-white !text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
-                      : ''
-                  }`}
-                >
-                  {selectedMode
-                    ? `${CS_MODES.find((m) => m.id === selectedMode)?.label || 'Режим'} ▾`
-                    : 'Ещё ▾'}
-                </GlassPopoverTrigger>
-                <GlassPopoverContent over="edge" side="bottom" align="end" className="max-h-72 w-60 overflow-y-auto p-3">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between px-2 py-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        Режимы CS 1.6
-                      </span>
-                      {selectedMode && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedMode(null)
-                            setModesOpen(false)
-                          }}
-                          className="text-[10px] text-neutral-400 hover:text-white"
-                        >
-                          Сбросить
-                        </button>
-                      )}
-                    </div>
-                    {CS_MODES.map((mode) => {
-                      const activeMode = selectedMode === mode.id
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => {
-                            setHasInteracted(true)
-                            setActivePreset(null)
-                            if (countryTab === 'FAV') setCountryTab('ALL')
-                            setSelectedMode(activeMode ? null : mode.id)
-                            setModesOpen(false)
-                          }}
-                          className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
-                            activeMode ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/10'
-                          }`}
-                        >
-                          <span>{mode.label}</span>
-                          {activeMode && <span className="text-[10px] text-neutral-300">✓</span>}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </GlassPopoverContent>
-              </GlassPopover>
             </div>
           )}
 
@@ -1441,7 +1349,6 @@ export default function App() {
                 onClick={() => {
                   setQuery('')
                   setSelectedMode(null)
-                  setActivePreset(null)
                   setCountryTab('ALL')
                   setSettings((s) => ({
                     ...s,
@@ -1450,9 +1357,6 @@ export default function App() {
                     hideBotsMode: 'off',
                     minPlayers: 0,
                   }))
-                  if (window.location.hash.startsWith('#preset=')) {
-                    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-                  }
                 }}
               >
                 Сбросить фильтры и поиск

@@ -53,7 +53,7 @@ export const TAG_SYNONYMS: Record<string, string[]> = {
   knife: ['knife', 'найф', 'ножи', 'ножевой', 'на ножах', '1hp', '35hp', '35хп', 'ka_'],
   deathrun: ['deathrun', 'death run', 'dr', 'детран', 'дезран', 'ловушки', 'кнопка', 'deathrun_'],
   surf: ['surf', 'серф', 'сёрф', 'рампы', 'surf_'],
-  kz: ['kz', 'kreedz', 'kzm', 'кз', 'кзм', 'кридз', 'паркур', 'прыжки', 'jump', 'climbing', 'lj', 'bkz_', 'lj_'],
+  kz: ['kz', 'kreedz', 'kzm', 'кз', 'кзм', 'кридз', 'паркур', 'прыжки', 'jump', 'climbing', 'lj', 'kz_', 'kzlu_', 'kzro_', 'bkz_', 'lj_'],
   bhop: ['bhop', 'b-hop', 'бхоп', 'банихоп', 'распрыжка', 'autobhop', 'bhop_'],
   hns: ['hns', 'hide n seek', 'хнс', 'прятки', 'догонялки', 'blockmaker', 'hns_'],
   jail: ['jail', 'jailbreak', 'jb', 'джайл', 'тюрьма', 'зек', 'саймон', 'охрана', 'jail_', 'jb_'],

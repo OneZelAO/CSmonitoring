@@ -119,7 +119,7 @@ TAG_RULES: Dict[str, List[str]] = {
     "kz": [
         r"\bkz\b", r"\bkreedz\b", r"\bkzm\b", r"(?<!\w)кз(?!\w)", r"кзм", r"кридз", r"паркур",
         r"прыжки", r"\bjump\b", r"\bclimbing\b", r"\blj\b",
-        r"(?<!\w)kz_", r"(?<!\w)bkz_", r"(?<!\w)lj_",
+        r"(?<!\w)kz_", r"(?<!\w)kzlu_", r"(?<!\w)kzro_", r"(?<!\w)bkz_", r"(?<!\w)lj_",
     ],
     "bhop": [
         r"\bbhop\b", r"\bb-hop\b", r"бхоп", r"банихоп", r"распрыжка",

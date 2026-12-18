@@ -11,17 +11,13 @@ export type ModeId =
   | 'public'
   | 'classic'
   | 'zombie'
-  | 'csdm'
-  | 'awp'
   | 'jail'
-  | 'knife'
-  | 'gungame'
-  | 'aim'
-  | 'deathrun'
-  | 'kz_bhop'
   | 'warcraft'
-  | 'surf'
-  | 'mix'
+  | 'kz'
+  | 'awp'
+  | 'knife'
+  | 'csdm'
+  | 'gungame'
 
 export interface CsModeOption {
   id: ModeId
@@ -30,20 +26,16 @@ export interface CsModeOption {
 }
 
 export const CS_MODES: readonly CsModeOption[] = [
-  { id: 'public', label: 'Паблик', tags: ['public'] },
-  { id: 'classic', label: 'Классика', tags: ['classic'] },
-  { id: 'zombie', label: 'Зомби-мод (ZM)', tags: ['zombie', 'zm_plague', 'zm_escape', 'zm_bio'] },
-  { id: 'csdm', label: 'CSDM / DM', tags: ['csdm'] },
+  { id: 'public', label: 'Public', tags: ['public'] },
+  { id: 'classic', label: 'Classic', tags: ['classic'] },
+  { id: 'zombie', label: 'Zombie', tags: ['zombie', 'zm_plague', 'zm_escape', 'zm_bio'] },
+  { id: 'jail', label: 'JailBreak', tags: ['jail'] },
+  { id: 'warcraft', label: 'Warcraft', tags: ['warcraft'] },
+  { id: 'kz', label: 'KZ', tags: ['kz', 'bhop'] },
   { id: 'awp', label: 'AWP', tags: ['awp'] },
-  { id: 'jail', label: 'JailBreak (JB)', tags: ['jail'] },
-  { id: 'knife', label: 'Knife / Ножи', tags: ['knife'] },
+  { id: 'knife', label: 'Knife', tags: ['knife'] },
+  { id: 'csdm', label: 'CSDM', tags: ['csdm'] },
   { id: 'gungame', label: 'GunGame', tags: ['gungame'] },
-  { id: 'aim', label: 'AIM / HS', tags: ['aim'] },
-  { id: 'deathrun', label: 'DeathRun', tags: ['deathrun'] },
-  { id: 'kz_bhop', label: 'KZ / Bhop', tags: ['kz', 'bhop'] },
-  { id: 'warcraft', label: 'Warcraft (WC3)', tags: ['warcraft'] },
-  { id: 'surf', label: 'Surf', tags: ['surf'] },
-  { id: 'mix', label: 'Mix / CW 5×5', tags: ['mix'] },
 ]
 
 export function matchesMode(srv: ServerItem, modeId: ModeId | null): boolean {
@@ -52,31 +44,15 @@ export function matchesMode(srv: ServerItem, modeId: ModeId | null): boolean {
   if (!mode) return true
   const tags = srv.auto_tags || []
   if (mode.tags.some((t) => tags.includes(t))) return true
-  if (modeId === 'awp') {
-    const mapLow = (srv.map || '').toLowerCase()
-    const nameLow = (srv.name || '').toLowerCase()
-    return mapLow.startsWith('awp_') || /\bawp\b|\bавп\b/i.test(nameLow)
-  }
+
+  const mapLow = (srv.map || '').toLowerCase()
+  const nameLow = (srv.name || '').toLowerCase()
+  if (modeId === 'awp') return mapLow.startsWith('awp_') || /\bawp\b|\bавп\b/i.test(nameLow)
+  if (modeId === 'zombie') return mapLow.startsWith('zm_') || mapLow.startsWith('ze_') || /\bzm\b/i.test(nameLow)
+  if (modeId === 'kz') return mapLow.startsWith('kz') || mapLow.startsWith('bhop_') || /\bkzm?\b/i.test(nameLow)
+  if (modeId === 'jail') return mapLow.startsWith('jail_') || mapLow.startsWith('jb_') || /\bjb\b/i.test(nameLow)
   return false
 }
-
-export type PresetId = 'live_pub' | 'hot_pct' | 'quick_start' | 'warmup' | 'night_rush' | 'pure_classic' | 'recent'
-
-export interface QuickPreset {
-  id: PresetId
-  label: string
-  description: string
-}
-
-export const QUICK_PRESETS: readonly QuickPreset[] = [
-  { id: 'live_pub', label: '🔥 Живой паблик', description: '8–28 игроков, не полный, без фейков' },
-  { id: 'hot_pct', label: '📈 Горячее сейчас', description: 'Плотно заполненные серверы по % мест' },
-  { id: 'quick_start', label: '⚡ Быстрый старт', description: 'Есть 2–8 свободных мест без фейк-ботов' },
-  { id: 'warmup', label: '🎯 Разминка AWP/CSDM', description: 'AWP / CSDM / AIM с живым онлайном' },
-  { id: 'night_rush', label: '🌙 Макс. онлайн', description: 'Самые заполненные чистые серверы' },
-  { id: 'pure_classic', label: '🛡 Чистая классика', description: 'Классика 1.6 без ботов' },
-  { id: 'recent', label: '🕒 Недавно играл', description: 'Ваша история подключений' },
-]
 
 export function hashSeedIp(seed: number, ip: string): number {
   let h = seed >>> 0
@@ -230,40 +206,6 @@ export function findWatchlistHits(servers: ServerItem[], watchlistNicks: string[
     }
   }
   return hits
-}
-
-export function matchesPreset(
-  srv: ServerItem,
-  preset: PresetId | null,
-  recentSet: Set<string>,
-): boolean {
-  if (!preset) return true
-  const isFake = Boolean(srv.fake_bots || srv.bot_status === 'fake')
-  switch (preset) {
-    case 'live_pub':
-      return !isFake && srv.players >= 8 && srv.players < Math.max(srv.max_players, 1)
-    case 'hot_pct':
-      return !isFake && srv.players >= 4 && srv.max_players > 0
-    case 'quick_start': {
-      if (isFake || srv.players <= 0 || srv.max_players <= 0) return false
-      const free = srv.max_players - srv.players
-      return free >= 2 && free <= 8
-    }
-    case 'warmup':
-      return (
-        !isFake &&
-        srv.players >= 2 &&
-        srv.auto_tags.some((t) => t === 'awp' || t === 'csdm' || t === 'aim')
-      )
-    case 'night_rush':
-      return !isFake && srv.players > 0
-    case 'pure_classic':
-      return !isFake && srv.bot_status !== 'possible' && srv.auto_tags.includes('classic')
-    case 'recent':
-      return recentSet.has(srv.ip)
-    default:
-      return true
-  }
 }
 
 export function getOnlineTrend(history?: number[], currentPlayers?: number): number | null {

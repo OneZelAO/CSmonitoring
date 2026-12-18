@@ -117,7 +117,7 @@ TAG_RULES: Dict[str, List[str]] = {
     ],
     "surf": [r"\bsurf\b", r"серф", r"сёрф", r"рампы", r"(?<!\w)surf_"],
     "kz": [
-        r"\bkz\b", r"\bkreedz\b", r"(?<!\w)кз(?!\w)", r"кридз", r"паркур",
+        r"\bkz\b", r"\bkreedz\b", r"\bkzm\b", r"(?<!\w)кз(?!\w)", r"кзм", r"кридз", r"паркур",
         r"прыжки", r"\bjump\b", r"\bclimbing\b", r"\blj\b",
         r"(?<!\w)kz_", r"(?<!\w)bkz_", r"(?<!\w)lj_",
     ],

@@ -39,6 +39,7 @@ import { scoreServer, type BotStatus, type ServerItem } from './search'
 import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
 import { MapPreview } from './components/MapPreview'
 import {
+  CS_MODES,
   QUICK_PRESETS,
   buildAddServerIssueUrl,
   findSimilarServers,
@@ -48,9 +49,11 @@ import {
   hashSeedIp,
   loadRecentServers,
   loadWatchlistNicks,
+  matchesMode,
   matchesPreset,
   pushRecentServer,
   saveWatchlistNicks,
+  type ModeId,
   type PresetId,
   type RecentServerEntry,
 } from './lib/features'
@@ -113,18 +116,6 @@ function getBotStatus(srv: ServerItem): BotStatus | null {
   if (srv.fake_bots) return 'fake'
   return null
 }
-
-const ALL_MODE_CHIPS = [
-  { label: 'Паблик', query: 'паблик' },
-  { label: 'Классика', query: 'классика' },
-  { label: 'Зомби-мод', query: 'зомби-мод' },
-  { label: 'Только Dust2', query: 'только dust2' },
-  { label: 'Бесплатный VIP', query: 'бесплатный вип' },
-  { label: 'CSDM', query: 'csdm' },
-  { label: 'AWP', query: 'awp' },
-  { label: 'Парашют', query: 'парашют' },
-  { label: 'DeathRun', query: 'deathrun' },
-]
 
 function loadSettings(): MonitorSettings {
   try {
@@ -659,6 +650,7 @@ export default function App() {
   const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(loadRecentServers)
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
   const [activePreset, setActivePreset] = useState<PresetId | null>(null)
+  const [selectedMode, setSelectedMode] = useState<ModeId | null>(null)
   const [activePage, setActivePage] = useState<ActivePage>('servers')
   const [modesOpen, setModesOpen] = useState(false)
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
@@ -838,6 +830,7 @@ export default function App() {
   const matches = useMemo(() => {
     const filtered = servers.filter((srv) => {
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
+      if (!matchesMode(srv, selectedMode)) return false
       if (!matchesPreset(srv, activePreset, recentSet)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
       if (settings.hideFull && srv.max_players > 0 && srv.players >= srv.max_players) return false
@@ -878,7 +871,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, orderMap, countryTab, favSet, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, orderMap, countryTab, favSet, selectedMode, activePreset, recentSet, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
 
@@ -1086,6 +1079,7 @@ export default function App() {
     activePage === 'servers' &&
     !hasInteracted &&
     !query.trim() &&
+    selectedMode === null &&
     activePreset === null &&
     countryTab === 'ALL'
 
@@ -1166,7 +1160,7 @@ export default function App() {
                   aria-label="Очистить"
                   onClick={() => {
                     setQuery('')
-                    if (activePreset === null && countryTab === 'ALL') {
+                    if (selectedMode === null && activePreset === null && countryTab === 'ALL') {
                       setHasInteracted(false)
                     }
                   }}
@@ -1225,6 +1219,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setHasInteracted(true)
+                  setSelectedMode(null)
                   setActivePreset(null)
                   if (countryTab === 'FAV') setCountryTab('ALL')
                   if (window.location.hash.startsWith('#preset=')) {
@@ -1232,7 +1227,7 @@ export default function App() {
                   }
                 }}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  !isStartScreen && activePreset === null && countryTab !== 'FAV'
+                  !isStartScreen && selectedMode === null && activePreset === null && countryTab !== 'FAV'
                     ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
                 }`}
@@ -1254,6 +1249,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setHasInteracted(true)
+                      setSelectedMode(null)
                       if (countryTab === 'FAV') setCountryTab('ALL')
                       const next = isAct ? null : pill.id
                       setActivePreset(next)
@@ -1277,6 +1273,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setHasInteracted(true)
+                  setSelectedMode(null)
                   setActivePreset(null)
                   setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
                 }}
@@ -1289,34 +1286,55 @@ export default function App() {
                 Избранное
               </button>
               <GlassPopover open={modesOpen} onOpenChange={setModesOpen} from="top">
-                <GlassPopoverTrigger className="h-8 px-3 text-xs">
-                  {(() => {
-                    const activeModes = ALL_MODE_CHIPS.filter((c) => query.toLowerCase().includes(c.query)).length
-                    return `Ещё${activeModes > 0 ? ` (${activeModes})` : ''} ▾`
-                  })()}
+                <GlassPopoverTrigger
+                  className={`h-8 px-3 text-xs ${
+                    selectedMode
+                      ? '!bg-white !text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
+                      : ''
+                  }`}
+                >
+                  {selectedMode
+                    ? `${CS_MODES.find((m) => m.id === selectedMode)?.label || 'Режим'} ▾`
+                    : 'Ещё ▾'}
                 </GlassPopoverTrigger>
-                <GlassPopoverContent over="edge" side="bottom" align="end" className="w-60 p-3">
+                <GlassPopoverContent over="edge" side="bottom" align="end" className="max-h-72 w-60 overflow-y-auto p-3">
                   <div className="flex flex-col gap-1">
-                    <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      Режимы игры
+                    <div className="flex items-center justify-between px-2 py-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        Режимы CS 1.6
+                      </span>
+                      {selectedMode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMode(null)
+                            setModesOpen(false)
+                          }}
+                          className="text-[10px] text-neutral-400 hover:text-white"
+                        >
+                          Сбросить
+                        </button>
+                      )}
                     </div>
-                    {ALL_MODE_CHIPS.map((chip) => {
-                      const activeChip = query.toLowerCase().includes(chip.query)
+                    {CS_MODES.map((mode) => {
+                      const activeMode = selectedMode === mode.id
                       return (
                         <button
-                          key={chip.query}
+                          key={mode.id}
                           type="button"
                           onClick={() => {
                             setHasInteracted(true)
-                            toggleChip(chip.query)
+                            setActivePreset(null)
+                            if (countryTab === 'FAV') setCountryTab('ALL')
+                            setSelectedMode(activeMode ? null : mode.id)
                             setModesOpen(false)
                           }}
                           className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
-                            activeChip ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/10'
+                            activeMode ? 'bg-white/15 font-semibold text-white' : 'text-neutral-200 hover:bg-white/10'
                           }`}
                         >
-                          <span>{chip.label}</span>
-                          {activeChip && <span className="text-[10px] text-neutral-300">✓</span>}
+                          <span>{mode.label}</span>
+                          {activeMode && <span className="text-[10px] text-neutral-300">✓</span>}
                         </button>
                       )
                     })}
@@ -1375,9 +1393,19 @@ export default function App() {
         ) : (
           <>
 
-        {/* Active Click-Filter Bar (only when country or query filter is active) */}
-        {(countryTab !== 'ALL' && countryTab !== 'FAV') || query.trim() ? (
+        {/* Active Click-Filter Bar (only when country, mode, or query filter is active) */}
+        {(countryTab !== 'ALL' && countryTab !== 'FAV') || selectedMode !== null || query.trim() ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5 px-1 text-[11px]">
+            {selectedMode !== null && (
+              <button
+                type="button"
+                onClick={() => setSelectedMode(null)}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-white hover:bg-white/20"
+              >
+                <span>Режим: {CS_MODES.find((m) => m.id === selectedMode)?.label}</span>
+                <span className="text-neutral-400">×</span>
+              </button>
+            )}
             {countryTab !== 'ALL' && countryTab !== 'FAV' && (
               <button
                 type="button"
@@ -1412,6 +1440,7 @@ export default function App() {
                 className="tactile-press border border-white/25 bg-white/10 text-xs text-white"
                 onClick={() => {
                   setQuery('')
+                  setSelectedMode(null)
                   setActivePreset(null)
                   setCountryTab('ALL')
                   setSettings((s) => ({

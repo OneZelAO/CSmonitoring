@@ -7,6 +7,59 @@ export interface RecentServerEntry {
   visitedAt: number
 }
 
+export type ModeId =
+  | 'public'
+  | 'classic'
+  | 'zombie'
+  | 'csdm'
+  | 'awp'
+  | 'jail'
+  | 'knife'
+  | 'gungame'
+  | 'aim'
+  | 'deathrun'
+  | 'kz_bhop'
+  | 'warcraft'
+  | 'surf'
+  | 'mix'
+
+export interface CsModeOption {
+  id: ModeId
+  label: string
+  tags: readonly string[]
+}
+
+export const CS_MODES: readonly CsModeOption[] = [
+  { id: 'public', label: 'Паблик', tags: ['public'] },
+  { id: 'classic', label: 'Классика', tags: ['classic'] },
+  { id: 'zombie', label: 'Зомби-мод (ZM)', tags: ['zombie', 'zm_plague', 'zm_escape', 'zm_bio'] },
+  { id: 'csdm', label: 'CSDM / DM', tags: ['csdm'] },
+  { id: 'awp', label: 'AWP', tags: ['awp'] },
+  { id: 'jail', label: 'JailBreak (JB)', tags: ['jail'] },
+  { id: 'knife', label: 'Knife / Ножи', tags: ['knife'] },
+  { id: 'gungame', label: 'GunGame', tags: ['gungame'] },
+  { id: 'aim', label: 'AIM / HS', tags: ['aim'] },
+  { id: 'deathrun', label: 'DeathRun', tags: ['deathrun'] },
+  { id: 'kz_bhop', label: 'KZ / Bhop', tags: ['kz', 'bhop'] },
+  { id: 'warcraft', label: 'Warcraft (WC3)', tags: ['warcraft'] },
+  { id: 'surf', label: 'Surf', tags: ['surf'] },
+  { id: 'mix', label: 'Mix / CW 5×5', tags: ['mix'] },
+]
+
+export function matchesMode(srv: ServerItem, modeId: ModeId | null): boolean {
+  if (!modeId) return true
+  const mode = CS_MODES.find((m) => m.id === modeId)
+  if (!mode) return true
+  const tags = srv.auto_tags || []
+  if (mode.tags.some((t) => tags.includes(t))) return true
+  if (modeId === 'awp') {
+    const mapLow = (srv.map || '').toLowerCase()
+    const nameLow = (srv.name || '').toLowerCase()
+    return mapLow.startsWith('awp_') || /\bawp\b|\bавп\b/i.test(nameLow)
+  }
+  return false
+}
+
 export type PresetId = 'live_pub' | 'hot_pct' | 'quick_start' | 'warmup' | 'night_rush' | 'pure_classic' | 'recent'
 
 export interface QuickPreset {

@@ -247,15 +247,15 @@ function OnlineSparkline({ history, maxPlayers }: { history?: number[]; maxPlaye
       <svg viewBox={`0 0 ${w} ${h}`} className="h-8 w-full overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#B4F01E" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#B4F01E" stopOpacity="0" />
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
         </defs>
         <polygon points={areaPath} fill="url(#sparkGrad)" />
         <polyline
           points={linePath}
           fill="none"
-          stroke="#B4F01E"
+          stroke="rgba(255, 255, 255, 0.85)"
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -304,7 +304,7 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
       <span
         className={`h-2.5 w-2.5 rounded-full ${
           isOnline
-            ? 'bg-[#32D74B] shadow-[0_0_8px_rgba(50,215,75,0.55)]'
+            ? 'bg-white/85 shadow-[0_0_8px_rgba(255,255,255,0.45)]'
             : 'bg-[#FF453A] shadow-[0_0_8px_rgba(255,69,58,0.55)]'
         }`}
       />
@@ -344,7 +344,7 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
         }}
         title={isFav ? 'Убрать из избранного' : 'В избранное'}
         className={`tactile-press text-center text-sm ${
-          isFav ? 'text-[#B4F01E]' : 'text-neutral-500 hover:text-neutral-200'
+          isFav ? 'text-white' : 'text-neutral-500 hover:text-neutral-200'
         }`}
       >
         {isFav ? '★' : '☆'}
@@ -409,7 +409,7 @@ function ServerInspectorContent({
     onRecordRecent(srv)
     const started = sweepPage({
       ...sweepFrom(e.currentTarget, 'bottom'),
-      colors: ['#B4F01E', '#32D74B', '#1A1A1F', '#B4F01E'],
+      colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
       work: new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
       change: () => {
         setConnectState('success')
@@ -439,7 +439,7 @@ function ServerInspectorContent({
           <span
             className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${
               isOnline
-                ? 'bg-[#32D74B] shadow-[0_0_10px_rgba(50,215,75,0.65)]'
+                ? 'bg-white/85 shadow-[0_0_10px_rgba(255,255,255,0.45)]'
                 : 'bg-[#FF453A] shadow-[0_0_10px_rgba(255,69,58,0.65)]'
             }`}
           />
@@ -457,7 +457,13 @@ function ServerInspectorContent({
             <span className="bot-pill bot-pill-demo">Демо HLTV</span>
           )}
           {(isFull || isTop) && getBotStatus(srv) !== 'fake' && (
-            <span className={`css-glass-badge ${isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}`}>
+            <span
+              className={`css-glass-badge ${
+                isFull
+                  ? 'bg-[#FF453A] text-white'
+                  : 'border border-white/35 bg-white/85 text-neutral-950'
+              }`}
+            >
               {isFull ? 'FULL' : 'TOP'}
             </span>
           )}
@@ -466,7 +472,7 @@ function ServerInspectorContent({
             onClick={() => onToggleFav(srv.ip)}
             className={`tactile-press rounded-full border px-2 py-0.5 text-xs ${
               isFav
-                ? 'border-[#B4F01E]/50 bg-[#B4F01E]/15 text-[#B4F01E]'
+                ? 'border-white/45 bg-white/15 text-white'
                 : 'border-white/12 bg-white/5 text-neutral-400 hover:text-white'
             }`}
           >
@@ -524,7 +530,7 @@ function ServerInspectorContent({
         <div className="h-2 overflow-hidden rounded-full bg-white/10">
           <div
             className={`h-full rounded-full transition-[width] duration-300 ${
-              !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-[#B4F01E]' : 'bg-[#32D74B]'
+              !isOnline ? 'bg-[#FF453A]' : pct >= 85 ? 'bg-white/90' : 'bg-white/65'
             }`}
             style={{ width: `${pct}%` }}
           />
@@ -534,7 +540,7 @@ function ServerInspectorContent({
 
       {/* IP + Source */}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs">
-        <code className="select-all text-[#B4F01E]">{srv.ip}</code>
+        <code className="select-all text-neutral-100">{srv.ip}</code>
         {srv.source && <span className="truncate text-[10px] text-neutral-500">{srv.source}</span>}
       </div>
 
@@ -546,7 +552,7 @@ function ServerInspectorContent({
             <span
               key={tag}
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                hit ? 'border border-[#B4F01E]/40 bg-[#B4F01E]/15 text-[#B4F01E]' : 'bg-white/6 text-neutral-400'
+                hit ? 'border border-white/35 bg-white/15 text-white' : 'bg-white/6 text-neutral-400'
               }`}
             >
               {tag}
@@ -559,7 +565,7 @@ function ServerInspectorContent({
       <div className="rounded-2xl border border-white/10 bg-black/40 p-3">
         <div className="mb-2 flex items-center justify-between text-xs font-bold text-neutral-200">
           <span>👥 Игроки на сервере</span>
-          <span className="font-mono text-[11px] text-[#B4F01E]">{srv.players_list?.length ?? 0}</span>
+          <span className="font-mono text-[11px] text-neutral-200">{srv.players_list?.length ?? 0}</span>
         </div>
 
         {srv.players_list && srv.players_list.length > 0 ? (
@@ -582,19 +588,19 @@ function ServerInspectorContent({
                   <div
                     key={`${pl.name}-${i}`}
                     className={`grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] ${
-                      isMatchedPl ? 'bg-[#B4F01E]/18 ring-1 ring-[#B4F01E]/40' : 'odd:bg-white/[0.03]'
+                      isMatchedPl ? 'bg-white/14 ring-1 ring-white/35' : 'odd:bg-white/[0.03]'
                     }`}
                   >
                     <span
                       className={`flex min-w-0 items-center gap-1.5 font-medium ${
-                        isMatchedPl ? 'text-[#B4F01E]' : 'text-neutral-100'
+                        isMatchedPl ? 'text-white font-semibold' : 'text-neutral-100'
                       }`}
                       title={pl.name}
                     >
                       <span className="truncate">{pl.name}</span>
                       {isDemoBot && <span className="bot-pill bot-pill-demo">HLTV</span>}
                     </span>
-                    <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">{pl.score}</span>
+                    <span className="text-right font-mono font-bold tabular-nums text-neutral-200">{pl.score}</span>
                     <span className="text-right font-mono tabular-nums text-neutral-400">
                       {formatDuration(pl.duration)}
                     </span>
@@ -1184,10 +1190,10 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
-                CS 1.6 <span className="text-[#B4F01E]">Поиск</span>
+                CS 1.6 <span className="text-neutral-300">Поиск</span>
               </h1>
               <span className="hidden rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-neutral-400 sm:inline-flex items-center gap-1.5">
-                <GlassCounter value={matches.length} follow className="font-mono font-bold text-[#B4F01E]" />
+                <GlassCounter value={matches.length} follow className="font-mono font-bold text-white" />
                 <span>/</span>
                 <GlassCounter value={servers.length} follow className="font-mono text-neutral-300" />
                 <span>• Онлайн:</span>
@@ -1210,7 +1216,7 @@ export default function App() {
                   href={buildAddServerIssueUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="css-glass-pill-item text-[#B4F01E]"
+                  className="css-glass-pill-item text-white"
                 >
                   + Сервер
                 </a>
@@ -1232,10 +1238,10 @@ export default function App() {
               </div>
               <GlassButton
                 size="md"
-                material={settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0 ? 'tinted' : 'clear'}
+                material="clear"
                 className={`tactile-press shrink-0 ${
                   settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
-                    ? 'bg-[#B4F01E]/20 text-[#B4F01E]'
+                    ? 'border border-white/40 bg-white/15 text-white'
                     : 'text-neutral-200'
                 }`}
                 onClick={() => setSettingsOpen(true)}
@@ -1254,7 +1260,7 @@ export default function App() {
                 options={COUNTRY_TABS}
                 value={countryTab}
                 onValueChange={setCountryTab}
-                highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+                highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
                 className="text-neutral-300"
               />
             </div>
@@ -1266,9 +1272,9 @@ export default function App() {
                   <GlassButton
                     key={chip.query}
                     size="sm"
-                    material={activeChip ? 'tinted' : 'clear'}
+                    material="clear"
                     className={`tactile-press shrink-0 ${
-                      activeChip ? 'bg-[#B4F01E]/20 text-[#B4F01E]' : 'text-neutral-200'
+                      activeChip ? 'border border-white/40 bg-white/15 text-white' : 'text-neutral-200'
                     }`}
                     onClick={() => toggleChip(chip.query)}
                   >
@@ -1300,7 +1306,7 @@ export default function App() {
                   }}
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                     isAct
-                      ? 'border-[#B4F01E]/60 bg-[#B4F01E]/20 text-[#B4F01E]'
+                      ? 'border-white/50 bg-white/16 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
                       : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25 hover:text-white'
                   }`}
                 >
@@ -1345,11 +1351,11 @@ export default function App() {
                       <span className="truncate text-xs font-bold text-white" title={srv.name}>
                         {srv.name}
                       </span>
-                      <span className="css-glass-badge shrink-0 bg-[#B4F01E] text-neutral-950">TOP</span>
+                      <span className="css-glass-badge shrink-0 border border-white/35 bg-white/85 text-neutral-950">TOP</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="truncate font-mono text-neutral-400">{srv.map}</span>
-                      <span className="shrink-0 font-mono font-bold tabular-nums text-[#32D74B]">
+                      <span className="shrink-0 font-mono font-bold tabular-nums text-white">
                         {srv.players}/{srv.max_players}
                       </span>
                     </div>
@@ -1453,14 +1459,14 @@ export default function App() {
               <span>База серверов •</span>
               <GlassCounter value={servers.length} follow className="font-mono font-semibold text-neutral-300" />
               <span>серверов • Общий онлайн:</span>
-              <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-[#B4F01E]" />
+              <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-white" />
               <span>• Обновлено {formatTimeHHMM(updatedAt)}</span>
             </span>
           )}
           <a
             href="./MasterServers.vdf"
             download="MasterServers.vdf"
-            className="border-b border-dashed border-neutral-600 text-neutral-400 hover:border-[#B4F01E] hover:text-[#B4F01E]"
+            className="border-b border-dashed border-neutral-600 text-neutral-400 hover:border-white hover:text-white"
           >
             Скачать чистый поиск (.vdf)
           </a>
@@ -1511,7 +1517,7 @@ export default function App() {
               options={SETTINGS_TABS}
               value={settingsTab}
               onValueChange={setSettingsTab}
-              highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+              highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
               className="text-neutral-300"
             />
           </div>
@@ -1526,14 +1532,14 @@ export default function App() {
                   options={SORT_TABS}
                   value={settings.sortBy}
                   onValueChange={(sortBy) => setSettings((s) => ({ ...s, sortBy }))}
-                  highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+                  highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
                   className="text-neutral-300"
                 />
               </div>
 
               <Switch
                 theme="dark"
-                color="#B4F01E"
+                color="#e5e5ea"
                 size="sm"
                 label="Скрывать пустые серверы (0 игроков)"
                 checked={settings.hideEmpty}
@@ -1542,7 +1548,7 @@ export default function App() {
 
               <Switch
                 theme="dark"
-                color="#B4F01E"
+                color="#e5e5ea"
                 size="sm"
                 label="Скрывать полностью заполненные"
                 checked={settings.hideFull}
@@ -1557,7 +1563,7 @@ export default function App() {
                   options={HIDE_BOTS_TABS}
                   value={settings.hideBotsMode}
                   onValueChange={(hideBotsMode) => setSettings((s) => ({ ...s, hideBotsMode }))}
-                  highlightClassName="bg-[#B4F01E] text-neutral-950 font-bold"
+                  highlightClassName="bg-white/18 text-white border border-white/30 font-semibold"
                   className="text-neutral-300"
                 />
                 <div className="mt-1 text-[10px] text-neutral-500">
@@ -1567,7 +1573,7 @@ export default function App() {
 
               <RangeSlider
                 theme="dark"
-                color="#B4F01E"
+                color="#e5e5ea"
                 size="sm"
                 label="Минимум игроков онлайн"
                 min={0}
@@ -1599,9 +1605,9 @@ export default function App() {
                 </GlassButton>
                 <GlassButton
                   size="sm"
-                  material="tinted"
+                  material="clear"
                   disabled={refreshing}
-                  className="tactile-press justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+                  className="tactile-press justify-center border border-white/35 bg-white/12 font-semibold text-white"
                   onClick={() => void fetchServersBase(true)}
                 >
                   {refreshing ? 'Обновление...' : 'Обновить базу'}
@@ -1612,7 +1618,7 @@ export default function App() {
             <div className="flex flex-col gap-4 py-1">
               <Switch
                 theme="dark"
-                color="#B4F01E"
+                color="#e5e5ea"
                 size="sm"
                 label="Уменьшить анимации (Steam Overlay)"
                 checked={settings.reduceMotion}
@@ -1640,7 +1646,7 @@ export default function App() {
       <GlassDialog open={Boolean(modalServer)} onOpenChange={(open) => !open && setModalServer(null)}>
         <GlassDialogContent className="max-w-md text-neutral-100">
           <GlassDialogTitle>{modalServer?.name || 'Отзывы о сервере'}</GlassDialogTitle>
-          <GlassDialogDescription className="font-mono text-xs text-[#B4F01E]">
+          <GlassDialogDescription className="font-mono text-xs text-neutral-300">
             {modalServer?.ip}
           </GlassDialogDescription>
 
@@ -1685,14 +1691,14 @@ export default function App() {
                   value={nick}
                   onChange={(e) => setNick(e.target.value)}
                   placeholder="Твой ник (необязательно)"
-                  className="w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-[#B4F01E]"
+                  className="w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-white/50"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <GlassButton
                     type="button"
                     size="sm"
-                    material={vote === 1 ? 'tinted' : 'clear'}
-                    className={`tactile-press ${vote === 1 ? 'bg-[#32D74B]/25 text-[#32D74B]' : 'text-neutral-300'}`}
+                    material="clear"
+                    className={`tactile-press ${vote === 1 ? 'border border-white/40 bg-white/15 text-white' : 'text-neutral-300'}`}
                     onClick={() => setVote(1)}
                   >
                     👍 Плюс
@@ -1700,8 +1706,8 @@ export default function App() {
                   <GlassButton
                     type="button"
                     size="sm"
-                    material={vote === -1 ? 'tinted' : 'clear'}
-                    className={`tactile-press ${vote === -1 ? 'bg-[#FF453A]/25 text-[#FF453A]' : 'text-neutral-300'}`}
+                    material="clear"
+                    className={`tactile-press ${vote === -1 ? 'border border-[#FF453A]/50 bg-[#FF453A]/15 text-[#FF453A]' : 'text-neutral-300'}`}
                     onClick={() => setVote(-1)}
                   >
                     👎 Минус
@@ -1720,7 +1726,7 @@ export default function App() {
                           return next.slice(0, 120)
                         })
                       }
-                      className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-neutral-300 hover:border-[#B4F01E]/50 hover:text-[#B4F01E]"
+                      className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-neutral-300 hover:border-white/40 hover:text-white"
                     >
                       + {tag}
                     </button>
@@ -1731,17 +1737,17 @@ export default function App() {
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   placeholder="Короткий отзыв (до 120 символов, удалится через 48 ч)..."
-                  className="min-h-[60px] w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-[#B4F01E]"
+                  className="min-h-[60px] w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white outline-none focus:border-white/50"
                 />
                 {formMsg.text && (
-                  <div className={`text-xs ${formMsg.ok ? 'text-[#32D74B]' : 'text-[#FF453A]'}`}>{formMsg.text}</div>
+                  <div className={`text-xs ${formMsg.ok ? 'text-white' : 'text-[#FF453A]'}`}>{formMsg.text}</div>
                 )}
                 <GlassButton
                   type="submit"
                   size="sm"
-                  material="tinted"
+                  material="clear"
                   disabled={submitting}
-                  className="tactile-press w-full justify-center bg-[#B4F01E] font-semibold text-neutral-950"
+                  className="tactile-press w-full justify-center border border-white/35 bg-white/12 font-semibold text-white"
                 >
                   {submitting ? 'Отправка...' : 'Отправить отзыв'}
                 </GlassButton>
@@ -1788,7 +1794,7 @@ export default function App() {
                     <span>{item.label}</span>
                     <button
                       type="button"
-                      className="rounded-full bg-[#B4F01E]/20 px-2 py-0.5 text-[10px] font-bold text-[#B4F01E] hover:bg-[#B4F01E]/30"
+                      className="rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-white/20"
                       onClick={() => {
                         void navigator.clipboard?.writeText(item.code).catch(() => {})
                         toast.success({ title: 'Код скопирован', description: item.label })

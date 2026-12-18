@@ -68,7 +68,7 @@ export function EmbedWidget({ serverIp }: EmbedWidgetProps) {
           href={monitorHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 hover:border-[#B4F01E] hover:text-[#B4F01E]"
+          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 hover:border-white/40 hover:text-white"
         >
           Мониторинг
         </a>
@@ -84,7 +84,7 @@ export function EmbedWidget({ serverIp }: EmbedWidgetProps) {
         : '#3fb950'
 
   return (
-    <div className="flex min-h-[90px] w-full items-center justify-between gap-3 rounded-2xl border border-[#B4F01E]/25 bg-[#121214] px-3.5 py-2.5 text-neutral-100">
+    <div className="flex min-h-[90px] w-full items-center justify-between gap-3 rounded-2xl border border-white/25 bg-[#121214]/95 px-3.5 py-2.5 text-neutral-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span
@@ -96,7 +96,7 @@ export function EmbedWidget({ serverIp }: EmbedWidgetProps) {
             href={monitorHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="truncate text-xs font-bold text-white hover:text-[#B4F01E]"
+            className="truncate text-xs font-bold text-white hover:text-neutral-200"
             title={server.name}
           >
             {server.name}
@@ -104,8 +104,8 @@ export function EmbedWidget({ serverIp }: EmbedWidgetProps) {
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-neutral-400">
           <span className="font-mono text-neutral-300">{server.ip}</span>
-          <span className="truncate font-mono text-[#B4F01E]">{server.map}</span>
-          <span className="font-mono font-bold tabular-nums text-[#32D74B]">
+          <span className="truncate font-mono text-neutral-200">{server.map}</span>
+          <span className="font-mono font-bold tabular-nums text-white">
             {server.players}/{server.max_players}
           </span>
         </div>
@@ -114,7 +114,7 @@ export function EmbedWidget({ serverIp }: EmbedWidgetProps) {
       <a
         href={`steam://connect/${encodeURIComponent(server.ip)}`}
         target="_top"
-        className="shrink-0 rounded-full bg-[#B4F01E] px-3.5 py-1.5 text-xs font-bold text-neutral-950 transition hover:brightness-110"
+        className="shrink-0 rounded-full border border-white/35 bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition hover:border-white/55 hover:bg-white/25"
       >
         Играть
       </a>

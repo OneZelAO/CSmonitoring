@@ -48,7 +48,7 @@ export function ConsoleGuideModal({ open, onOpenChange }: ConsoleGuideModalProps
                 <span>{item.title}</span>
                 <button
                   type="button"
-                  className="shrink-0 rounded-full bg-[#B4F01E]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#B4F01E] hover:bg-[#B4F01E]/30"
+                  className="shrink-0 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-white hover:bg-white/20"
                   onClick={() => {
                     void navigator.clipboard?.writeText(item.code).catch(() => {})
                     toast.success({ title: 'Скопировано в буфер', description: item.title })
@@ -57,7 +57,7 @@ export function ConsoleGuideModal({ open, onOpenChange }: ConsoleGuideModalProps
                   Копировать
                 </button>
               </div>
-              <code className="block break-all font-mono text-[11px] text-[#B4F01E]">{item.code}</code>
+              <code className="block break-all font-mono text-[11px] text-neutral-200">{item.code}</code>
             </div>
           ))}
 
@@ -66,7 +66,7 @@ export function ConsoleGuideModal({ open, onOpenChange }: ConsoleGuideModalProps
             <ol className="list-inside list-decimal space-y-1 text-[11px] text-neutral-300">
               <li>Нажмите «Скачать чистый поиск (.vdf)» внизу страницы.</li>
               <li>
-                Скопируйте файл в папку <code className="font-mono text-[#B4F01E]">platform/config/</code> внутри вашей
+                Скопируйте файл в папку <code className="font-mono text-white">platform/config/</code> внутри вашей
                 Counter-Strike 1.6 (с заменой).
               </li>
               <li>Поставьте в свойствах файла галочку «Только чтение», чтобы сторонние серверы не перезаписали его.</li>
@@ -145,11 +145,11 @@ export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: Pulse
             </div>
             <div className="rounded-xl border border-white/10 bg-black/35 p-2.5 text-center">
               <div className="text-[10px] text-neutral-400">Игроков онлайн</div>
-              <div className="mt-0.5 font-mono text-base font-bold text-[#B4F01E]">{stats.totalPlayers}</div>
+              <div className="mt-0.5 font-mono text-base font-bold text-white">{stats.totalPlayers}</div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/35 p-2.5 text-center">
               <div className="text-[10px] text-neutral-400">Без фейк-ботов</div>
-              <div className="mt-0.5 font-mono text-base font-bold text-[#32D74B]">{stats.cleanPct}%</div>
+              <div className="mt-0.5 font-mono text-base font-bold text-neutral-100">{stats.cleanPct}%</div>
             </div>
           </div>
 
@@ -171,7 +171,7 @@ export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: Pulse
                     className="group flex flex-col gap-1 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/5"
                   >
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-mono font-semibold text-neutral-200 group-hover:text-[#B4F01E]">
+                      <span className="font-mono font-semibold text-neutral-200 group-hover:text-white">
                         {item.map}
                       </span>
                       <span className="font-mono tabular-nums text-neutral-400">
@@ -180,7 +180,7 @@ export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: Pulse
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                       <div
-                        className="h-full rounded-full bg-[#B4F01E]/80"
+                        className="h-full rounded-full bg-white/70"
                         style={{ width: `${Math.max(4, pct)}%` }}
                       />
                     </div>
@@ -201,7 +201,7 @@ export function PulseModal({ open, onOpenChange, servers, onFilterByMap }: Pulse
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px]"
                 >
                   <span className="font-bold text-white">{c.country}</span>
-                  <span className="font-mono tabular-nums text-[#B4F01E]">{c.players}</span>
+                  <span className="font-mono tabular-nums text-neutral-200">{c.players}</span>
                   <span className="text-neutral-500">({c.count})</span>
                 </span>
               ))}
@@ -272,13 +272,13 @@ export function WatchlistModal({
                 value={nickInput}
                 onChange={(e) => setNickInput(e.target.value)}
                 placeholder="Ник друга (мин. 2 символа)..."
-                className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/45 px-3 py-1.5 text-xs text-white outline-none focus:border-[#B4F01E]"
+                className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/45 px-3 py-1.5 text-xs text-white outline-none focus:border-white/50"
               />
               <GlassButton
                 type="submit"
                 size="sm"
-                material="tinted"
-                className="tactile-press shrink-0 bg-[#B4F01E] font-semibold text-neutral-950"
+                material="clear"
+                className="tactile-press shrink-0 border border-white/30 bg-white/10 font-semibold text-white"
               >
                 Добавить
               </GlassButton>
@@ -293,7 +293,7 @@ export function WatchlistModal({
                       key={n}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${
                         isOnline
-                          ? 'border-[#32D74B]/50 bg-[#32D74B]/15 text-[#7ee787]'
+                          ? 'border-white/40 bg-white/15 text-white'
                           : 'border-white/10 bg-white/5 text-neutral-300'
                       }`}
                     >
@@ -322,15 +322,15 @@ export function WatchlistModal({
                       onSelectServer(hit.ip)
                       onOpenChange(false)
                     }}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#32D74B]/30 bg-[#32D74B]/10 px-2.5 py-1.5 text-left transition hover:bg-[#32D74B]/20"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-left transition hover:bg-white/15"
                   >
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-white">
-                        🟢 {hit.playerName}
+                        ● {hit.playerName}
                       </div>
                       <div className="truncate text-[10px] text-neutral-300">{hit.serverName}</div>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-[#B4F01E]">{hit.map}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-neutral-200">{hit.map}</span>
                   </button>
                 ))}
               </div>
@@ -373,7 +373,7 @@ export function WatchlistModal({
                       onSelectServer(r.ip)
                       onOpenChange(false)
                     }}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5 text-left transition hover:border-[#B4F01E]/40 hover:bg-white/[0.06]"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5 text-left transition hover:border-white/35 hover:bg-white/[0.06]"
                   >
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-neutral-200">{r.name}</div>

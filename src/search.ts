@@ -16,6 +16,8 @@ export interface ServerItem {
   auto_tags: string[]
   source?: string
   players_list?: ServerPlayer[]
+  fake_bots?: boolean
+  history?: number[]
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {
@@ -95,17 +97,23 @@ function resolveMatchingTags(tokenRaw: string, tokenNorm: string): Set<string> {
   return matched
 }
 
-export function scoreServer(srv: ServerItem, queryRaw: string, tokens: string[]): { score: number; matchedTags: Set<string> } {
+export function scoreServer(
+  srv: ServerItem,
+  queryRaw: string,
+  tokens: string[],
+): { score: number; matchedTags: Set<string>; matchedPlayers: Set<string> } {
   const nameRaw = (srv.name || '').toLowerCase()
   const nameNorm = srv.name_norm || normalizeText(nameRaw)
   const mapRaw = (srv.map || '').toLowerCase()
   const ipRaw = (srv.ip || '').toLowerCase()
   const tags = srv.auto_tags || []
+  const playersList = srv.players_list || []
   const queryNorm = normalizeText(queryRaw)
 
   let totalScore = 0
   let matchedTokens = 0
   const matchedTags = new Set<string>()
+  const matchedPlayers = new Set<string>()
 
   for (const [tag, syns] of Object.entries(NORMALIZED_SYNONYMS)) {
     if (!tags.includes(tag)) continue
@@ -119,8 +127,23 @@ export function scoreServer(srv: ServerItem, queryRaw: string, tokens: string[])
   }
 
   for (const token of tokens) {
-    const tokenNorm = normalizeText(token)
+    const isPlayerPrefix = token.startsWith('@') && token.length > 1
+    const cleanToken = isPlayerPrefix ? token.slice(1) : token
+    const tokenNorm = normalizeText(cleanToken)
     let tokenHit = false
+
+    if (isPlayerPrefix) {
+      for (const pl of playersList) {
+        const pLow = pl.name.toLowerCase()
+        if (pLow.includes(cleanToken) || normalizeText(pLow).includes(tokenNorm)) {
+          totalScore += 12
+          matchedPlayers.add(pl.name)
+          tokenHit = true
+        }
+      }
+      if (tokenHit) matchedTokens += 1
+      continue
+    }
 
     if (ipRaw.includes(token)) {
       totalScore += 10
@@ -133,6 +156,15 @@ export function scoreServer(srv: ServerItem, queryRaw: string, tokens: string[])
     if (nameRaw.includes(token) || nameNorm.includes(tokenNorm)) {
       totalScore += 4
       tokenHit = true
+    }
+
+    for (const pl of playersList) {
+      const pLow = pl.name.toLowerCase()
+      if (pLow.includes(token) || normalizeText(pLow).includes(tokenNorm)) {
+        totalScore += 3
+        matchedPlayers.add(pl.name)
+        tokenHit = true
+      }
     }
 
     const impliedTags = resolveMatchingTags(token, tokenNorm)
@@ -151,7 +183,7 @@ export function scoreServer(srv: ServerItem, queryRaw: string, tokens: string[])
     totalScore += 10
   }
 
-  return { score: totalScore, matchedTags }
+  return { score: totalScore, matchedTags, matchedPlayers }
 }
 
 export function sanitizeUserText(str: string, maxLen: number): string {

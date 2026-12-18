@@ -53,6 +53,7 @@ interface MonitorSettings {
   sortBy: SortMode
   hideEmpty: boolean
   hideFull: boolean
+  hideFakeBots: boolean
   minPlayers: number
   reduceMotion: boolean
 }
@@ -61,6 +62,7 @@ const DEFAULT_SETTINGS: MonitorSettings = {
   sortBy: 'relevance',
   hideEmpty: false,
   hideFull: false,
+  hideFakeBots: false,
   minPlayers: 0,
   reduceMotion: false,
 }
@@ -183,6 +185,57 @@ function isEditableTarget(target: EventTarget | null): boolean {
   )
 }
 
+function OnlineSparkline({ history, maxPlayers }: { history?: number[]; maxPlayers: number }) {
+  const pts = history && history.length > 0 ? history : []
+  if (pts.length < 2) {
+    return (
+      <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-500">
+        <span>График онлайна (24ч)</span>
+        <span>Накопление данных ({pts.length} точ.)</span>
+      </div>
+    )
+  }
+
+  const w = 220
+  const h = 34
+  const ceil = Math.max(maxPlayers || 32, ...pts, 1)
+  const coords = pts.map((val, idx) => {
+    const x = (idx / (pts.length - 1)) * w
+    const y = h - 3 - (Math.max(0, val) / ceil) * (h - 6)
+    return `${x.toFixed(1)},${y.toFixed(1)}`
+  })
+  const linePath = coords.join(' ')
+  const areaPath = `0,${h} ${linePath} ${w},${h}`
+
+  return (
+    <div className="mt-2.5 border-t border-white/8 pt-2">
+      <div className="mb-1 flex items-center justify-between text-[10px] text-neutral-400">
+        <span>📈 Динамика онлайна</span>
+        <span className="font-mono text-neutral-500">
+          мин {Math.min(...pts)} • макс {Math.max(...pts)}
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-8 w-full overflow-visible" aria-hidden="true">
+        <defs>
+          <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#B4F01E" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#B4F01E" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon points={areaPath} fill="url(#sparkGrad)" />
+        <polyline
+          points={linePath}
+          fill="none"
+          stroke="#B4F01E"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  )
+}
+
 function SearchIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -255,21 +308,25 @@ const CommandRow = memo(function CommandRow({ srv, isSelected, isFav, onSelect, 
 interface InspectorContentProps {
   srv: ServerItem
   matchedTags: Set<string>
+  matchedPlayers: Set<string>
   isFav: boolean
   counts: { plus: number; minus: number }
   reduceMotion: boolean
   onToggleFav: (ip: string) => void
   onOpenReviews: (srv: ServerItem) => void
+  onOpenEmbed: (srv: ServerItem) => void
 }
 
 function ServerInspectorContent({
   srv,
   matchedTags,
+  matchedPlayers,
   isFav,
   counts,
   reduceMotion,
   onToggleFav,
   onOpenReviews,
+  onOpenEmbed,
 }: InspectorContentProps) {
   const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
@@ -337,7 +394,15 @@ function ServerInspectorContent({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {(isFull || isTop) && (
+          {srv.fake_bots && (
+            <span
+              title="Обнаружены признаки накрутки / ботов"
+              className="css-glass-badge bg-amber-500/25 text-amber-300 border border-amber-400/40"
+            >
+              ⚠ Боты
+            </span>
+          )}
+          {(isFull || isTop) && !srv.fake_bots && (
             <span className={`css-glass-badge ${isFull ? 'bg-[#FF453A] text-white' : 'bg-[#B4F01E] text-neutral-950'}`}>
               {isFull ? 'FULL' : 'TOP'}
             </span>
@@ -359,7 +424,7 @@ function ServerInspectorContent({
         </div>
       </div>
 
-      {/* Map + Online progress */}
+      {/* Map + Online progress + Sparkline */}
       <div className="rounded-2xl border border-white/8 bg-black/35 p-3">
         <div className="mb-2 flex items-center justify-between text-xs">
           <span className="truncate font-mono text-neutral-200">🗺 {srv.map}</span>
@@ -375,6 +440,7 @@ function ServerInspectorContent({
             style={{ width: `${pct}%` }}
           />
         </div>
+        <OnlineSparkline history={srv.history} maxPlayers={srv.max_players} />
       </div>
 
       {/* IP + Source */}
@@ -415,20 +481,28 @@ function ServerInspectorContent({
               <span className="text-right">Время</span>
             </div>
             <div className="mt-1 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
-              {srv.players_list.map((pl, i) => (
-                <div
-                  key={`${pl.name}-${i}`}
-                  className="grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] odd:bg-white/[0.03]"
-                >
-                  <span className="truncate font-medium text-neutral-100" title={pl.name}>
-                    {pl.name}
-                  </span>
-                  <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">{pl.score}</span>
-                  <span className="text-right font-mono tabular-nums text-neutral-400">
-                    {formatDuration(pl.duration)}
-                  </span>
-                </div>
-              ))}
+              {srv.players_list.map((pl, i) => {
+                const isMatchedPl = matchedPlayers.has(pl.name)
+                return (
+                  <div
+                    key={`${pl.name}-${i}`}
+                    className={`grid grid-cols-[1fr_48px_62px] items-center gap-2 rounded-lg px-2 py-1 text-[11px] ${
+                      isMatchedPl ? 'bg-[#B4F01E]/18 ring-1 ring-[#B4F01E]/40' : 'odd:bg-white/[0.03]'
+                    }`}
+                  >
+                    <span
+                      className={`truncate font-medium ${isMatchedPl ? 'text-[#B4F01E]' : 'text-neutral-100'}`}
+                      title={pl.name}
+                    >
+                      {pl.name}
+                    </span>
+                    <span className="text-right font-mono font-bold tabular-nums text-[#B4F01E]">{pl.score}</span>
+                    <span className="text-right font-mono tabular-nums text-neutral-400">
+                      {formatDuration(pl.duration)}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </>
         ) : (
@@ -438,9 +512,9 @@ function ServerInspectorContent({
         )}
       </div>
 
-      {/* Reviews */}
-      <div className="flex items-center justify-between">
-        <div className="css-glass-pill-group" role="group" aria-label="Отзывы о сервере">
+      {/* Reviews + Share + Admin Embed */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="css-glass-pill-group" role="group" aria-label="Отзывы и действия">
           <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
             👍 {counts.plus}
           </button>
@@ -453,7 +527,24 @@ function ServerInspectorContent({
             Отзывы
           </button>
         </div>
-        <span className="hidden text-[10px] text-neutral-500 sm:inline">Enter — играть • C — копировать</span>
+
+        <div className="css-glass-pill-group">
+          <button
+            type="button"
+            className="css-glass-pill-item"
+            onClick={() => {
+              const shareUrl = `${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(srv.ip)}`
+              void navigator.clipboard?.writeText(shareUrl).catch(() => {})
+              toast.success({ title: 'Ссылка скопирована', description: `#server=${srv.ip}` })
+            }}
+          >
+            🔗 Поделиться
+          </button>
+          <span className="css-glass-pill-sep" aria-hidden="true" />
+          <button type="button" className="css-glass-pill-item" onClick={() => onOpenEmbed(srv)}>
+            🏷 Админу
+          </button>
+        </div>
       </div>
 
       {/* Connect + Copy */}
@@ -501,6 +592,7 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>(loadFavorites)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('filters')
+  const [embedServer, setEmbedServer] = useState<ServerItem | null>(null)
 
   const toolbarRef = useRef<HTMLElement | null>(null)
   const chipsRef = useRef<HTMLDivElement | null>(null)
@@ -540,6 +632,14 @@ export default function App() {
 
   useEffect(() => {
     void fetchServersBase(false)
+    const hash = window.location.hash
+    if (hash.startsWith('#server=')) {
+      const targetIp = decodeURIComponent(hash.slice('#server='.length)).trim()
+      if (targetIp) {
+        setSelectedIp(targetIp)
+        if (window.innerWidth < 900) setMobileInspectorOpen(true)
+      }
+    }
   }, [fetchServersBase])
 
   useEffect(() => {
@@ -552,7 +652,7 @@ export default function App() {
 
   useEffect(() => {
     setVisibleLimit(PAGE_BATCH_SIZE)
-  }, [deferredQuery, countryTab, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy])
+  }, [deferredQuery, countryTab, settings.hideEmpty, settings.hideFull, settings.hideFakeBots, settings.minPlayers, settings.sortBy])
 
   // Throttled scroll progress
   useEffect(() => {
@@ -632,6 +732,7 @@ export default function App() {
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
       if (settings.hideFull && srv.max_players > 0 && srv.players >= srv.max_players) return false
+      if (settings.hideFakeBots && srv.fake_bots) return false
       if (settings.minPlayers > 0 && srv.players < settings.minPlayers) return false
       return true
     })
@@ -639,10 +740,10 @@ export default function App() {
     const scored = filtered
       .map((srv) => {
         if (tokens.length === 0) {
-          return { srv, score: 1, matchedTags: new Set<string>() }
+          return { srv, score: 1, matchedTags: new Set<string>(), matchedPlayers: new Set<string>() }
         }
         const res = scoreServer(srv, queryRaw, tokens)
-        return { srv, score: res.score, matchedTags: res.matchedTags }
+        return { srv, score: res.score, matchedTags: res.matchedTags, matchedPlayers: res.matchedPlayers }
       })
       .filter((item) => item.score > 0)
 
@@ -661,7 +762,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, countryTab, favSet, settings.hideEmpty, settings.hideFull, settings.hideFakeBots, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const spotlightServers = useMemo(() => matches.slice(0, 3), [matches])
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
@@ -677,10 +778,36 @@ export default function App() {
 
   const handleSelectServer = useCallback((ip: string) => {
     setSelectedIp(ip)
+    try {
+      window.history.replaceState(null, '', `#server=${encodeURIComponent(ip)}`)
+    } catch {
+      // ignore in restricted environments
+    }
     if (window.innerWidth < 900) {
       setMobileInspectorOpen(true)
     }
   }, [])
+
+  const exportFavoritesVdf = useCallback(() => {
+    if (!favorites.length) {
+      toast.error({ title: 'Избранное пусто', description: 'Отметьте серверы звёздочкой ★' })
+      return
+    }
+    const entries = favorites
+      .map((ip, idx) => `\t\t"${idx}"\n\t\t{\n\t\t\t"address"\t\t"${ip}"\n\t\t}`)
+      .join('\n')
+    const vdf = `"Filters"\n{\n\t"Favorites"\n\t{\n${entries}\n\t}\n}\n`
+    const blob = new Blob([vdf], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'serverbrowser_favorites.vdf'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success({ title: 'Избранное экспортировано', description: `Серверов: ${favorites.length}` })
+  }, [favorites])
 
   // Keyboard navigation: /, ArrowUp, ArrowDown, Enter, C
   useEffect(() => {
@@ -929,7 +1056,7 @@ export default function App() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   clearLabel="Очистить"
-                  placeholder="Поиск ( / ): паблик, вип, de_dust2, зомби, IP..."
+                  placeholder="Поиск ( / ): паблик, @ник_друга, de_dust2, IP..."
                   className="w-full text-white placeholder:text-neutral-500"
                 />
               </div>
@@ -1086,11 +1213,13 @@ export default function App() {
                 <ServerInspectorContent
                   srv={selectedMatch.srv}
                   matchedTags={selectedMatch.matchedTags}
+                  matchedPlayers={selectedMatch.matchedPlayers}
                   isFav={favSet.has(selectedMatch.srv.ip)}
                   counts={reviewCounts[selectedMatch.srv.ip] || { plus: 0, minus: 0 }}
                   reduceMotion={settings.reduceMotion}
                   onToggleFav={toggleFavorite}
                   onOpenReviews={openReviews}
+                  onOpenEmbed={setEmbedServer}
                 />
               </aside>
             )}
@@ -1126,6 +1255,7 @@ export default function App() {
             <ServerInspectorContent
               srv={selectedMatch.srv}
               matchedTags={selectedMatch.matchedTags}
+              matchedPlayers={selectedMatch.matchedPlayers}
               isFav={favSet.has(selectedMatch.srv.ip)}
               counts={reviewCounts[selectedMatch.srv.ip] || { plus: 0, minus: 0 }}
               reduceMotion={settings.reduceMotion}
@@ -1133,6 +1263,10 @@ export default function App() {
               onOpenReviews={(s) => {
                 setMobileInspectorOpen(false)
                 openReviews(s)
+              }}
+              onOpenEmbed={(s) => {
+                setMobileInspectorOpen(false)
+                setEmbedServer(s)
               }}
             />
           )}
@@ -1195,6 +1329,15 @@ export default function App() {
                 onChange={(hideFull) => setSettings((s) => ({ ...s, hideFull }))}
               />
 
+              <Switch
+                theme="dark"
+                color="#B4F01E"
+                size="sm"
+                label="Скрывать фейк-онлайн / ботов"
+                checked={settings.hideFakeBots}
+                onChange={(hideFakeBots) => setSettings((s) => ({ ...s, hideFakeBots }))}
+              />
+
               <RangeSlider
                 theme="dark"
                 color="#B4F01E"
@@ -1218,6 +1361,7 @@ export default function App() {
                       sortBy: 'relevance',
                       hideEmpty: false,
                       hideFull: false,
+                      hideFakeBots: false,
                       minPlayers: 0,
                     }))
                     setCountryTab('ALL')
@@ -1247,6 +1391,15 @@ export default function App() {
                 checked={settings.reduceMotion}
                 onChange={(reduceMotion) => setSettings((s) => ({ ...s, reduceMotion }))}
               />
+
+              <GlassButton
+                size="sm"
+                material="clear"
+                className="tactile-press justify-center text-neutral-200"
+                onClick={exportFavoritesVdf}
+              >
+                ⭐ Экспорт избранного (.vdf)
+              </GlassButton>
             </div>
           )}
 
@@ -1348,6 +1501,56 @@ export default function App() {
                 </GlassButton>
               </form>
             </>
+          )}
+
+          <GlassDialogFooter>
+            <GlassDialogClose>Закрыть</GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      {/* Admin Embed Widget Modal */}
+      <GlassDialog open={Boolean(embedServer)} onOpenChange={(open) => !open && setEmbedServer(null)}>
+        <GlassDialogContent className="max-w-md text-neutral-100">
+          <GlassDialogTitle>Виджет для администратора</GlassDialogTitle>
+          <GlassDialogDescription className="text-xs text-neutral-400">
+            Скопируйте код ссылки на ваш сервер для группы VK, Telegram или форума:
+          </GlassDialogDescription>
+
+          {embedServer && (
+            <div className="my-3 flex flex-col gap-3 text-xs">
+              {[
+                {
+                  label: 'Markdown (Telegram / Discord / GitHub)',
+                  code: `[🎮 ${embedServer.name} (${embedServer.ip})](${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(embedServer.ip)})`,
+                },
+                {
+                  label: 'HTML (Сайт / Блог)',
+                  code: `<a href="${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(embedServer.ip)}" target="_blank">🎮 ${embedServer.name} — ${embedServer.ip}</a>`,
+                },
+                {
+                  label: 'BBCode (Форумы)',
+                  code: `[url=${window.location.origin}${window.location.pathname}#server=${encodeURIComponent(embedServer.ip)}]🎮 ${embedServer.name} (${embedServer.ip})[/url]`,
+                },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-neutral-300">
+                    <span>{item.label}</span>
+                    <button
+                      type="button"
+                      className="rounded-full bg-[#B4F01E]/20 px-2 py-0.5 text-[10px] font-bold text-[#B4F01E] hover:bg-[#B4F01E]/30"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(item.code).catch(() => {})
+                        toast.success({ title: 'Код скопирован', description: item.label })
+                      }}
+                    >
+                      Копировать
+                    </button>
+                  </div>
+                  <code className="block break-all font-mono text-[10px] text-neutral-400">{item.code}</code>
+                </div>
+              ))}
+            </div>
           )}
 
           <GlassDialogFooter>

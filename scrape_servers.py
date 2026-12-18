@@ -8,6 +8,7 @@ import math
 import os
 import random
 import re
+import statistics
 import sys
 import time
 from datetime import datetime, timezone
@@ -566,6 +567,54 @@ def decode_goldsrc(raw: Any) -> str:
     return cleaned.strip()
 
 
+def detect_fake_bots(info_players: int, info_bots: int, players: List[Dict[str, Any]], map_name: str) -> bool:
+    """Heuristically detect fake/padded bot slots without flagging fresh maps or surf/kz."""
+    n = len(players)
+    if info_players < 6 or n < 6:
+        return False
+
+    if (info_players - info_bots - n) > 4:
+        return True
+
+    scores = [int(p.get("score", 0) or 0) for p in players]
+    durations = [max(0.0, float(p.get("duration", 0.0) or 0.0)) for p in players]
+    names = [str(p.get("name", "")).strip() for p in players]
+
+    non_empty_names = [name for name in names if name and name != "Connecting..."]
+    dup_ratio = 1.0 - (len(set(non_empty_names)) / max(1, len(non_empty_names)))
+
+    max_dur = max(durations)
+    min_dur = min(durations)
+    dur_spread = max_dur - min_dur
+    dur_std = statistics.pstdev(durations) if n > 1 else 0.0
+
+    zero_score_ratio = sum(1 for s in scores if s == 0) / n
+    unique_scores = len(set(scores))
+    is_fresh_map = max_dur < 180.0
+    is_skill_map = map_name.lower().startswith(("kz_", "bhop_", "surf_", "deathrun_", "bkz_", "lj_"))
+
+    signal_score = 0
+    if not is_skill_map:
+        if max_dur > 600.0 and zero_score_ratio >= 0.85:
+            signal_score += 2
+        elif max_dur > 300.0 and zero_score_ratio >= 0.95:
+            signal_score += 2
+
+    if not is_fresh_map and dur_std < 15.0 and dur_spread < 45.0 and unique_scores <= 2:
+        signal_score += 2
+
+    if min_dur > 3600.0 and dur_std < 60.0 and n >= 8:
+        signal_score += 2
+
+    if dup_ratio >= 0.25 and n >= 6:
+        signal_score += 2
+
+    if max_dur == 0.0:
+        signal_score += 3
+
+    return signal_score >= 2
+
+
 def _probe_single_a2s(srv: Dict[str, Any]) -> None:
     """Query A2S_INFO and A2S_PLAYER for one server."""
     if not HAS_A2S:
@@ -603,6 +652,9 @@ def _probe_single_a2s(srv: Dict[str, Any]) -> None:
                     })
                 if plist:
                     srv["players_list"] = plist
+                    info_bots = int(getattr(info, "bot_count", 0) or 0)
+                    if detect_fake_bots(srv["players"], info_bots, plist, srv["map"]):
+                        srv["fake_bots"] = True
             except Exception:
                 pass
     except Exception:
@@ -648,6 +700,25 @@ def main() -> int:
 
     if not args.no_a2s:
         verify_with_a2s(servers)
+
+    # Preserve rolling 48-point player history from existing servers.json
+    prev_history: Dict[str, List[int]] = {}
+    if os.path.exists(args.output):
+        try:
+            with open(args.output, "r", encoding="utf-8") as old_fh:
+                old_data = json.load(old_fh)
+            for old_srv in old_data.get("servers", []):
+                ip_k = old_srv.get("ip")
+                hist = old_srv.get("history")
+                if ip_k and isinstance(hist, list):
+                    prev_history[ip_k] = [int(x) for x in hist[-47:]]
+        except Exception:
+            pass
+
+    for srv in servers:
+        hist = prev_history.get(srv["ip"], [])
+        hist.append(srv["players"])
+        srv["history"] = hist[-48:]
 
     # Sort by players desc, then rank asc
     servers.sort(key=lambda s: (-s["players"], s["rank"]))

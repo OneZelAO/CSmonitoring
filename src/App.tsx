@@ -160,6 +160,15 @@ function formatTimeHHMM(isoStr?: string): string {
   return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 }
 
+function formatDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = s % 60
+  if (h > 0) return `${h}ч ${String(m).padStart(2, '0')}м`
+  return `${m}:${String(r).padStart(2, '0')}`
+}
+
 function matchesCountryTab(country: string, tab: CountryTab, ip: string, favSet: Set<string>): boolean {
   if (tab === 'ALL') return true
   if (tab === 'FAV') return favSet.has(ip)
@@ -225,6 +234,8 @@ const ServerCardItem = memo(function ServerCardItem({
 }: ServerCardProps) {
   const [connectState, setConnectState] = useState<'idle' | 'pending' | 'success'>('idle')
   const [copyState, setCopyState] = useState<'idle' | 'success'>('idle')
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [infoTab, setInfoTab] = useState<'players' | 'cvars' | 'plugins'>('players')
 
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
@@ -335,7 +346,7 @@ const ServerCardItem = memo(function ServerCardItem({
           })}
         </div>
 
-        <div className="relative z-10 flex items-center justify-between">
+        <div className="relative z-10 flex items-center justify-between gap-2">
           <div className="css-glass-pill-group" role="group" aria-label="Отзывы о сервере">
             <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
               👍 {counts.plus}
@@ -348,6 +359,128 @@ const ServerCardItem = memo(function ServerCardItem({
             <button type="button" className="css-glass-pill-item" onClick={() => onOpenReviews(srv)}>
               Отзывы
             </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setInfoOpen((prev) => !prev)}
+            aria-expanded={infoOpen}
+            className={`tactile-press inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              infoOpen
+                ? 'border-[#B4F01E]/55 bg-[#B4F01E]/18 text-[#B4F01E]'
+                : 'border-white/12 bg-white/6 text-neutral-300 hover:border-white/25 hover:text-white'
+            }`}
+          >
+            <span>ℹ Инфо</span>
+            <span className={`inline-block transition-transform duration-200 ${infoOpen ? 'rotate-180' : ''}`}>▾</span>
+          </button>
+        </div>
+
+        <div className="info-accordion relative z-10" data-open={infoOpen}>
+          <div className="info-accordion-inner">
+            <div className="mt-1 rounded-2xl border border-white/10 bg-black/40 p-2.5 text-xs">
+              <div className="mb-2 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInfoTab('players')}
+                  className={`rounded-lg py-1 transition-colors ${
+                    infoTab === 'players' ? 'bg-[#B4F01E] text-neutral-950' : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Игроки ({srv.players_list?.length ?? 0})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoTab('cvars')}
+                  className={`rounded-lg py-1 transition-colors ${
+                    infoTab === 'cvars' ? 'bg-[#B4F01E] text-neutral-950' : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Переменные
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoTab('plugins')}
+                  className={`rounded-lg py-1 transition-colors ${
+                    infoTab === 'plugins' ? 'bg-[#B4F01E] text-neutral-950' : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Плагины
+                </button>
+              </div>
+
+              {infoTab === 'players' && (
+                <div className="max-h-36 overflow-y-auto pr-1">
+                  {srv.players_list && srv.players_list.length > 0 ? (
+                    <div className="flex flex-col gap-1">
+                      {srv.players_list.map((pl, i) => (
+                        <div
+                          key={`${pl.name}-${i}`}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-white/4 px-2 py-1 text-[11px]"
+                        >
+                          <span className="truncate font-medium text-neutral-200">{pl.name}</span>
+                          <span className="shrink-0 font-mono text-[10px] text-neutral-400">
+                            {pl.score} • {formatDuration(pl.duration)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-2 text-center text-[11px] text-neutral-500">
+                      Сервер скрыл список игроков или сейчас пуст.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {infoTab === 'cvars' && (
+                <div className="max-h-36 overflow-y-auto pr-1">
+                  {srv.cvars && Object.keys(srv.cvars).length > 0 ? (
+                    <div className="flex flex-col gap-1">
+                      {Object.entries(srv.cvars).map(([k, v]) => (
+                        <div
+                          key={k}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-white/4 px-2 py-1 font-mono text-[10px]"
+                        >
+                          <span className="truncate text-neutral-400">{k}</span>
+                          <span className="shrink-0 font-semibold text-[#B4F01E]">{v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-2 text-center text-[11px] text-neutral-500">
+                      Переменные скрыты сервером (A2S_RULES отключён).
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {infoTab === 'plugins' && (
+                <div className="max-h-36 overflow-y-auto">
+                  {srv.plugins && srv.plugins.length > 0 ? (
+                    <>
+                      <div className="flex flex-wrap gap-1">
+                        {srv.plugins.map((plug) => (
+                          <span
+                            key={plug}
+                            className="rounded-full border border-[#B4F01E]/30 bg-[#B4F01E]/10 px-2 py-0.5 text-[10px] font-semibold text-[#B4F01E]"
+                          >
+                            {plug}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="mt-1.5 text-[10px] text-neutral-500">
+                        Определено автоматически по публичным cvar и тегам.
+                      </div>
+                    </>
+                  ) : (
+                    <div className="py-2 text-center text-[11px] text-neutral-500">
+                      Публичные модули и плагины не обнаружены.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

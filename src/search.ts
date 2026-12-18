@@ -1,3 +1,9 @@
+export interface ServerPlayer {
+  name: string
+  score: number
+  duration: number
+}
+
 export interface ServerItem {
   ip: string
   name: string
@@ -9,6 +15,9 @@ export interface ServerItem {
   rank: number
   auto_tags: string[]
   source?: string
+  players_list?: ServerPlayer[]
+  cvars?: Record<string, string>
+  plugins?: string[]
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

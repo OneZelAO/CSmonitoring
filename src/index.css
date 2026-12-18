@@ -285,6 +285,24 @@ body {
   animation: card-glass-in 0.32s var(--spring-smooth) var(--enter-delay, 0ms) both;
 }
 
+/* Smooth CSS Grid Accordion for card "Info" dropdown */
+.info-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.26s var(--spring-smooth), opacity 0.2s ease;
+}
+
+.info-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.info-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
 @media (max-width: 840px), (max-height: 620px) {
   .card-tilt-content {
     transform: none !important;

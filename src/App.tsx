@@ -545,6 +545,11 @@ function ServerInspectorContent({
 
         {srv.players_list && srv.players_list.length > 0 ? (
           <>
+            {srv.players_list.length >= 4 && srv.players_list.every((p) => p.score === 0) && (
+              <div className="mb-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-neutral-400">
+                Сервер скрывает фраги в A2S_PLAYER (показывает 0 у всех игроков).
+              </div>
+            )}
             <div className="grid grid-cols-[1fr_48px_62px] gap-2 border-b border-white/10 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
               <span>Игрок</span>
               <span className="text-right">Счёт</span>
@@ -714,6 +719,10 @@ export default function App() {
         if (window.innerWidth < 900) setMobileInspectorOpen(true)
       }
     }
+    const poll = window.setInterval(() => {
+      void fetchServersBase(false)
+    }, 90000)
+    return () => window.clearInterval(poll)
   }, [fetchServersBase])
 
   useEffect(() => {

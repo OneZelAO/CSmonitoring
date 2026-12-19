@@ -1133,7 +1133,7 @@ export default function App() {
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-32 sm:px-5 sm:pt-6 sm:pb-24">
         {/* Top-right subtle settings trigger */}
         <div className="flex items-center justify-end gap-2">
           <GlassButton
@@ -1176,7 +1176,7 @@ export default function App() {
             <div
               ref={toolbarRef}
               data-glass-host=""
-              className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-white/25 bg-white/[0.08] px-5 text-sm text-white shadow-[0_0_32px_rgba(255,255,255,0.08)] transition-[border-color,box-shadow] focus-within:border-white/60 focus-within:shadow-[0_0_36px_rgba(255,255,255,0.16)]"
+              className="relative flex h-12 min-h-12 w-full shrink-0 min-w-0 items-center gap-3 rounded-full border border-white/25 bg-white/[0.08] px-4 sm:w-auto sm:flex-1 sm:px-5 text-sm text-white shadow-[0_0_32px_rgba(255,255,255,0.08)] transition-[border-color,box-shadow] focus-within:border-white/60 focus-within:shadow-[0_0_36px_rgba(255,255,255,0.16)]"
             >
               {!effectiveReduceMotion && (
                 <GlassLayer material="clear" tint={0.74} blur={3.5} swell={false} droplet="none" />
@@ -1224,8 +1224,8 @@ export default function App() {
             </GlassButton>
           </div>
 
-          {/* Centered Search Hints */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-neutral-400">
+          {/* Centered Search Hints (desktop/tablet) */}
+          <div className="hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-neutral-400 sm:flex">
             <span>Попробуй:</span>
             {[
               { label: '@ник_друга', val: '@', focusOnly: true },
@@ -1254,9 +1254,9 @@ export default function App() {
             ))}
           </div>
 
-          {/* Direct Mode Pills from the left */}
+          {/* Direct Mode Pills from the left (horizontal scroll strip on mobile) */}
           {activePage === 'servers' && (
-            <div className="flex w-full max-w-[740px] flex-wrap items-center justify-start gap-1.5">
+            <div className="no-scrollbar flex w-full max-w-[740px] flex-nowrap items-center justify-start gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
               <button
                 type="button"
                 onClick={() => {
@@ -1264,7 +1264,7 @@ export default function App() {
                   setSelectedMode(null)
                   if (countryTab === 'FAV') setCountryTab('ALL')
                 }}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   !isStartScreen && selectedMode === null && countryTab !== 'FAV'
                     ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
@@ -1283,7 +1283,7 @@ export default function App() {
                       if (countryTab === 'FAV') setCountryTab('ALL')
                       setSelectedMode(activeMode ? null : mode.id)
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       activeMode
                         ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                         : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
@@ -1300,7 +1300,7 @@ export default function App() {
                   setSelectedMode(null)
                   setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
                 }}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                   countryTab === 'FAV'
                     ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
@@ -1528,7 +1528,7 @@ export default function App() {
         </div>
         )}
 
-        <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4 text-center text-xs text-neutral-500">
+        <footer className="mt-auto flex flex-col items-center justify-center gap-2 pt-4 text-center text-[11px] text-neutral-500 sm:flex-row sm:flex-wrap sm:gap-x-3 sm:text-xs">
           {loadError ? (
             <span>{loadError}</span>
           ) : (
@@ -1581,7 +1581,7 @@ export default function App() {
             ]}
             value={activePage}
             onValueChange={setActivePage}
-            highlightClassName="bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]"
+            highlightClassName="bg-white/20 border border-white/35 text-white font-semibold shadow-[0_0_16px_rgba(255,255,255,0.16)]"
             className="text-neutral-300"
           />
         </div>

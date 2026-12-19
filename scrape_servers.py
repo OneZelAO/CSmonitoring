@@ -659,14 +659,14 @@ def _get_ip_lock(ip: str) -> threading.Lock:
         return lock
 
 
-def fetch_players_safe(addr: Tuple[str, int], timeout: float = 2.5, retries: int = 2) -> Optional[List[Any]]:
+def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.2, retries: int = 1) -> Optional[List[Any]]:
     """Query A2S_PLAYER with retries. Returns None on error/timeout."""
     for attempt in range(retries + 1):
         try:
             return a2s.players(addr, timeout=timeout, encoding=None)
         except Exception:
             if attempt < retries:
-                time.sleep(0.25 * (attempt + 1))
+                time.sleep(0.15 * (attempt + 1))
                 continue
             return None
     return None
@@ -682,7 +682,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 
     with ip_lock:
         try:
-            info = a2s.info(addr, timeout=2.0, encoding=None)
+            info = a2s.info(addr, timeout=1.2, encoding=None)
             if getattr(info, "map_name", None):
                 m = decode_goldsrc(info.map_name)
                 if m:
@@ -704,7 +704,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 
             if srv["players"] > 0:
                 time.sleep(0.08)
-                raw_players = fetch_players_safe(addr, timeout=2.5, retries=2)
+                raw_players = fetch_players_safe(addr, timeout=1.2, retries=1)
                 if raw_players is not None:
                     players_ok = True
                     actual_players_count = len(raw_players)
@@ -752,7 +752,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 def verify_with_a2s(
     servers: List[Dict[str, Any]],
     prev_cache: Dict[str, Dict[str, Any]],
-    max_workers: int = 25,
+    max_workers: int = 40,
 ) -> None:
     """Refresh live map/players/bot_status via UDP A2S."""
     if not HAS_A2S or not servers:

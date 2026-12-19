@@ -612,8 +612,8 @@ function ServerInspectorContent({
       {/* Clean Numbered Players List */}
       <div className="rounded-2xl border border-white/8 bg-black/25 p-2.5">
         {srv.players_list && srv.players_list.length > 0 ? (
-          <div className="max-h-40 space-y-1 overflow-y-auto overscroll-contain pr-1">
-            {srv.players_list.slice(0, 10).map((pl, i) => (
+          <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">
+            {srv.players_list.map((pl, i) => (
               <div
                 key={`${pl.name}-${i}`}
                 className="flex items-center justify-between gap-2 rounded-lg px-2 py-0.5 text-xs text-neutral-200 odd:bg-white/[0.025]"

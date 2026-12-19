@@ -708,7 +708,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                 if raw_players is not None:
                     players_ok = True
                     actual_players_count = len(raw_players)
-                    for p in raw_players[:25]:
+                    for p in raw_players:
                         pname = decode_goldsrc(getattr(p, "name", b"")) or "Connecting..."
                         dur = getattr(p, "duration", 0.0)
                         dur_sec = int(max(0.0, dur)) if isinstance(dur, (int, float)) and math.isfinite(dur) else 0

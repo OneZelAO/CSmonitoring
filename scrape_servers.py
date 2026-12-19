@@ -333,7 +333,7 @@ def merge_server(servers_by_ip: Dict[str, Dict[str, Any]], incoming: Dict[str, A
 # Source 1: TSARVAR
 # ---------------------------------------------------------------------------
 
-def scrape_tsarvar(session: requests.Session, max_pages: int = 8) -> List[Dict[str, Any]]:
+def scrape_tsarvar(session: requests.Session, max_pages: int = 12) -> List[Dict[str, Any]]:
     """Scrape TSARVAR CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
@@ -406,7 +406,7 @@ def scrape_tsarvar(session: requests.Session, max_pages: int = 8) -> List[Dict[s
 # Source 2: GS4u
 # ---------------------------------------------------------------------------
 
-def scrape_gs4u(session: requests.Session, max_pages: int = 12) -> List[Dict[str, Any]]:
+def scrape_gs4u(session: requests.Session, max_pages: int = 18) -> List[Dict[str, Any]]:
     """Scrape GS4u CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
@@ -680,7 +680,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
     addr = (ip, int(port_str))
 
     try:
-        info = a2s.info(addr, timeout=1.0, encoding=None)
+        info = a2s.info(addr, timeout=0.9, encoding=None)
         if getattr(info, "map_name", None):
             m = decode_goldsrc(info.map_name)
             if m:
@@ -701,7 +701,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
         players_ok = False
 
         if srv["players"] > 0:
-            raw_players = fetch_players_safe(addr, timeout=1.0, retries=0)
+            raw_players = fetch_players_safe(addr, timeout=0.9, retries=0)
             if raw_players is not None:
                 players_ok = True
                 actual_players_count = len(raw_players)
@@ -747,7 +747,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 def verify_with_a2s(
     servers: List[Dict[str, Any]],
     prev_cache: Dict[str, Dict[str, Any]],
-    max_workers: int = 60,
+    max_workers: int = 100,
 ) -> None:
     """Refresh live map/players/bot_status via UDP A2S."""
     if not HAS_A2S or not servers:
@@ -795,17 +795,26 @@ def load_custom_servers(path: str = "custom_servers.txt") -> List[Dict[str, Any]
     return rows
 
 
-def scrape_gamemonitoring(session: requests.Session, max_per_country: int = 200) -> List[Dict[str, Any]]:
-    """Fetch online CS 1.6 servers for Russia (RU) via open GameMonitoring REST JSON API."""
+def scrape_gamemonitoring(session: requests.Session, max_per_country: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Fetch online CS 1.6 servers for all 7 CIS countries via open GameMonitoring REST JSON API."""
     rows: List[Dict[str, Any]] = []
     seen: Set[str] = set()
-    target_countries = ["RU"]
+    country_limits = {
+        "RU": 800,
+        "UA": 200,
+        "KZ": 200,
+        "BY": 150,
+        "UZ": 100,
+        "KG": 100,
+        "TJ": 100,
+    }
     page_limit = 100
 
-    for country in target_countries:
+    for country, cap in country_limits.items():
+        target_cap = max_per_country if max_per_country is not None else cap
         offset = 0
-        while offset < max_per_country:
-            limit = min(page_limit, max_per_country - offset)
+        while offset < target_cap:
+            limit = min(page_limit, target_cap - offset)
             try:
                 resp = session.get(
                     "https://api.gamemonitoring.net/servers",

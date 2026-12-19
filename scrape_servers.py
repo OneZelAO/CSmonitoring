@@ -333,14 +333,14 @@ def merge_server(servers_by_ip: Dict[str, Dict[str, Any]], incoming: Dict[str, A
 # Source 1: TSARVAR
 # ---------------------------------------------------------------------------
 
-def scrape_tsarvar(session: requests.Session, max_pages: int = 3) -> List[Dict[str, Any]]:
+def scrape_tsarvar(session: requests.Session, max_pages: int = 8) -> List[Dict[str, Any]]:
     """Scrape TSARVAR CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
         url = (
             "https://tsarvar.com/ru/servers/counter-strike-1.6"
             if page == 1
-            else f"https://tsarvar.com/ru/servers/counter-strike-1.6/page:{page}"
+            else f"https://tsarvar.com/ru/servers/counter-strike-1.6?page={page}"
         )
         try:
             resp = session.get(url, timeout=REQUEST_TIMEOUT)
@@ -406,7 +406,7 @@ def scrape_tsarvar(session: requests.Session, max_pages: int = 3) -> List[Dict[s
 # Source 2: GS4u
 # ---------------------------------------------------------------------------
 
-def scrape_gs4u(session: requests.Session, max_pages: int = 6) -> List[Dict[str, Any]]:
+def scrape_gs4u(session: requests.Session, max_pages: int = 12) -> List[Dict[str, Any]]:
     """Scrape GS4u CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
@@ -752,7 +752,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 def verify_with_a2s(
     servers: List[Dict[str, Any]],
     prev_cache: Dict[str, Dict[str, Any]],
-    max_workers: int = 10,
+    max_workers: int = 25,
 ) -> None:
     """Refresh live map/players/bot_status via UDP A2S."""
     if not HAS_A2S or not servers:

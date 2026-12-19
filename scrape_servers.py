@@ -659,7 +659,7 @@ def _get_ip_lock(ip: str) -> threading.Lock:
         return lock
 
 
-def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.2, retries: int = 1) -> Optional[List[Any]]:
+def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.0, retries: int = 0) -> Optional[List[Any]]:
     """Query A2S_PLAYER with retries. Returns None on error/timeout."""
     for attempt in range(retries + 1):
         try:
@@ -673,86 +673,81 @@ def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.2, retries: int
 
 
 def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]) -> None:
-    """Query A2S_INFO and A2S_PLAYER with per-IP serialization and anti-flap fallback."""
+    """Query A2S_INFO and A2S_PLAYER with anti-flap fallback."""
     if not HAS_A2S:
         return
     ip, port_str = srv["ip"].split(":", 1)
     addr = (ip, int(port_str))
-    ip_lock = _get_ip_lock(ip)
 
-    with ip_lock:
-        try:
-            info = a2s.info(addr, timeout=1.2, encoding=None)
-            if getattr(info, "map_name", None):
-                m = decode_goldsrc(info.map_name)
-                if m:
-                    srv["map"] = m
-            if getattr(info, "player_count", None) is not None and getattr(info, "max_players", None):
-                srv["players"] = int(info.player_count)
-                srv["max_players"] = int(info.max_players)
-            if getattr(info, "server_name", None):
-                n = re.sub(r"\s+", " ", decode_goldsrc(info.server_name)).strip()
-                if n:
-                    srv["name"] = n
-                    srv["name_norm"] = normalize_text(n)
-            srv["auto_tags"] = extract_auto_tags(srv["name"], srv["map"])
+    try:
+        info = a2s.info(addr, timeout=1.0, encoding=None)
+        if getattr(info, "map_name", None):
+            m = decode_goldsrc(info.map_name)
+            if m:
+                srv["map"] = m
+        if getattr(info, "player_count", None) is not None and getattr(info, "max_players", None):
+            srv["players"] = int(info.player_count)
+            srv["max_players"] = int(info.max_players)
+        if getattr(info, "server_name", None):
+            n = re.sub(r"\s+", " ", decode_goldsrc(info.server_name)).strip()
+            if n:
+                srv["name"] = n
+                srv["name_norm"] = normalize_text(n)
+        srv["auto_tags"] = extract_auto_tags(srv["name"], srv["map"])
 
-            info_bots = int(getattr(info, "bot_count", 0) or 0)
-            plist: List[Dict[str, Any]] = []
-            actual_players_count = 0
-            players_ok = False
+        info_bots = int(getattr(info, "bot_count", 0) or 0)
+        plist: List[Dict[str, Any]] = []
+        actual_players_count = 0
+        players_ok = False
 
-            if srv["players"] > 0:
-                time.sleep(0.08)
-                raw_players = fetch_players_safe(addr, timeout=1.2, retries=1)
-                if raw_players is not None:
-                    players_ok = True
-                    actual_players_count = len(raw_players)
-                    for p in raw_players:
-                        pname = decode_goldsrc(getattr(p, "name", b"")) or "Connecting..."
-                        dur = getattr(p, "duration", 0.0)
-                        dur_sec = int(max(0.0, dur)) if isinstance(dur, (int, float)) and math.isfinite(dur) else 0
-                        plist.append({
-                            "name": pname[:32],
-                            "score": int(getattr(p, "score", 0) or 0),
-                            "duration": dur_sec,
-                        })
-                    if plist:
-                        srv["players_list"] = plist
-                else:
-                    # Anti-flap: reuse recent players_list if A2S_PLAYER temporarily timed out
-                    old = prev_cache.get(srv["ip"])
-                    if old and old.get("players_list") and int(old.get("players_fail_streak", 0)) < 3:
-                        srv["players_list"] = old["players_list"]
-                        srv["players_fail_streak"] = int(old.get("players_fail_streak", 0)) + 1
-                        if old.get("bot_status"):
-                            srv["bot_status"] = old["bot_status"]
-                        if old.get("bot_note"):
-                            srv["bot_note"] = old["bot_note"]
-                        if old.get("fake_bots"):
-                            srv["fake_bots"] = True
-                        time.sleep(0.12)
-                        return
-
-            if players_ok or srv["players"] == 0:
-                bot_status, bot_note = classify_bots(
-                    srv["players"], info_bots, srv["max_players"], plist, actual_players_count
-                )
-                if bot_status:
-                    srv["bot_status"] = bot_status
-                    if bot_note:
-                        srv["bot_note"] = bot_note
-                    if bot_status == "fake":
+        if srv["players"] > 0:
+            raw_players = fetch_players_safe(addr, timeout=1.0, retries=0)
+            if raw_players is not None:
+                players_ok = True
+                actual_players_count = len(raw_players)
+                for p in raw_players:
+                    pname = decode_goldsrc(getattr(p, "name", b"")) or "Connecting..."
+                    dur = getattr(p, "duration", 0.0)
+                    dur_sec = int(max(0.0, dur)) if isinstance(dur, (int, float)) and math.isfinite(dur) else 0
+                    plist.append({
+                        "name": pname[:32],
+                        "score": int(getattr(p, "score", 0) or 0),
+                        "duration": dur_sec,
+                    })
+                if plist:
+                    srv["players_list"] = plist
+            else:
+                # Anti-flap: reuse recent players_list if A2S_PLAYER temporarily timed out
+                old = prev_cache.get(srv["ip"])
+                if old and old.get("players_list") and int(old.get("players_fail_streak", 0)) < 3:
+                    srv["players_list"] = old["players_list"]
+                    srv["players_fail_streak"] = int(old.get("players_fail_streak", 0)) + 1
+                    if old.get("bot_status"):
+                        srv["bot_status"] = old["bot_status"]
+                    if old.get("bot_note"):
+                        srv["bot_note"] = old["bot_note"]
+                    if old.get("fake_bots"):
                         srv["fake_bots"] = True
-        except Exception:
-            pass
-        time.sleep(0.12)
+                    return
+
+        if players_ok or srv["players"] == 0:
+            bot_status, bot_note = classify_bots(
+                srv["players"], info_bots, srv["max_players"], plist, actual_players_count
+            )
+            if bot_status:
+                srv["bot_status"] = bot_status
+                if bot_note:
+                    srv["bot_note"] = bot_note
+                if bot_status == "fake":
+                    srv["fake_bots"] = True
+    except Exception:
+        pass
 
 
 def verify_with_a2s(
     servers: List[Dict[str, Any]],
     prev_cache: Dict[str, Dict[str, Any]],
-    max_workers: int = 40,
+    max_workers: int = 60,
 ) -> None:
     """Refresh live map/players/bot_status via UDP A2S."""
     if not HAS_A2S or not servers:

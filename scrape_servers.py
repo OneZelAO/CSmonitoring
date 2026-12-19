@@ -800,6 +800,74 @@ def load_custom_servers(path: str = "custom_servers.txt") -> List[Dict[str, Any]
     return rows
 
 
+def scrape_gamemonitoring(session: requests.Session, max_per_country: int = 200) -> List[Dict[str, Any]]:
+    """Fetch online CS 1.6 servers for Russia (RU) via open GameMonitoring REST JSON API."""
+    rows: List[Dict[str, Any]] = []
+    seen: Set[str] = set()
+    target_countries = ["RU"]
+    page_limit = 100
+
+    for country in target_countries:
+        offset = 0
+        while offset < max_per_country:
+            limit = min(page_limit, max_per_country - offset)
+            try:
+                resp = session.get(
+                    "https://api.gamemonitoring.net/servers",
+                    params={
+                        "game": 10,
+                        "country": country,
+                        "status": 1,
+                        "limit": limit,
+                        "offset": offset,
+                    },
+                    timeout=REQUEST_TIMEOUT,
+                )
+                resp.raise_for_status()
+                payload = resp.json()
+            except Exception as exc:
+                print(f"[WARN] GameMonitoring API error ({country}, offset={offset}): {exc}", file=sys.stderr)
+                break
+
+            items = payload.get("response", {}).get("items", [])
+            if not isinstance(items, list) or not items:
+                break
+
+            for idx, item in enumerate(items, start=1):
+                if not isinstance(item, dict):
+                    continue
+                ip_port = str(item.get("connect") or "").strip()
+                if not ip_port and item.get("ip") and item.get("port"):
+                    ip_port = f"{item['ip']}:{item['port']}"
+                if not ip_port or ":" not in ip_port or ip_port in seen:
+                    continue
+                item_country = normalize_country(str(item.get("country") or country))
+                if item_country not in ALLOWED_COUNTRY_SET:
+                    continue
+
+                seen.add(ip_port)
+                rows.append(
+                    build_server_record(
+                        ip_port=ip_port,
+                        name=str(item.get("name") or ip_port),
+                        map_name=str(item.get("map") or "unknown"),
+                        players=int(item.get("numplayers") or 0),
+                        max_players=int(item.get("maxplayers") or 0),
+                        country=item_country,
+                        rank=offset + idx,
+                        source="gamemonitoring",
+                    )
+                )
+
+            if len(items) < limit:
+                break
+            offset += limit
+            time.sleep(0.35)
+
+    print(f"[INFO] gamemonitoring: fetched {len(rows)} servers", file=sys.stderr)
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Multi-source CS 1.6 server scraper.")
     parser.add_argument("--output", type=str, default=os.environ.get("OUTPUT_FILE", DEFAULT_OUTPUT))
@@ -811,7 +879,7 @@ def main() -> int:
 
     servers_by_ip: Dict[str, Dict[str, Any]] = {}
 
-    for fn in (scrape_tsarvar, scrape_gs4u, scrape_monitoring_cs):
+    for fn in (scrape_tsarvar, scrape_gs4u, scrape_monitoring_cs, scrape_gamemonitoring):
         try:
             rows = fn(session)
             for row in rows:

@@ -2,7 +2,7 @@ name: Update CS 1.6 Servers
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       use_a2s:

@@ -740,6 +740,10 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                     srv["bot_note"] = bot_note
                 if bot_status == "fake":
                     srv["fake_bots"] = True
+        elif srv["players"] >= 15:
+            srv["bot_status"] = "fake"
+            srv["bot_note"] = f"Скрыт список игроков при онлайне {srv['players']}"
+            srv["fake_bots"] = True
     except Exception:
         pass
 
@@ -918,6 +922,25 @@ def main() -> int:
 
     if not args.no_a2s:
         verify_with_a2s(servers, prev_cache)
+        ip_groups: Dict[str, List[Dict[str, Any]]] = {}
+        for srv in servers:
+            host_ip = srv["ip"].split(":", 1)[0]
+            ip_groups.setdefault(host_ip, []).append(srv)
+        mirror_farm_ips: Set[str] = set()
+        for host_ip, grp in ip_groups.items():
+            if len(grp) >= 8:
+                online_grp = [s for s in grp if s.get("players", 0) > 0]
+                if len(online_grp) >= 8:
+                    no_plist = sum(1 for s in online_grp if not s.get("players_list"))
+                    if no_plist / len(online_grp) >= 0.75:
+                        mirror_farm_ips.add(host_ip)
+        if mirror_farm_ips:
+            before_cnt = len(servers)
+            servers = [s for s in servers if s["ip"].split(":", 1)[0] not in mirror_farm_ips]
+            print(
+                f"[INFO] Filtered {before_cnt - len(servers)} mirror-farm servers across {len(mirror_farm_ips)} IPs",
+                file=sys.stderr,
+            )
 
     for srv in servers:
         old_srv = prev_cache.get(srv["ip"], {})

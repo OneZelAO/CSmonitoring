@@ -1455,6 +1455,52 @@ function ServerInspectorContent({
         )
       })()}
 
+      {Array.isArray(srv.top_fraggers) && srv.top_fraggers.length > 0 && (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="font-semibold text-neutral-200">🏆 Топы по фрагам</span>
+            <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10px] text-neutral-400">
+              {srv.frag_is_test ? 'Тест до Пн 08:00 МСК' : 'Неделя (с Пн 08:00)'}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            {srv.top_fraggers.map((tf, idx) => (
+              <div
+                key={`${tf.name}-${idx}`}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1.5 text-[10.5px]"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`w-4 shrink-0 text-center font-mono font-bold ${
+                      idx === 0
+                        ? 'text-amber-300'
+                        : idx === 1
+                          ? 'text-neutral-200'
+                          : idx === 2
+                            ? 'text-amber-600'
+                            : 'text-neutral-500'
+                    }`}
+                  >
+                    #{idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-neutral-100">{tf.name}</div>
+                    {tf.best_map && (
+                      <div className="truncate font-mono text-[9.5px] text-neutral-500">
+                        {tf.maps > 1 ? `карт: ${tf.maps} · ` : ''}пик: {tf.best_map} ({tf.best_frags ?? tf.frags})
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-white/12 bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-semibold text-neutral-100">
+                  {tf.frags} фр.
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Bottom: Sleek GlassSlideToConfirm + Copy connect */}
       <div className="flex flex-col gap-2">
         <GlassSlideToConfirm

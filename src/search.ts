@@ -6,6 +6,14 @@ export interface ServerPlayer {
 
 export type BotStatus = 'demo' | 'possible' | 'fake'
 
+export interface TopFraggerEntry {
+  name: string
+  frags: number
+  maps: number
+  best_map?: string
+  best_frags?: number
+}
+
 export interface ServerItem {
   ip: string
   name: string
@@ -40,6 +48,8 @@ export interface ServerItem {
   stability_tier?: 'stable' | 'evening' | 'day' | 'night_bots' | 'unstable'
   night_bots_at?: string
   night_bots_cleared_at?: string
+  top_fraggers?: TopFraggerEntry[]
+  frag_is_test?: boolean
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

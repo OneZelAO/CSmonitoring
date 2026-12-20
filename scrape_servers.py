@@ -1482,6 +1482,125 @@ def update_hourly_profile(
         srv["stability_tier"] = "unstable"
 
 
+_GENERIC_FRAG_NICKS = {"player", "unnamed", "connecting...", "hltv", "counter-strike", "server"}
+
+
+def update_weekly_fraggers(
+    srv: Dict[str, Any],
+    old_srv: Dict[str, Any],
+    now_msk: datetime,
+) -> None:
+    """Track per-map frags and build Monday 08:00 MSK weekly Top-5 fraggers per server."""
+    if srv.get("bot_status") == "fake" or srv.get("fake_bots"):
+        return
+
+    shifted = now_msk - timedelta(hours=8)
+    week_start_msk = (shifted - timedelta(days=shifted.weekday())).replace(
+        hour=8, minute=0, second=0, microsecond=0
+    )
+    week_key = week_start_msk.strftime("%Y-%m-%dT08:00")
+    is_test = now_msk < datetime(2026, 12, 21, 8, 0, 0)
+    srv["frag_week"] = week_key
+    if is_test:
+        srv["frag_is_test"] = True
+
+    same_week = old_srv.get("frag_week") == week_key
+    raw_pool = old_srv.get("frag_pool") if same_week and isinstance(old_srv.get("frag_pool"), list) else []
+    raw_live = old_srv.get("frag_live") if same_week and isinstance(old_srv.get("frag_live"), dict) else {}
+
+    pool_map: Dict[str, Dict[str, Any]] = {}
+    for entry in raw_pool:
+        if isinstance(entry, dict) and entry.get("n"):
+            pool_map[str(entry["n"])] = {
+                "n": str(entry["n"]),
+                "f": int(entry.get("f", 0) or 0),
+                "m": int(entry.get("m", 0) or 0),
+                "bm": str(entry.get("bm") or ""),
+                "bf": int(entry.get("bf", 0) or 0),
+            }
+
+    def _commit_session(pname: str, pscore: int, pmap: str) -> None:
+        if pscore <= 0:
+            return
+        cur = pool_map.get(pname)
+        if not cur:
+            pool_map[pname] = {"n": pname, "f": pscore, "m": 1, "bm": pmap, "bf": pscore}
+        else:
+            cur["f"] += pscore
+            cur["m"] += 1
+            if pscore > cur["bf"]:
+                cur["bf"] = pscore
+                cur["bm"] = pmap
+
+    cur_map = str(srv.get("map") or "unknown").strip()
+    new_live: Dict[str, List[Any]] = {}
+    seen_now: Set[str] = set()
+
+    for p in srv.get("players_list") or []:
+        pname = str(p.get("name") or "").strip()
+        plower = pname.lower()
+        if (
+            len(pname) < 2
+            or plower in _GENERIC_FRAG_NICKS
+            or plower.startswith("[bot]")
+            or plower.startswith("bot_")
+            or is_bot_nickname(pname)
+        ):
+            continue
+        score = int(p.get("score", 0) or 0)
+        if score <= 0 or score > 500:
+            continue
+        seen_now.add(pname)
+        prev_entry = raw_live.get(pname)
+        if isinstance(prev_entry, list) and len(prev_entry) == 2:
+            prev_score = int(prev_entry[0] or 0)
+            prev_map = str(prev_entry[1] or "")
+            if prev_map == cur_map and score >= prev_score - 1:
+                new_live[pname] = [max(prev_score, score), cur_map]
+            else:
+                _commit_session(pname, prev_score, prev_map or cur_map)
+                new_live[pname] = [score, cur_map]
+        else:
+            new_live[pname] = [score, cur_map]
+
+    for pname, prev_entry in raw_live.items():
+        if pname not in seen_now and isinstance(prev_entry, list) and len(prev_entry) == 2:
+            _commit_session(str(pname), int(prev_entry[0] or 0), str(prev_entry[1] or cur_map))
+
+    if pool_map:
+        committed_sorted = sorted(pool_map.values(), key=lambda x: (-x["f"], -x["bf"]))[:12]
+        srv["frag_pool"] = committed_sorted
+    if new_live:
+        srv["frag_live"] = new_live
+
+    # Combine committed + live current-map frags for immediate leaderboard display
+    combined: Dict[str, Dict[str, Any]] = {
+        k: dict(v) for k, v in pool_map.items()
+    }
+    for pname, (lscore, lmap) in new_live.items():
+        if pname not in combined:
+            combined[pname] = {"n": pname, "f": lscore, "m": 1, "bm": lmap, "bf": lscore}
+        else:
+            combined[pname]["f"] += lscore
+            combined[pname]["m"] += 1
+            if lscore > combined[pname]["bf"]:
+                combined[pname]["bf"] = lscore
+                combined[pname]["bm"] = lmap
+
+    top5 = sorted(combined.values(), key=lambda x: (-x["f"], -x["bf"]))[:5]
+    if top5:
+        srv["top_fraggers"] = [
+            {
+                "name": x["n"],
+                "frags": x["f"],
+                "maps": x["m"],
+                "best_map": x["bm"],
+                "best_frags": x["bf"],
+            }
+            for x in top5
+        ]
+
+
 def compute_trust_score(srv: Dict[str, Any], sw_1h: List[int]) -> int:
     """Compute 0..100 Trust Score from bot status, 24h curve, map rotation, and multi-source presence."""
     b_status = srv.get("bot_status")
@@ -1774,6 +1893,7 @@ def main() -> int:
                     srv["bot_note"] = f"Высокий порт :{pnum} с ровным онлайном {srv['players']}/{srv['max_players']}"
 
         update_hourly_profile(srv, old_srv, now_msk, now_ts)
+        update_weekly_fraggers(srv, old_srv, now_msk)
         srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
 
     enrich_descriptions(servers, prev_cache, batch_limit=250)

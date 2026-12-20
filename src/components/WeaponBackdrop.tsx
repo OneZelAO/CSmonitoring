@@ -67,20 +67,20 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-4 -z-10 overflow-visible select-none"
+      className="pointer-events-none absolute -inset-1.5 -z-10 overflow-visible select-none"
     >
-      {/* Purple AK-47 (top-left edge) */}
-      <Ak47Svg className="absolute -top-2 -left-4 w-24 -rotate-12 text-[#a855f7]/75 drop-shadow-[0_0_16px_rgba(168,85,247,0.7)]" />
-      {/* Blue AWP (bottom-left edge) */}
-      <AwpSvg className="absolute -bottom-2 -left-3 w-28 rotate-6 text-[#3b82f6]/75 drop-shadow-[0_0_16px_rgba(59,130,246,0.7)]" />
-      {/* Orange M4A1 (top-center edge) */}
-      <M4a1Svg className="absolute -top-3 left-1/3 w-24 rotate-6 text-[#f97316]/75 drop-shadow-[0_0_16px_rgba(249,115,22,0.7)]" />
-      {/* Green Knife (bottom-center) */}
-      <KnifeSvg className="absolute -bottom-2 left-1/2 w-20 -rotate-12 text-[#22c55e]/75 drop-shadow-[0_0_16px_rgba(34,197,94,0.7)]" />
-      {/* Red Desert Eagle (top-right edge) */}
-      <DeagleSvg className="absolute -top-1 -right-2 w-14 rotate-12 text-[#ef4444]/80 drop-shadow-[0_0_16px_rgba(239,68,68,0.75)]" />
-      {/* Yellow HE Grenade (bottom-right edge) */}
-      <GrenadeSvg className="absolute -right-2 -bottom-3 w-11 -rotate-12 text-[#eab308]/80 drop-shadow-[0_0_16px_rgba(234,179,8,0.75)]" />
+      {/* Yellow HE Grenade (top-left behind card) */}
+      <GrenadeSvg className="absolute top-1 left-2 w-12 -rotate-12 text-[#eab308]/90 drop-shadow-[0_0_12px_rgba(234,179,8,0.65)]" />
+      {/* Purple AK-47 (top-center behind card) */}
+      <Ak47Svg className="absolute -top-1 left-1/3 w-28 -rotate-6 text-[#a855f7]/90 drop-shadow-[0_0_12px_rgba(168,85,247,0.65)]" />
+      {/* Blue AWP (top-right behind card) */}
+      <AwpSvg className="absolute top-1 -right-2 w-28 rotate-6 text-[#3b82f6]/90 drop-shadow-[0_0_12px_rgba(59,130,246,0.65)]" />
+      {/* Red Desert Eagle (bottom-left behind card) */}
+      <DeagleSvg className="absolute -bottom-1 left-1 w-16 rotate-6 text-[#ef4444]/90 drop-shadow-[0_0_12px_rgba(239,68,68,0.65)]" />
+      {/* Orange M4A1 (bottom-center behind card) */}
+      <M4a1Svg className="absolute bottom-0 left-1/3 w-28 rotate-3 text-[#f97316]/90 drop-shadow-[0_0_12px_rgba(249,115,22,0.65)]" />
+      {/* Green Knife (bottom-right behind card) */}
+      <KnifeSvg className="absolute -right-2 bottom-1 w-24 -rotate-12 text-[#22c55e]/90 drop-shadow-[0_0_12px_rgba(34,197,94,0.65)]" />
     </div>
   )
 })

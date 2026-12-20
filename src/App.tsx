@@ -38,7 +38,7 @@ import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { scoreServer, type BotStatus, type ServerItem } from './search'
 import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
 import { MapPreview } from './components/MapPreview'
-import { CardWeaponGlow, WeaponBackdrop } from './components/WeaponBackdrop'
+import { CardWeaponGlow } from './components/WeaponBackdrop'
 import {
   CS_MODES,
   buildAddServerIssueUrl,
@@ -1175,7 +1175,6 @@ export default function App() {
 
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
-      <WeaponBackdrop />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-32 sm:px-5 sm:pt-6 sm:pb-24">
         {/* Top-right Liquid Glass Stats Card (with 6-color CS 1.6 weapons behind) + Settings */}

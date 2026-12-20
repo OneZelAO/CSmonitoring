@@ -953,18 +953,40 @@ def main() -> int:
             ip_groups.setdefault(host_ip, []).append(srv)
         mirror_farm_ips: Set[str] = set()
         for host_ip, grp in ip_groups.items():
-            if len(grp) >= 8:
-                online_grp = [s for s in grp if s.get("players", 0) > 0]
-                if len(online_grp) >= 8:
-                    no_plist = sum(1 for s in online_grp if not s.get("players_list"))
-                    unique_names = len({s.get("name_norm", "") for s in online_grp if s.get("name_norm")})
-                    if no_plist / len(online_grp) >= 0.75 and unique_names <= 2:
-                        mirror_farm_ips.add(host_ip)
+            online_grp = [s for s in grp if s.get("players", 0) > 0]
+            if len(online_grp) >= 5:
+                fake_high_ports = [
+                    s for s in online_grp if s.get("players", 0) >= 15 and not s.get("players_list")
+                ]
+                if len(fake_high_ports) >= 5 and len(fake_high_ports) / len(online_grp) >= 0.75:
+                    mirror_farm_ips.add(host_ip)
         if mirror_farm_ips:
             before_cnt = len(servers)
             servers = [s for s in servers if s["ip"].split(":", 1)[0] not in mirror_farm_ips]
             print(
                 f"[INFO] Filtered {before_cnt - len(servers)} mirror-farm servers across {len(mirror_farm_ips)} IPs",
+                file=sys.stderr,
+            )
+
+        # Remove fake redirect clones on other IPs when a real non-fake original exists
+        by_name: Dict[str, List[Dict[str, Any]]] = {}
+        for srv in servers:
+            nk = srv.get("name_norm") or ""
+            if nk and nk not in ("counter-strike 1.6 server", "counter-strike 1.6"):
+                by_name.setdefault(nk, []).append(srv)
+        fake_clone_ips: Set[str] = set()
+        for grp in by_name.values():
+            if len(grp) < 2:
+                continue
+            has_real = any(not s.get("fake_bots") and s.get("bot_status") != "fake" for s in grp)
+            if has_real:
+                for s in grp:
+                    if s.get("bot_status") == "fake" and not s.get("players_list"):
+                        fake_clone_ips.add(s["ip"])
+        if fake_clone_ips:
+            servers = [s for s in servers if s["ip"] not in fake_clone_ips]
+            print(
+                f"[INFO] Filtered {len(fake_clone_ips)} cross-IP fake clones",
                 file=sys.stderr,
             )
 

@@ -237,6 +237,14 @@ def extract_auto_tags(name: str, map_name: str) -> List[str]:
     if "free_vip" in tags:
         tags.add("vip")
 
+    special_mods = {
+        "zombie", "zm_plague", "zm_escape", "zm_bio", "jail", "warcraft",
+        "csdm", "gungame", "deathrun", "surf", "hns", "basebuilder",
+        "kz", "bhop", "awp", "knife", "mix",
+    }
+    if tags & special_mods:
+        tags.discard("classic")
+
     return sorted(tags)
 
 

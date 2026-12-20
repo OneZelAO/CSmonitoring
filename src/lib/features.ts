@@ -38,19 +38,87 @@ export const CS_MODES: readonly CsModeOption[] = [
   { id: 'gungame', label: 'GunGame', tags: ['gungame'] },
 ]
 
+const SPECIAL_MOD_TAGS = new Set([
+  'zombie', 'zm_plague', 'zm_escape', 'zm_bio', 'jail', 'warcraft',
+  'csdm', 'gungame', 'kz', 'bhop', 'deathrun', 'surf', 'hns',
+  'basebuilder', 'knife', 'awp', 'mix',
+])
+
+const PUBLIC_EXCLUDED_TAGS = new Set([
+  'zombie', 'zm_plague', 'zm_escape', 'zm_bio', 'jail', 'warcraft',
+  'csdm', 'gungame', 'kz', 'bhop', 'deathrun', 'surf', 'hns', 'basebuilder',
+])
+
+function hasSpecialModByText(mapLow: string, nameLow: string, includeArena = true): boolean {
+  if (
+    mapLow.startsWith('zm_') ||
+    mapLow.startsWith('ze_') ||
+    mapLow.startsWith('jail_') ||
+    mapLow.startsWith('jb_') ||
+    mapLow.startsWith('kz') ||
+    mapLow.startsWith('bhop_') ||
+    mapLow.startsWith('deathrun_') ||
+    mapLow.startsWith('surf_') ||
+    mapLow.startsWith('hns_') ||
+    mapLow.startsWith('bb_') ||
+    mapLow.startsWith('gg_')
+  ) {
+    return true
+  }
+  if (
+    /\b(jailbreak|jail|jb|джайл\w*|тюрьм\w*|zombie|zombi|зомби\w*|warcraft|wc3|war3|варкрафт\w*|csdm|ксдм|gungame|гангейм\w*|deathrun|детран\w*|surf|с[её]рф\w*|basebuilder|hns|прятк\w*|kreedz|bhop|бхоп)\b/i.test(
+      nameLow,
+    )
+  ) {
+    return true
+  }
+  if (includeArena) {
+    if (
+      mapLow.startsWith('awp_') ||
+      mapLow.startsWith('ka_') ||
+      mapLow.includes('35hp') ||
+      mapLow.includes('1hp') ||
+      /\b(awp|авп\w*|knife|найф\w*|ножев\w*|на ножах|mix|cw|5x5|5х5|fastcup)\b/i.test(nameLow)
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 export function matchesMode(srv: ServerItem, modeId: ModeId | null): boolean {
   if (!modeId) return true
   const mode = CS_MODES.find((m) => m.id === modeId)
   if (!mode) return true
   const tags = srv.auto_tags || []
-  if (mode.tags.some((t) => tags.includes(t))) return true
-
   const mapLow = (srv.map || '').toLowerCase()
   const nameLow = (srv.name || '').toLowerCase()
+
+  if (modeId === 'classic') {
+    if (tags.some((t) => SPECIAL_MOD_TAGS.has(t))) return false
+    if (hasSpecialModByText(mapLow, nameLow, true)) return false
+    return (
+      tags.includes('classic') ||
+      /\b(classic|классик\w*|oldschool|олдскул\w*|без модов|no mods|pure|clean)\b/i.test(nameLow)
+    )
+  }
+
+  if (modeId === 'public') {
+    if (tags.some((t) => PUBLIC_EXCLUDED_TAGS.has(t))) return false
+    if (hasSpecialModByText(mapLow, nameLow, false)) return false
+    return tags.includes('public')
+  }
+
+  if (mode.tags.some((t) => tags.includes(t))) return true
+
   if (modeId === 'awp') return mapLow.startsWith('awp_') || /\bawp\b|\bавп\b/i.test(nameLow)
-  if (modeId === 'zombie') return mapLow.startsWith('zm_') || mapLow.startsWith('ze_') || /\bzm\b/i.test(nameLow)
-  if (modeId === 'kz') return mapLow.startsWith('kz') || mapLow.startsWith('bhop_') || /\bkzm?\b/i.test(nameLow)
-  if (modeId === 'jail') return mapLow.startsWith('jail_') || mapLow.startsWith('jb_') || /\bjb\b/i.test(nameLow)
+  if (modeId === 'zombie') return mapLow.startsWith('zm_') || mapLow.startsWith('ze_') || /\b(zm|zombie|зомби\w*)\b/i.test(nameLow)
+  if (modeId === 'kz') return mapLow.startsWith('kz') || mapLow.startsWith('bhop_') || /\b(kz|kzm|bhop|бхоп)\b/i.test(nameLow)
+  if (modeId === 'jail') return mapLow.startsWith('jail_') || mapLow.startsWith('jb_') || /\b(jb|jail|jailbreak|джайл\w*|тюрьм\w*)\b/i.test(nameLow)
+  if (modeId === 'warcraft') return /\b(wc3|war3|warcraft|варкрафт\w*|вк3)\b/i.test(nameLow)
+  if (modeId === 'knife') return mapLow.startsWith('ka_') || mapLow.includes('35hp') || mapLow.includes('1hp') || /\b(knife|найф\w*|ножев\w*)\b/i.test(nameLow)
+  if (modeId === 'csdm') return /\b(csdm|ксдм|deathmatch|дезматч)\b/i.test(nameLow)
+  if (modeId === 'gungame') return mapLow.startsWith('gg_') || /\b(gungame|гангейм\w*)\b/i.test(nameLow)
   return false
 }
 

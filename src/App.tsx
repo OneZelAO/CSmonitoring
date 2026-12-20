@@ -681,14 +681,16 @@ function ServerInspectorContent({
         >
           Свайпни для входа
         </GlassSlideToConfirm>
-        <GlassButton
-          size="sm"
-          material="clear"
-          className="self-center border border-white/20 bg-white/[0.06] font-mono text-xs font-semibold text-neutral-100 hover:border-white/40 hover:bg-white/[0.12]"
+        <button
+          type="button"
+          data-glass-pick=""
           onClick={() => void handleCopy()}
+          className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-semibold text-white outline-none transition-[background-color,scale] duration-150 select-none hover:bg-white/15 active:scale-[0.97]"
         >
-          📋 Скопировать connect {srv.ip}
-        </GlassButton>
+          <span className="truncate font-mono text-[13px] sm:text-[14px]">
+            📋 Скопировать connect {srv.ip}
+          </span>
+        </button>
       </div>
     </div>
   )

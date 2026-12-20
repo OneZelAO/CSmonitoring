@@ -1509,7 +1509,6 @@ export default function App() {
   const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(loadRecentServers)
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
   const [selectedMode, setSelectedMode] = useState<ModeId | null>(null)
-  const [onlyStable, setOnlyStable] = useState(false)
   const [activePage, setActivePage] = useState<ActivePage>('servers')
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [isTurbo, setIsTurbo] = useState(false)
@@ -1733,7 +1732,6 @@ export default function App() {
       if (settings.hideBotsMode === 'fake_only' && bStatus === 'fake') return false
       if (settings.hideBotsMode === 'fake_and_possible' && (bStatus === 'fake' || bStatus === 'possible')) return false
       if (settings.minPlayers > 0 && srv.players < settings.minPlayers) return false
-      if (onlyStable && srv.stability_tier === 'unstable') return false
       return true
     })
 
@@ -1763,7 +1761,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, orderMap, countryTab, favSet, hiddenIpSet, selectedMode, onlyStable, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, orderMap, countryTab, favSet, hiddenIpSet, selectedMode, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
 
@@ -2236,25 +2234,22 @@ export default function App() {
             </div>
           )}
 
-          {/* Honest Random caption visible right on the Start Screen too */}
+          {/* Honest Random LiquidGlass Button visible right on the Start Screen too */}
           {activePage === 'servers' && (
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 text-neutral-400">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/75" />
-                <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setOnlyStable((v) => !v)}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium transition ${
-                  onlyStable
-                    ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                    : 'border border-white/12 bg-white/[0.04] text-neutral-400 hover:border-white/25 hover:text-neutral-200'
-                }`}
-                title="Скрывать серверы, которые за 2+ дня наблюдений не держат стабильный живой онлайн"
+            <div className="mt-1 flex justify-center">
+              <GlassButton
+                size="sm"
+                material="clear"
+                className="h-auto max-w-full whitespace-normal rounded-full px-3.5 py-1.5 text-center text-[11px] font-medium text-neutral-300"
+                onClick={() => {
+                  setSessionSeed(Math.floor(Math.random() * 0xffffffff))
+                  toast.success({ title: 'Порядок обновлён', description: 'Серверы перемешаны честным рандомом' })
+                }}
+                title="Нажмите, чтобы заново перемешать список серверов"
               >
-                {onlyStable ? '✓ Только стабильные' : 'Только стабильные'}
-              </button>
+                <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-white/80" />
+                <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
+              </GlassButton>
             </div>
           )}
         </div>

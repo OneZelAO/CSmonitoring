@@ -69,15 +69,15 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[24px] select-none"
     >
-      {/* Top row: 3 weapons floating like a lava lamp */}
-      <Ak47Svg className="weapon-lava-1 absolute top-2 left-3 h-7 w-auto text-[#a855f7] drop-shadow-[0_0_8px_rgba(168,85,247,0.75)]" />
-      <AwpSvg className="weapon-lava-2 absolute top-2 left-[38%] h-7 w-auto text-[#3b82f6] drop-shadow-[0_0_8px_rgba(59,130,246,0.75)]" />
-      <M4a1Svg className="weapon-lava-3 absolute top-2 right-2 h-7 w-auto text-[#f97316] drop-shadow-[0_0_8px_rgba(249,115,22,0.75)]" />
+      {/* Top-half weapons floating downward and across */}
+      <Ak47Svg className="weapon-lava-1 absolute top-2 left-3 h-8 w-auto text-[#a855f7] drop-shadow-[0_0_6px_rgba(168,85,247,0.7)]" />
+      <AwpSvg className="weapon-lava-3 absolute top-4 left-[36%] h-8 w-auto text-[#3b82f6] drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]" />
+      <M4a1Svg className="weapon-lava-1 absolute top-2 right-3 h-8 w-auto text-[#f97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.7)]" />
 
-      {/* Bottom row: 3 weapons floating in opposite phase */}
-      <KnifeSvg className="weapon-lava-2 absolute bottom-2 left-4 h-6 w-auto text-[#22c55e] drop-shadow-[0_0_8px_rgba(34,197,94,0.75)]" />
-      <DeagleSvg className="weapon-lava-3 absolute bottom-2 left-[46%] h-7 w-auto text-[#ef4444] drop-shadow-[0_0_8px_rgba(239,68,68,0.75)]" />
-      <GrenadeSvg className="weapon-lava-1 absolute right-4 bottom-2 h-7 w-auto text-[#eab308] drop-shadow-[0_0_8px_rgba(234,179,8,0.75)]" />
+      {/* Bottom-half weapons floating upward and across */}
+      <KnifeSvg className="weapon-lava-2 absolute bottom-2 left-5 h-7 w-auto text-[#22c55e] drop-shadow-[0_0_6px_rgba(34,197,94,0.7)]" />
+      <DeagleSvg className="weapon-lava-2 absolute bottom-2 left-[46%] h-8 w-auto text-[#ef4444] drop-shadow-[0_0_6px_rgba(239,68,68,0.7)]" />
+      <GrenadeSvg className="weapon-lava-3 absolute right-5 bottom-3 h-8 w-auto text-[#eab308] drop-shadow-[0_0_6px_rgba(234,179,8,0.7)]" />
     </div>
   )
 })

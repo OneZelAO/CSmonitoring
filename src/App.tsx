@@ -616,24 +616,24 @@ const CommandRow = memo(function CommandRow({
           )}
         </span>
         <span
-          className="truncate text-[10px] text-neutral-400"
+          className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] leading-snug text-neutral-400"
           title={srv.prev_map ? `${srv.prev_map} → ${srv.map}` : mapChangeLabel}
         >
-          <span className="font-mono min-[901px]:hidden">{srv.map} • </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onFilterMap(srv.map)
+            }}
+            className="font-mono font-medium text-neutral-300 transition hover:text-white hover:underline"
+            title={`Фильтр по карте: ${srv.map}`}
+          >
+            {srv.map}
+          </button>
+          <span className="text-neutral-600">•</span>
           <span>{mapChangeLabel}</span>
         </span>
       </span>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          onFilterMap(srv.map)
-        }}
-        className="cmd-row-map truncate text-left font-mono text-[11px] text-neutral-400 transition hover:text-white"
-        title={`Фильтр по карте: ${srv.map}`}
-      >
-        {srv.map}
-      </button>
       <span className="text-right font-mono text-xs font-bold text-white">
         {srv.players}/{srv.max_players}
         {(() => {

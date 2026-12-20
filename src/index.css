@@ -160,13 +160,14 @@ body {
 }
 
 .cmd-row {
-  height: 48px;
-  contain: strict;
+  min-height: 52px;
+  height: auto;
+  contain: layout style;
   display: grid;
-  grid-template-columns: 14px 36px 1fr minmax(72px, 115px) 58px 26px 26px;
+  grid-template-columns: 14px 36px 1fr 58px 26px 26px;
   gap: 10px;
   align-items: center;
-  padding: 0 14px;
+  padding: 7px 14px;
   font-variant-numeric: tabular-nums;
   background: rgba(255, 255, 255, 0.015);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -453,9 +454,6 @@ body {
     grid-template-columns: 12px 32px 1fr 54px 26px 26px;
     gap: 8px;
     padding: 6px 10px;
-  }
-  .cmd-row-map {
-    display: none;
   }
 }
 

@@ -309,6 +309,10 @@ function formatMapChangedLabel(srv: ServerItem, nowMs: number): string {
       if (mskDay === nowDay) {
         const diffMin = Math.max(0, Math.round((nowMs - dt.getTime()) / 60000))
         const age = diffMin < 1 ? 'только что' : `${diffMin} мин назад`
+        if (srv.map_changed_exact === false) {
+          const approxAge = diffMin < 1 ? 'только что' : `~${diffMin} мин назад`
+          return `Карта сменилась: ~в ${mskTime} МСК (${approxAge})`
+        }
         return `Карта сменилась: сегодня в ${mskTime} МСК (${age})`
       }
       const mskDate = new Intl.DateTimeFormat('ru-RU', {
@@ -316,7 +320,8 @@ function formatMapChangedLabel(srv: ServerItem, nowMs: number): string {
         day: 'numeric',
         month: 'short',
       }).format(dt)
-      return `Карта сменилась: ${mskDate} в ${mskTime} МСК`
+      const prefix = srv.map_changed_exact === false ? '~' : ''
+      return `Карта сменилась: ${prefix}${mskDate} в ${mskTime} МСК`
     }
   }
   if (/(only|24\/7|онли)/i.test(srv.name || '')) {

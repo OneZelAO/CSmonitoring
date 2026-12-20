@@ -27,6 +27,7 @@ export interface ServerItem {
   map_changes_24h?: number
   map_obs_ticks?: number
   map_changed_at?: string
+  map_changed_exact?: boolean
   prev_map?: string
 }
 

@@ -12,7 +12,7 @@ import statistics
 import sys
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import requests
@@ -734,6 +734,55 @@ def _get_ip_lock(ip: str) -> threading.Lock:
         return lock
 
 
+def parse_timeleft_seconds(raw: Any) -> Optional[int]:
+    """Parse amx_timeleft / mp_timeleft values like '18:20', '1:05:10', or '1100' into seconds."""
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    if ":" in s:
+        parts = s.split(":")
+        try:
+            nums = [int(float(p)) for p in parts]
+        except ValueError:
+            return None
+        if len(nums) == 2:
+            return max(0, nums[0] * 60 + nums[1])
+        if len(nums) == 3:
+            return max(0, nums[0] * 3600 + nums[1] * 60 + nums[2])
+        return None
+    try:
+        return max(0, int(float(s)))
+    except ValueError:
+        return None
+
+
+def fetch_map_elapsed_seconds(addr: Tuple[str, int], timeout: float = 0.7) -> Optional[int]:
+    """Query A2S_RULES to compute how many seconds ago the current map started."""
+    if not HAS_A2S:
+        return None
+    try:
+        rules = a2s.rules(addr, timeout=timeout)
+    except Exception:
+        return None
+    if not isinstance(rules, dict):
+        return None
+    lower_rules = {str(k).lower(): v for k, v in rules.items()}
+    try:
+        timelimit_min = float(lower_rules.get("mp_timelimit") or 0)
+    except (TypeError, ValueError):
+        return None
+    if timelimit_min <= 0 or timelimit_min > 300:
+        return None
+    timelimit_sec = int(timelimit_min * 60)
+    raw_left = lower_rules.get("amx_timeleft") or lower_rules.get("mp_timeleft")
+    if raw_left is None:
+        return None
+    left_sec = parse_timeleft_seconds(raw_left)
+    if left_sec is None or left_sec < 0 or left_sec > timelimit_sec:
+        return None
+    return timelimit_sec - left_sec
+
+
 def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.0, retries: int = 0) -> Optional[List[Any]]:
     """Query A2S_PLAYER with retries. Returns None on error/timeout."""
     for attempt in range(retries + 1):
@@ -779,6 +828,23 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                 srv["name"] = n
                 srv["name_norm"] = normalize_text(n)
         srv["auto_tags"] = extract_auto_tags(srv["name"], srv["map"])
+
+        # Compute exact map start time via A2S_RULES when map changed or not yet recorded
+        if srv.get("players", 0) > 0:
+            old_srv_chk = prev_cache.get(srv["ip"])
+            old_m = str(old_srv_chk.get("map") or "").strip().lower() if old_srv_chk else ""
+            cur_m = str(srv.get("map") or "").strip().lower()
+            need_rules = (
+                not old_srv_chk
+                or not old_srv_chk.get("map_changed_at")
+                or (old_m not in ("", "unknown") and cur_m not in ("", "unknown") and old_m != cur_m)
+            )
+            if need_rules:
+                elapsed_sec = fetch_map_elapsed_seconds(addr, timeout=0.7)
+                if elapsed_sec is not None and elapsed_sec >= 0:
+                    srv["_rules_map_changed_at"] = (
+                        datetime.now(timezone.utc) - timedelta(seconds=elapsed_sec)
+                    ).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         info_bots = int(getattr(info, "bot_count", 0) or 0)
         plist: List[Dict[str, Any]] = []
@@ -1175,12 +1241,23 @@ def main() -> int:
         srv["map_24h_mask"] = f"{new_mask:x}"
         srv["map_changes_24h"] = new_mask.bit_count() if hasattr(new_mask, "bit_count") else bin(new_mask).count("1")
         srv["map_obs_ticks"] = min(288, int(old_srv.get("map_obs_ticks", 0) or 0) + 1)
-        if changed:
+        rules_ts = srv.pop("_rules_map_changed_at", None)
+        if rules_ts:
+            srv["map_changed_at"] = rules_ts
+            srv["map_changed_exact"] = True
+            if changed:
+                srv["prev_map"] = old_map
+            elif old_srv.get("prev_map"):
+                srv["prev_map"] = old_srv["prev_map"]
+        elif changed:
             srv["map_changed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            srv["map_changed_exact"] = False
             srv["prev_map"] = old_map
         else:
             if old_srv.get("map_changed_at"):
                 srv["map_changed_at"] = old_srv["map_changed_at"]
+            if "map_changed_exact" in old_srv:
+                srv["map_changed_exact"] = bool(old_srv["map_changed_exact"])
             if old_srv.get("prev_map"):
                 srv["prev_map"] = old_srv["prev_map"]
 

@@ -512,7 +512,7 @@ def scrape_monitoring_cs(session: requests.Session, max_pages: int = 5) -> List[
                 title_el = row.select_one("a.server_title")
                 name = title_el.get_text(" ", strip=True) if title_el else ""
                 name = IP_PORT_RE.sub("", name).strip()
-                if not name:
+                if not name or re.search(r"(\bv34\b|cs:s|\bcss\b|counter-strike:\s*source)", name, re.IGNORECASE):
                     continue
 
                 cols = row.find_all("td", recursive=False)
@@ -690,6 +690,11 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 
     try:
         info = a2s.info(addr, timeout=0.9, encoding=None)
+        app_id = getattr(info, "app_id", None)
+        game_desc = decode_goldsrc(getattr(info, "game", b"")).lower() if getattr(info, "game", None) else ""
+        if (app_id is not None and int(app_id) != 10) or "source" in game_desc:
+            srv["_not_cs16"] = True
+            return
         if getattr(info, "map_name", None):
             m = decode_goldsrc(info.map_name)
             if m:
@@ -931,6 +936,13 @@ def main() -> int:
 
     if not args.no_a2s:
         verify_with_a2s(servers, prev_cache)
+        servers = [
+            s
+            for s in servers
+            if not s.get("_not_cs16")
+            and not re.search(r"(\bv34\b|cs:s|\bcss\b|counter-strike:\s*source)", s.get("name", ""), re.IGNORECASE)
+            and str(s.get("map", "")).strip().lower() not in ("", "unknown")
+        ]
         ip_groups: Dict[str, List[Dict[str, Any]]] = {}
         for srv in servers:
             host_ip = srv["ip"].split(":", 1)[0]
@@ -954,9 +966,9 @@ def main() -> int:
     for srv in servers:
         old_srv = prev_cache.get(srv["ip"], {})
         old_hist = old_srv.get("history")
-        hist = [int(x) for x in old_hist[-47:]] if isinstance(old_hist, list) else []
+        hist = [int(x) for x in old_hist[-287:]] if isinstance(old_hist, list) else []
         hist.append(srv["players"])
-        srv["history"] = hist[-48:]
+        srv["history"] = hist[-288:]
 
     # Sort by players desc, then rank asc
     servers.sort(key=lambda s: (-s["players"], s["rank"]))

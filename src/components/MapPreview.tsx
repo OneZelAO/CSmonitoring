@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useState } from 'react'
 
 interface MapTheme {
   label: string
@@ -38,7 +38,7 @@ function getMapTheme(mapName: string): MapTheme {
   if (m.startsWith('deathrun_') || m.startsWith('surf_') || m.startsWith('bhop_')) {
     return { label: 'Movement / Skill', bg: 'from-violet-950/70 via-zinc-900/90 to-zinc-950', accent: 'rgba(196, 181, 253, 0.36)' }
   }
-  return { label: 'Тактический радар', bg: 'from-zinc-800/75 via-zinc-900/90 to-zinc-950', accent: 'rgba(255, 255, 255, 0.3)' }
+  return { label: 'CS 1.6 Map', bg: 'from-zinc-800/75 via-zinc-900/90 to-zinc-950', accent: 'rgba(255, 255, 255, 0.3)' }
 }
 
 export const MapPreview = memo(function MapPreview({
@@ -48,30 +48,55 @@ export const MapPreview = memo(function MapPreview({
   mapName: string
   onClick?: () => void
 }) {
-  const theme = getMapTheme(mapName)
+  const cleanMap = (mapName || '').trim().toLowerCase()
+  const theme = getMapTheme(cleanMap)
+  const [imgStage, setImgStage] = useState<0 | 1 | 2>(0)
+
+  useEffect(() => {
+    setImgStage(cleanMap && cleanMap !== 'unknown' ? 0 : 2)
+  }, [cleanMap])
+
+  const encoded = encodeURIComponent(cleanMap)
+  const imgSrc =
+    imgStage === 0
+      ? `https://image.gametracker.com/images/maps/160x120/cs/${encoded}.jpg`
+      : imgStage === 1
+        ? `https://tsarvar.com/maps/cs1.6/${encoded}.jpg`
+        : ''
 
   return (
     <button
       type="button"
       onClick={onClick}
       title={`Фильтр по карте: ${mapName}`}
-      className={`group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-gradient-to-br sm:h-24 sm:w-24 ${theme.bg} shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)] transition hover:border-white/50`}
+      className={`group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-gradient-to-br sm:h-24 sm:w-24 ${theme.bg} shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_20px_rgba(0,0,0,0.45)] transition hover:border-white/50`}
     >
-      <svg
-        viewBox="0 0 96 96"
-        className="h-full w-full opacity-85 transition-transform duration-300 group-hover:scale-105"
-        aria-hidden="true"
-      >
-        <circle cx="48" cy="48" r="34" fill="none" stroke={theme.accent} strokeWidth="0.9" strokeDasharray="3 3" />
-        <circle cx="48" cy="48" r="18" fill="none" stroke={theme.accent} strokeWidth="0.9" />
-        <path d="M12 48 H84 M48 12 V84" stroke={theme.accent} strokeWidth="0.65" />
-        {/* Tactical map blocks silhouette */}
-        <rect x="24" y="24" width="16" height="12" rx="2" fill={theme.accent} />
-        <rect x="54" y="21" width="14" height="18" rx="2" fill={theme.accent} />
-        <rect x="30" y="54" width="20" height="11" rx="2" fill={theme.accent} />
-        <rect x="56" y="56" width="13" height="14" rx="2" fill={theme.accent} />
-        <circle cx="48" cy="48" r="3" fill="#ffffff" fillOpacity="0.85" />
-      </svg>
+      {imgSrc ? (
+        <>
+          <img
+            src={imgSrc}
+            alt={mapName}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setImgStage((prev) => (prev === 0 ? 1 : 2))}
+            className="h-full w-full object-cover grayscale-[30%] contrast-110 brightness-90 transition-transform duration-300 group-hover:scale-105 group-hover:grayscale-0"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-white/10"
+          />
+          <span className="pointer-events-none absolute inset-x-1 bottom-1 truncate rounded bg-black/55 px-1 py-0.5 text-center font-mono text-[9px] font-semibold text-white/90 backdrop-blur-sm">
+            {mapName}
+          </span>
+        </>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-1 px-1.5 text-center">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/85 break-all line-clamp-2">
+            {mapName || 'MAP'}
+          </span>
+          <span className="text-[9px] text-neutral-400">{theme.label}</span>
+        </div>
+      )}
     </button>
   )
 })

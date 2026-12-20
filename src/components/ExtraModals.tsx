@@ -101,11 +101,13 @@ export function PulseView({ servers, onFilterByMap }: PulseViewProps) {
       totalPlayers += s.players
       if (s.fake_bots || s.bot_status === 'fake') fakeCount += 1
 
-      const m = s.map || 'unknown'
-      const curM = mapMap.get(m) || { players: 0, count: 0 }
-      curM.players += s.players
-      curM.count += 1
-      mapMap.set(m, curM)
+      const m = (s.map || '').trim()
+      if (m && m.toLowerCase() !== 'unknown') {
+        const curM = mapMap.get(m) || { players: 0, count: 0 }
+        curM.players += s.players
+        curM.count += 1
+        mapMap.set(m, curM)
+      }
 
       const c = s.country || 'RU'
       const curC = countryMap.get(c) || { players: 0, count: 0 }

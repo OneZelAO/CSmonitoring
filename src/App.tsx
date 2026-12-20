@@ -256,7 +256,7 @@ function OnlineSparkline({ history, maxPlayers }: { history?: number[]; maxPlaye
   return (
     <div className="mt-2.5 border-t border-white/8 pt-2">
       <div className="mb-1 flex items-center justify-between text-[10px] text-neutral-400">
-        <span>📈 Динамика онлайна</span>
+        <span>📈 Динамика онлайна за 24 ч</span>
         <span className="font-mono text-neutral-500">
           мин {Math.min(...pts)} • макс {Math.max(...pts)}
         </span>
@@ -598,7 +598,7 @@ function ServerInspectorContent({
         <MapPreview mapName={srv.map} onClick={() => onFilterMap(srv.map)} />
         <div className="min-w-0">
           <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-400">
-            <span className="truncate font-mono">{srv.map} · Тактический радар</span>
+            <span className="truncate font-mono">{srv.map}</span>
           </div>
           <OnlineSparkline history={srv.history} maxPlayers={srv.max_players} />
           <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-300">
@@ -682,9 +682,9 @@ function ServerInspectorContent({
           Свайпни для входа
         </GlassSlideToConfirm>
         <GlassButton
-          size="md"
+          size="sm"
           material="clear"
-          className="w-full justify-center border border-white/20 bg-white/[0.06] font-mono text-xs font-semibold text-neutral-100 hover:border-white/40 hover:bg-white/[0.12]"
+          className="self-center border border-white/20 bg-white/[0.06] font-mono text-xs font-semibold text-neutral-100 hover:border-white/40 hover:bg-white/[0.12]"
           onClick={() => void handleCopy()}
         >
           📋 Скопировать connect {srv.ip}

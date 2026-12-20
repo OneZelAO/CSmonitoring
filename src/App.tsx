@@ -930,7 +930,7 @@ function ServerInspectorContent({
         )}
       </div>
 
-      {/* Automatic IP Inspector */}
+      {/* Automatic IP Inspector (uniform full-width rows + Trust bar + monitoring chips) */}
       {(() => {
         const hostIp = srv.ip.split(':')[0]
         const sameHost = allServers.filter((s) => s.ip !== srv.ip && s.ip.split(':')[0] === hostIp)
@@ -948,94 +948,184 @@ function ServerInspectorContent({
         const trustScore = getTrustScore(srv)
         const trustLabel =
           trustScore >= 80 ? 'Живой сервер' : trustScore >= 50 ? 'Обычный' : 'Есть риск'
-        const trustClass =
+        const trustBarClass =
           trustScore >= 80
-            ? 'border-emerald-400/35 bg-emerald-400/15 text-emerald-300'
+            ? 'from-[#3fb950] to-emerald-200'
             : trustScore >= 50
-              ? 'border-white/20 bg-white/[0.08] text-neutral-200'
-              : 'border-red-400/35 bg-red-400/15 text-red-300'
+              ? 'from-neutral-400 to-white'
+              : 'from-[#f85149] to-amber-300'
         const bSt = getBotStatus(srv)
         const hist = srv.history ?? []
         const recentSpread = hist.length >= 6 ? Math.max(...hist.slice(-24)) - Math.min(...hist.slice(-24)) : null
-        const multiSrc = Boolean(srv.source?.includes(','))
+        const sourceLabels: Record<string, string> = {
+          tsarvar: 'TSARVAR',
+          gs4u: 'GS4u',
+          gamemonitoring: 'GameMonitoring',
+          'monitoring-cs': 'Monitoring-CS',
+          custom: 'Custom',
+        }
+        const sourcesList = (srv.source || '')
+          .split(',')
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean)
+          .map((x) => sourceLabels[x] || x.toUpperCase())
+        const mapChangedText = formatMapChangedLabel(srv, Date.now())
+        const isMapUnchanged = mapChangedText === 'Карта ещё не менялась'
 
         return (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <span className="font-semibold text-neutral-200">🔍 Проверка сервера</span>
                 {hasHltvBadge(srv) && (
                   <span className="bot-pill bot-pill-demo">HLTV</span>
                 )}
-                <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${trustClass}`}>
-                  Надёжность: {trustScore}% ({trustLabel})
-                </span>
               </div>
               <button
                 type="button"
                 onClick={() => onToggleHideIp(srv.ip)}
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
                   isHiddenIp
                     ? 'border-white/40 bg-white/15 text-white'
                     : 'border-white/15 bg-white/[0.05] text-neutral-300 hover:border-red-400/40 hover:text-red-300'
                 }`}
               >
-                {isHiddenIp ? '✓ Скрыт (вернуть)' : '🚫 Скрыть (редирект / фейк)'}
+                {isHiddenIp ? '✓ Скрыт (вернуть)' : '🚫 Скрыть'}
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[10px] text-neutral-400">
-              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                Ники:{' '}
-                <strong className="text-neutral-200">
-                  {bSt === 'fake' ? 'Похожи на накрутку' : bSt === 'possible' ? `Есть боты (${botPct}%)` : 'Обычные игроки'}
-                </strong>
+
+            {/* Trust Score Bar */}
+            <div className="mb-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1.5">
+              <div className="mb-1 flex items-center justify-between text-[10.5px]">
+                <span className="text-neutral-400">Надёжность сервера</span>
+                <span className="font-mono font-bold text-white">
+                  {trustScore}% — {trustLabel}
+                </span>
               </div>
-              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                День/ночь:{' '}
-                <strong className="text-neutral-200">
-                  {recentSpread === null ? 'Сбор графика' : recentSpread >= 2 ? 'Онлайн меняется' : 'Стоит на месте'}
-                </strong>
-              </div>
-              <div
-                className="rounded-xl border border-white/8 bg-black/25 px-2 py-1"
-                title={srv.prev_map ? `Предыдущая: ${srv.prev_map} → ${srv.map}` : undefined}
-              >
-                <strong className="text-neutral-200">{formatMapChangedLabel(srv, Date.now())}</strong>
-              </div>
-              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                Мониторинги:{' '}
-                <strong className="text-neutral-200">{multiSrc ? 'В нескольких базах' : 'В 1 базе'}</strong>
-              </div>
-              <div className="col-span-2 rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв. • Клоны названия: <strong className="font-mono text-neutral-200">{sameName.length}</strong>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${trustBarClass}`}
+                  style={{ width: `${trustScore}%` }}
+                />
               </div>
             </div>
-            {(sameHost.length > 0 || sameName.length > 0) && (
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {sameName.slice(0, 3).map((s) => (
-                  <button
-                    key={`sn-${s.ip}`}
-                    type="button"
-                    onClick={() => onSelectSimilar(s.ip)}
-                    className="rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-neutral-300 hover:border-white/35 hover:text-white"
-                    title={`Клон названия: ${s.ip}`}
-                  >
-                    Клон {s.ip} ({s.players}/{s.max_players})
-                  </button>
-                ))}
-                {sameHost.slice(0, 3).map((s) => (
-                  <button
-                    key={`sh-${s.ip}`}
-                    type="button"
-                    onClick={() => onSelectSimilar(s.ip)}
-                    className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-400 hover:border-white/30 hover:text-white"
-                    title={`Тот же IP: ${s.name}`}
-                  >
-                    :{s.ip.split(':')[1]} ({s.players}/{s.max_players})
-                  </button>
-                ))}
+
+            {/* 5 Uniform Full-Width Rows */}
+            <div className="flex flex-col gap-1.5 text-[10.5px]">
+              <div className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
+                <span className="flex items-center gap-2 text-neutral-400">
+                  <span
+                    className="bot-dot shrink-0"
+                    style={{
+                      backgroundColor: bSt === 'fake' ? '#f85149' : bSt === 'possible' ? '#d29922' : '#3fb950',
+                    }}
+                  />
+                  <span>Ники игроков:</span>
+                </span>
+                <strong className="text-right text-neutral-100">
+                  {bSt === 'fake'
+                    ? 'Похожи на накрутку'
+                    : bSt === 'possible'
+                      ? `Есть боты (${botPct}%)`
+                      : 'Обычные игроки'}
+                </strong>
               </div>
-            )}
+
+              <div className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
+                <span className="flex items-center gap-2 text-neutral-400">
+                  <span
+                    className="bot-dot shrink-0"
+                    style={{
+                      backgroundColor:
+                        recentSpread === null ? '#71717a' : recentSpread >= 2 ? '#3fb950' : '#d29922',
+                    }}
+                  />
+                  <span>Онлайн днём/ночью:</span>
+                </span>
+                <strong className="text-right text-neutral-100">
+                  {recentSpread === null
+                    ? 'Сбор графика'
+                    : recentSpread >= 2
+                      ? 'Меняется естественно'
+                      : 'Стоит на месте'}
+                </strong>
+              </div>
+
+              <div
+                className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1"
+                title={srv.prev_map ? `Предыдущая: ${srv.prev_map} → ${srv.map}` : undefined}
+              >
+                <span className="flex min-w-0 items-center gap-2 text-neutral-300">
+                  <span
+                    className="bot-dot shrink-0"
+                    style={{ backgroundColor: isMapUnchanged ? '#71717a' : '#3fb950' }}
+                  />
+                  <span className="truncate font-medium text-neutral-100">{mapChangedText}</span>
+                </span>
+              </div>
+
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
+                <span className="flex items-center gap-2 text-neutral-400">
+                  <span
+                    className="bot-dot shrink-0"
+                    style={{ backgroundColor: sourcesList.length > 1 ? '#3fb950' : '#71717a' }}
+                  />
+                  <span>Мониторинги:</span>
+                </span>
+                <div className="flex flex-wrap items-center justify-end gap-1">
+                  {sourcesList.length > 0 ? (
+                    sourcesList.map((srcName) => (
+                      <span
+                        key={srcName}
+                        className="rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-neutral-200"
+                      >
+                        {srcName}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-400">
+                      Локальная база
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
+                <span className="flex items-center gap-2 text-neutral-400">
+                  <span className="bot-dot shrink-0" style={{ backgroundColor: '#71717a' }} />
+                  <span>
+                    На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв. • Клоны:{' '}
+                    <strong className="font-mono text-neutral-200">{sameName.length}</strong>
+                  </span>
+                </span>
+                {(sameHost.length > 0 || sameName.length > 0) && (
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    {sameName.slice(0, 2).map((s) => (
+                      <button
+                        key={`sn-${s.ip}`}
+                        type="button"
+                        onClick={() => onSelectSimilar(s.ip)}
+                        className="rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-neutral-300 hover:border-white/35 hover:text-white"
+                        title={`Клон названия: ${s.ip}`}
+                      >
+                        Клон {s.ip} ({s.players}/{s.max_players})
+                      </button>
+                    ))}
+                    {sameHost.slice(0, 2).map((s) => (
+                      <button
+                        key={`sh-${s.ip}`}
+                        type="button"
+                        onClick={() => onSelectSimilar(s.ip)}
+                        className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-400 hover:border-white/30 hover:text-white"
+                        title={`Тот же IP: ${s.name}`}
+                      >
+                        :{s.ip.split(':')[1]} ({s.players}/{s.max_players})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )
       })()}

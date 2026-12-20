@@ -203,6 +203,47 @@ function getTrustScore(srv: ServerItem): number {
   return bStatus === 'fake' ? Math.min(total, 35) : Math.max(0, Math.min(100, total))
 }
 
+function getBotReasonBadge(
+  srv: ServerItem,
+  botStatus: BotStatus | null,
+  botCount: number,
+): { short: string; detail: string } {
+  if (!botStatus) return { short: '', detail: '' }
+  if (botStatus === 'demo') return { short: 'HLTV', detail: srv.bot_note || 'Демо-бот (HLTV) в наблюдателях' }
+
+  const note = srv.bot_note || ''
+  const lower = note.toLowerCase()
+
+  if (lower.includes('замороженный онлайн')) return { short: 'Заморожен 6ч+', detail: note }
+  if (lower.includes('статичный высокий онлайн')) return { short: 'Статичный онлайн', detail: note }
+  if (lower.includes('скрыт список')) return { short: 'Скрыт список', detail: note }
+  if (lower.includes('смена карт')) return { short: 'Прыгают карты', detail: note }
+  if (lower.includes('скачущее название')) return { short: 'Скачет имя', detail: note }
+  if (lower.includes('нестабильный ответ')) return { short: 'Нестабильный A2S', detail: note }
+  if (lower.includes('аномальная статистика')) return { short: '300+ фрагов', detail: note }
+  if (lower.includes('спуфинг')) return { short: 'Спуфинг A2S', detail: note }
+  if (lower.includes('дублирующиеся')) return { short: 'Дубли ников', detail: note }
+  if (lower.includes('нулевое время')) return { short: '0 сек онлайн', detail: note }
+  if (lower.includes('массовый вход')) return { short: 'Массовый вход', detail: note }
+  if (lower.includes('залипший онлайн')) return { short: 'Залипшие игроки', detail: note }
+  if (lower.includes('заполнен ботами') || lower.includes('играющих ботов')) return { short: 'Боты A2S', detail: note }
+  if (lower.includes('[bot]') || countBotPrefixedPlayers(srv) > 0) {
+    const cnt = Math.max(countBotPrefixedPlayers(srv), botCount)
+    return { short: cnt > 0 ? `[BOT] · ${cnt}` : '[BOT]', detail: note || `Игроков с префиксом [BOT]: ${cnt}` }
+  }
+  if (lower.includes('генератор') || countGeneratedBotNicks(srv) > 0) {
+    const cnt = Math.max(countGeneratedBotNicks(srv), botCount)
+    return {
+      short: cnt > 0 ? `Генератор · ${cnt}` : 'Генератор ников',
+      detail: note || `Подозрительные ники генератора: ${cnt}`,
+    }
+  }
+  return {
+    short: botStatus === 'possible' ? 'Подозрительно' : 'Фейк',
+    detail: note || (botStatus === 'possible' ? 'Подозрительная активность / возможны боты' : 'Фейк-онлайн / накрутка'),
+  }
+}
+
 function formatPlayerDuration(sec?: number): string {
   if (!sec || sec <= 0 || !Number.isFinite(sec)) return ''
   const total = Math.floor(sec)
@@ -408,6 +449,7 @@ const CommandRow = memo(function CommandRow({
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
   const botBadgeCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
+  const botReason = getBotReasonBadge(srv, botStatus, botBadgeCount)
   const trustScore = getTrustScore(srv)
   const botClass = botStatus ? `bot-${botStatus}` : ''
 
@@ -450,10 +492,7 @@ const CommandRow = memo(function CommandRow({
           </span>
           {botStatus && (
             <span
-              title={
-                srv.bot_note ||
-                (botBadgeCount > 0 ? `Подозрительных ников: ${botBadgeCount}` : undefined)
-              }
+              title={botReason.detail}
               className={`bot-pill ${
                 botStatus === 'demo'
                   ? 'bot-pill-demo'
@@ -462,15 +501,7 @@ const CommandRow = memo(function CommandRow({
                     : 'bot-pill-fake'
               }`}
             >
-              {botStatus === 'demo'
-                ? 'HLTV'
-                : botStatus === 'possible'
-                  ? botBadgeCount > 0
-                    ? `Боты? · ${botBadgeCount}`
-                    : 'Боты?'
-                  : botBadgeCount > 0
-                    ? `Фейк · ${botBadgeCount}`
-                    : 'Фейк'}
+              {botReason.short}
             </span>
           )}
           {!botStatus && trustScore >= 80 && (
@@ -731,25 +762,23 @@ function ServerInspectorContent({
         </div>
       </div>
 
-      {/* Bot notice only when flagged */}
+      {/* Bot / Fake reason notice with exact criterion */}
       {(() => {
         const detailsBotStatus = getBotStatus(srv)
         const detailsBotCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
         if (!detailsBotStatus || detailsBotStatus === 'demo') return null
+        const reason = getBotReasonBadge(srv, detailsBotStatus, detailsBotCount)
         return (
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-neutral-300">
-            <span
-              className="bot-dot"
-              style={{ backgroundColor: detailsBotStatus === 'possible' ? '#d29922' : '#f85149' }}
-            />
-            <span className="truncate">
-              {detailsBotStatus === 'possible'
-                ? detailsBotCount > 0
-                  ? `Возможны играющие боты (${detailsBotCount})`
-                  : 'Возможны играющие боты'
-                : detailsBotCount > 0
-                  ? `Фейк-онлайн / генератор ников (${detailsBotCount})`
-                  : 'Фейк-онлайн / накрутка'}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-neutral-300">
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className="bot-dot shrink-0"
+                style={{ backgroundColor: detailsBotStatus === 'possible' ? '#d29922' : '#f85149' }}
+              />
+              <span className="truncate font-medium text-neutral-100">{reason.detail}</span>
+            </span>
+            <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-neutral-300">
+              {reason.short}
             </span>
           </div>
         )

@@ -596,7 +596,9 @@ GEN_WORDS = {
     "sokol", "tank", "t4nk", "neo", "n30", "maxim", "boss", "phantom", "hawk",
     "h4wk", "vasya", "v45y4", "rush", "ru5h", "noob", "n00b", "gansta", "crow",
     "reaper", "r34p3r", "medved", "zaika", "z41k4", "slayer", "den", "titan",
-    "t174n", "smoke", "anton", "pirat", "dimon", "maniac",
+    "t174n", "smoke", "anton", "pirat", "dimon", "maniac", "ghost", "cobra",
+    "beast", "king", "blade", "tiger", "sasha", "pasha", "dima", "roma",
+    "oleg", "igor", "vlad", "artem", "misha", "kolya", "vitya", "serega",
 }
 
 
@@ -1044,6 +1046,21 @@ def main() -> int:
         hist = [int(x) for x in old_hist[-287:]] if isinstance(old_hist, list) else []
         hist.append(srv["players"])
         srv["history"] = hist[-288:]
+
+        # Frozen high online detector (24h rolling history)
+        if srv.get("bot_status") != "fake":
+            if len(hist) >= 72 and min(hist[-72:]) >= 25 and (max(hist[-72:]) - min(hist[-72:])) <= 2:
+                srv["bot_status"] = "fake"
+                srv["fake_bots"] = True
+                srv["bot_note"] = f"Замороженный онлайн {srv['players']}/{srv['max_players']} более 6 ч"
+            elif (
+                not srv.get("bot_status")
+                and len(hist) >= 12
+                and min(hist[-12:]) >= 28
+                and (max(hist[-12:]) - min(hist[-12:])) <= 1
+            ):
+                srv["bot_status"] = "possible"
+                srv["bot_note"] = f"Статичный высокий онлайн {srv['players']}/{srv['max_players']}"
 
     # Sort by players desc, then rank asc
     servers.sort(key=lambda s: (-s["players"], s["rank"]))

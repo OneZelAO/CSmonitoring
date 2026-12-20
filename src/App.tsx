@@ -122,7 +122,9 @@ const GEN_WORDS = new Set([
   'sokol', 'tank', 't4nk', 'neo', 'n30', 'maxim', 'boss', 'phantom', 'hawk',
   'h4wk', 'vasya', 'v45y4', 'rush', 'ru5h', 'noob', 'n00b', 'gansta', 'crow',
   'reaper', 'r34p3r', 'medved', 'zaika', 'z41k4', 'slayer', 'den', 'titan',
-  't174n', 'smoke', 'anton', 'pirat', 'dimon', 'maniac',
+  't174n', 'smoke', 'anton', 'pirat', 'dimon', 'maniac', 'ghost', 'cobra',
+  'beast', 'king', 'blade', 'tiger', 'sasha', 'pasha', 'dima', 'roma',
+  'oleg', 'igor', 'vlad', 'artem', 'misha', 'kolya', 'vitya', 'serega',
 ])
 
 function isGeneratedBotNick(name?: string): boolean {

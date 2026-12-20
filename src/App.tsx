@@ -182,6 +182,27 @@ function getBotStatus(srv: ServerItem): BotStatus | null {
   return null
 }
 
+function formatPlayerDuration(sec?: number): string {
+  if (!sec || sec <= 0 || !Number.isFinite(sec)) return ''
+  const total = Math.floor(sec)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+function loadHiddenIps(): string[] {
+  try {
+    const raw = localStorage.getItem('cs_monitor_hidden_ips_v1')
+    if (!raw) return []
+    const arr = JSON.parse(raw)
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 function loadSettings(): MonitorSettings {
   try {
     const raw = localStorage.getItem('cs_monitor_settings_v2')
@@ -491,12 +512,15 @@ const CommandRow = memo(function CommandRow({
 
 interface InspectorContentProps {
   srv: ServerItem
+  allServers: ServerItem[]
   matchedTags: Set<string>
   matchedPlayers: Set<string>
   similarServers: ServerItem[]
   isFav: boolean
+  isHiddenIp: boolean
   reduceMotion: boolean
   onToggleFav: (ip: string) => void
+  onToggleHideIp: (ip: string) => void
   onSelectSimilar: (ip: string) => void
   onOpenEmbed: (srv: ServerItem) => void
   onRecordRecent: (srv: ServerItem) => void
@@ -507,10 +531,13 @@ interface InspectorContentProps {
 
 function ServerInspectorContent({
   srv,
+  allServers,
   similarServers,
   isFav,
+  isHiddenIp,
   reduceMotion,
   onToggleFav,
+  onToggleHideIp,
   onSelectSimilar,
   onOpenEmbed,
   onRecordRecent,
@@ -694,20 +721,35 @@ function ServerInspectorContent({
       <div className="rounded-2xl border border-white/8 bg-black/25 p-2.5">
         {srv.players_list && srv.players_list.length > 0 ? (
           <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">
-            {srv.players_list.map((pl, i) => (
-              <div
-                key={`${pl.name}-${i}`}
-                className="flex items-center justify-between gap-2 rounded-lg px-2 py-0.5 text-xs text-neutral-200 odd:bg-white/[0.025]"
-              >
-                <span className="truncate">
-                  <span className="mr-1.5 font-mono text-[11px] text-neutral-500">{i + 1}.</span>
-                  <span className="font-medium text-neutral-100">{pl.name}</span>
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-neutral-400">
-                  — {pl.score} frags
-                </span>
-              </div>
-            ))}
+            {srv.players_list.map((pl, i) => {
+              const isBotPl = Boolean(
+                pl.name &&
+                  (pl.name.trimStart().toUpperCase().startsWith('[BOT]') || isGeneratedBotNick(pl.name)),
+              )
+              const durLabel = formatPlayerDuration(pl.duration)
+              return (
+                <div
+                  key={`${pl.name}-${i}`}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-0.5 text-xs text-neutral-200 odd:bg-white/[0.025]"
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 font-mono text-[11px] text-neutral-500">{i + 1}.</span>
+                    <span className="truncate font-medium text-neutral-100">{pl.name}</span>
+                    {isBotPl && (
+                      <span
+                        title="Ник совпадает с шаблоном бота / генератора"
+                        className="shrink-0 rounded border border-amber-400/35 bg-amber-400/15 px-1 py-[1px] font-mono text-[9px] font-bold uppercase leading-none text-amber-300"
+                      >
+                        БОТ
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-neutral-400">
+                    {pl.score} frags{durLabel ? ` • ${durLabel}` : ''}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         ) : (
           <div className="py-3 text-center text-[11px] text-neutral-500">
@@ -715,6 +757,80 @@ function ServerInspectorContent({
           </div>
         )}
       </div>
+
+      {/* Automatic IP Inspector */}
+      {(() => {
+        const hostIp = srv.ip.split(':')[0]
+        const sameHost = allServers.filter((s) => s.ip !== srv.ip && s.ip.split(':')[0] === hostIp)
+        const sameName = allServers.filter(
+          (s) =>
+            s.ip !== srv.ip &&
+            s.name_norm &&
+            srv.name_norm &&
+            s.name_norm === srv.name_norm &&
+            s.name_norm !== 'counter-strike 1.6 server',
+        )
+        const plistLen = srv.players_list?.length ?? 0
+        const botPlCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
+        const botPct = plistLen > 0 ? Math.round((botPlCount / plistLen) * 100) : 0
+
+        return (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="font-semibold text-neutral-200">🔍 Авто-инспектор IP</span>
+              <button
+                type="button"
+                onClick={() => onToggleHideIp(srv.ip)}
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
+                  isHiddenIp
+                    ? 'border-white/40 bg-white/15 text-white'
+                    : 'border-white/15 bg-white/[0.05] text-neutral-300 hover:border-red-400/40 hover:text-red-300'
+                }`}
+              >
+                {isHiddenIp ? '✓ Скрыт (вернуть)' : '🚫 Скрыть (редирект / фейк)'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[10px] text-neutral-400">
+              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
+                На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв.
+              </div>
+              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
+                Клоны имени: <strong className="font-mono text-neutral-200">{sameName.length}</strong>
+              </div>
+              <div className="col-span-2 rounded-xl border border-white/8 bg-black/25 px-2 py-1">
+                По никам: <strong className="font-mono text-neutral-200">{botPlCount}/{plistLen}</strong> ({botPct}%){' '}
+                {srv.bot_note ? `• ${srv.bot_note}` : ''}
+              </div>
+            </div>
+            {(sameHost.length > 0 || sameName.length > 0) && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {sameName.slice(0, 3).map((s) => (
+                  <button
+                    key={`sn-${s.ip}`}
+                    type="button"
+                    onClick={() => onSelectSimilar(s.ip)}
+                    className="rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-neutral-300 hover:border-white/35 hover:text-white"
+                    title={`Клон названия: ${s.ip}`}
+                  >
+                    Клон {s.ip} ({s.players}/{s.max_players})
+                  </button>
+                ))}
+                {sameHost.slice(0, 3).map((s) => (
+                  <button
+                    key={`sh-${s.ip}`}
+                    type="button"
+                    onClick={() => onSelectSimilar(s.ip)}
+                    className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-400 hover:border-white/30 hover:text-white"
+                    title={`Тот же IP: ${s.name}`}
+                  >
+                    :{s.ip.split(':')[1]} ({s.players}/{s.max_players})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })()}
 
       {/* Bottom: Sleek GlassSlideToConfirm + Copy connect */}
       <div className="flex flex-col gap-2">
@@ -763,6 +879,7 @@ export default function App() {
 
   const [settings, setSettings] = useState<MonitorSettings>(loadSettings)
   const [favorites, setFavorites] = useState<string[]>(loadFavorites)
+  const [hiddenIps, setHiddenIps] = useState<string[]>(loadHiddenIps)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('filters')
   const [embedServer, setEmbedServer] = useState<ServerItem | null>(null)
@@ -952,6 +1069,19 @@ export default function App() {
   }, [settings.reduceMotion])
 
   const favSet = useMemo(() => new Set(favorites), [favorites])
+  const hiddenIpSet = useMemo(() => new Set(hiddenIps), [hiddenIps])
+
+  const toggleHideIp = useCallback((ip: string) => {
+    setHiddenIps((prev) => {
+      const exists = prev.includes(ip)
+      const next = exists ? prev.filter((x) => x !== ip) : [...prev, ip]
+      try {
+        localStorage.setItem('cs_monitor_hidden_ips_v1', JSON.stringify(next))
+      } catch {}
+      toast.success({ title: exists ? 'Сервер возвращён в список' : 'Сервер скрыт (личный чёрный список)', description: ip })
+      return next
+    })
+  }, [])
   const queryRaw = deferredQuery.trim().toLowerCase()
   const tokens = useMemo(() => queryRaw.split(/\s+/).filter(Boolean), [queryRaw])
 
@@ -970,6 +1100,7 @@ export default function App() {
 
   const matches = useMemo(() => {
     const filtered = servers.filter((srv) => {
+      if (hiddenIpSet.has(srv.ip)) return false
       if (!matchesCountryTab(srv.country, countryTab, srv.ip, favSet)) return false
       if (!matchesMode(srv, selectedMode)) return false
       if (settings.hideEmpty && srv.players <= 0) return false
@@ -1007,7 +1138,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, orderMap, countryTab, favSet, selectedMode, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, orderMap, countryTab, favSet, hiddenIpSet, selectedMode, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
 
@@ -1675,12 +1806,15 @@ export default function App() {
                     <ServerInspectorContent
                       key={selectedMatch.srv.ip}
                       srv={selectedMatch.srv}
+                      allServers={servers}
                       matchedTags={selectedMatch.matchedTags}
                       matchedPlayers={selectedMatch.matchedPlayers}
                       similarServers={similarServers}
                       isFav={favSet.has(selectedMatch.srv.ip)}
+                      isHiddenIp={hiddenIpSet.has(selectedMatch.srv.ip)}
                       reduceMotion={effectiveReduceMotion}
                       onToggleFav={toggleFavorite}
+                      onToggleHideIp={toggleHideIp}
                       onSelectSimilar={handleSelectServer}
                       onOpenEmbed={setEmbedServer}
                       onRecordRecent={recordRecent}
@@ -1743,12 +1877,15 @@ export default function App() {
           {selectedMatch && (
             <ServerInspectorContent
               srv={selectedMatch.srv}
+              allServers={servers}
               matchedTags={selectedMatch.matchedTags}
               matchedPlayers={selectedMatch.matchedPlayers}
               similarServers={similarServers}
               isFav={favSet.has(selectedMatch.srv.ip)}
+              isHiddenIp={hiddenIpSet.has(selectedMatch.srv.ip)}
               reduceMotion={effectiveReduceMotion}
               onToggleFav={toggleFavorite}
+              onToggleHideIp={toggleHideIp}
               onSelectSimilar={handleSelectServer}
               onOpenEmbed={(s) => {
                 setMobileInspectorOpen(false)

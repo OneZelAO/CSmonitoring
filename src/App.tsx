@@ -1362,43 +1362,37 @@ export default function App() {
         <div className="flex items-start justify-end gap-2.5">
           <div className="relative isolate flex-1 sm:flex-none">
             <CardWeaponGlow />
-            <GlassCard
-              material="clear"
-              live
-              tint={0.38}
-              blur={4}
-              className="relative z-10 w-full rounded-[24px] px-4 py-2.5 text-xs text-neutral-200 sm:min-w-[275px]"
-            >
+            <div className="relative z-10 w-full rounded-[24px] border border-white/25 bg-[#1b1b1f]/55 px-4 py-2.5 text-xs text-neutral-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-md backdrop-saturate-150 sm:min-w-[275px]">
               {loadError ? (
                 <div className="text-[11px] text-neutral-400">{loadError}</div>
               ) : (
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-neutral-400">
+                    <span className="text-neutral-300">
                       База:{' '}
                       <GlassCounter value={servers.length} follow className="font-mono font-semibold text-white" />
                       {' '}серв.
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-neutral-400">
+                    <span className="inline-flex items-center gap-1.5 text-neutral-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#3fb950] shadow-[0_0_6px_rgba(63,185,80,0.8)]" />
                       Онлайн:{' '}
                       <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-white" />
                     </span>
                   </div>
-                  <div className="text-[11px] text-neutral-400" title={formatFullDateTime(updatedAt)}>
+                  <div className="text-[11px] text-neutral-300/80" title={formatFullDateTime(updatedAt)}>
                     Обновлено {formatTimeHHMM(updatedAt)}
                     {updatedAt ? ` (${formatRelativeAge(updatedAt, nowTick)})` : ''}
                   </div>
                   <a
                     href="./MasterServers.vdf"
                     download="MasterServers.vdf"
-                    className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-neutral-100 transition hover:border-white/40 hover:bg-white/[0.14]"
+                    className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 bg-white/[0.1] px-2.5 py-0.5 text-[11px] font-medium text-neutral-100 transition hover:border-white/45 hover:bg-white/[0.18]"
                   >
                     ⬇ Чистый мастер-сервер (.vdf)
                   </a>
                 </div>
               )}
-            </GlassCard>
+            </div>
           </div>
           <GlassButton
             size="sm"

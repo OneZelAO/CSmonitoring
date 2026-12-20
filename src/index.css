@@ -37,12 +37,12 @@ body {
 }
 
 .weapon-marquee-left {
-  animation: weapon-marquee-left 32s linear infinite;
+  animation: weapon-marquee-left 45s linear infinite;
   will-change: transform;
 }
 
 .weapon-marquee-right {
-  animation: weapon-marquee-right 32s linear infinite;
+  animation: weapon-marquee-right 45s linear infinite;
   will-change: transform;
 }
 

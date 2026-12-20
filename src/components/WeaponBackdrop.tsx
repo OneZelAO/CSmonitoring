@@ -67,20 +67,29 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-2 z-0 overflow-visible select-none"
+      className="pointer-events-none absolute -inset-1 z-0 flex flex-col justify-between overflow-hidden rounded-[26px] py-1 select-none"
     >
-      {/* Yellow HE Grenade (top-left behind card) */}
-      <GrenadeSvg className="weapon-float-a absolute top-0 left-1 w-12 text-[#eab308] drop-shadow-[0_0_14px_rgba(234,179,8,0.85)]" />
-      {/* Purple AK-47 (top-center behind card) */}
-      <Ak47Svg className="weapon-float-b absolute -top-1 left-1/3 w-28 text-[#a855f7] drop-shadow-[0_0_14px_rgba(168,85,247,0.85)]" />
-      {/* Blue AWP (top-right behind card) */}
-      <AwpSvg className="weapon-float-c absolute top-1 -right-2 w-28 text-[#3b82f6] drop-shadow-[0_0_14px_rgba(59,130,246,0.85)]" />
-      {/* Red Desert Eagle (bottom-left behind card) */}
-      <DeagleSvg className="weapon-float-c absolute -bottom-1 left-1 w-16 text-[#ef4444] drop-shadow-[0_0_14px_rgba(239,68,68,0.85)]" />
-      {/* Orange M4A1 (bottom-center behind card) */}
-      <M4a1Svg className="weapon-float-a absolute bottom-0 left-1/3 w-28 text-[#f97316] drop-shadow-[0_0_14px_rgba(249,115,22,0.85)]" />
-      {/* Green Knife (bottom-right behind card) */}
-      <KnifeSvg className="weapon-float-b absolute -right-2 bottom-0 w-24 text-[#22c55e] drop-shadow-[0_0_14px_rgba(34,197,94,0.85)]" />
+      {/* Top row: sliding right */}
+      <div className="weapon-marquee-right flex w-max items-center gap-5">
+        {[0, 1].map((dup) => (
+          <div key={dup} className="flex shrink-0 items-center gap-5">
+            <Ak47Svg className="w-24 text-[#a855f7] drop-shadow-[0_0_12px_rgba(168,85,247,0.85)]" />
+            <AwpSvg className="w-28 text-[#3b82f6] drop-shadow-[0_0_12px_rgba(59,130,246,0.85)]" />
+            <M4a1Svg className="w-24 text-[#f97316] drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]" />
+          </div>
+        ))}
+      </div>
+
+      {/* Bottom row: sliding left (opposite direction) */}
+      <div className="weapon-marquee-left flex w-max items-center gap-6">
+        {[0, 1].map((dup) => (
+          <div key={dup} className="flex shrink-0 items-center gap-6">
+            <KnifeSvg className="w-20 text-[#22c55e] drop-shadow-[0_0_12px_rgba(34,197,94,0.85)]" />
+            <DeagleSvg className="w-14 text-[#ef4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.85)]" />
+            <GrenadeSvg className="w-10 text-[#eab308] drop-shadow-[0_0_12px_rgba(234,179,8,0.85)]" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 })

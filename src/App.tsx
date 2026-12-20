@@ -1183,7 +1183,7 @@ export default function App() {
             <CardWeaponGlow />
             <GlassCard
               material="clear"
-              live={!effectiveReduceMotion}
+              live
               tint={0.38}
               blur={4}
               className="relative z-10 w-full rounded-[24px] px-4 py-2.5 text-xs text-neutral-200 sm:min-w-[275px]"

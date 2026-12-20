@@ -633,6 +633,8 @@ def classify_bots(
 ) -> Tuple[Optional[str], Optional[str]]:
     """Classify server bot presence into ('fake' | 'possible' | 'demo' | None, bot_note)."""
     n = actual_players_count
+    if max_players > 32:
+        return "fake", f"Спуфинг слотов GoldSrc: {max_players} > 32"
     if max_players > 0 and info_players > max_players:
         return "fake", f"Спуфинг A2S_INFO: онлайн {info_players} больше слотов {max_players}"
 
@@ -647,6 +649,13 @@ def classify_bots(
 
     non_hltv = [p for p in players if not is_hltv_player(p)]
     m = len(non_hltv)
+
+    if any(
+        (int(p.get("score", 0) or 0) >= 300 and float(p.get("duration", 0) or 0) < 1800.0)
+        or (int(p.get("score", 0) or 0) >= 150 and float(p.get("duration", 0) or 0) < 300.0)
+        for p in non_hltv
+    ):
+        return "fake", "Аномальная статистика: 300+ фрагов менее чем за 30 мин"
 
     bot_prefixed = [
         p for p in non_hltv if str(p.get("name", "")).lstrip().upper().startswith("[BOT]")
@@ -813,6 +822,27 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
             srv["bot_status"] = "fake"
             srv["bot_note"] = f"Скрыт список игроков при онлайне {srv['players']}"
             srv["fake_bots"] = True
+
+        # Hostname jumping & double-query instability check for suspicious servers without players_list
+        if srv.get("players", 0) >= 15 and not srv.get("players_list"):
+            old_srv = prev_cache.get(srv["ip"])
+            old_name = old_srv.get("name_norm") if old_srv else ""
+            if old_name and srv.get("name_norm") and old_name != srv["name_norm"]:
+                srv["bot_status"] = "fake"
+                srv["bot_note"] = "Скачущее название сервера при скрытом списке игроков"
+                srv["fake_bots"] = True
+            elif srv.get("players", 0) >= 20:
+                try:
+                    time.sleep(0.6)
+                    info2 = a2s.info(addr, timeout=0.7, encoding=None)
+                    p2 = int(getattr(info2, "player_count", srv["players"]) or 0)
+                    n2 = re.sub(r"\s+", " ", decode_goldsrc(getattr(info2, "server_name", b""))).strip()
+                    if abs(p2 - srv["players"]) >= 5 or (n2 and n2 != srv["name"]):
+                        srv["bot_status"] = "fake"
+                        srv["bot_note"] = "Нестабильный ответ A2S при повторном опросе"
+                        srv["fake_bots"] = True
+                except Exception:
+                    pass
     except Exception:
         pass
 
@@ -1015,6 +1045,33 @@ def main() -> int:
             servers = [s for s in servers if s["ip"].split(":", 1)[0] not in mirror_farm_ips]
             print(
                 f"[INFO] Filtered {before_cnt - len(servers)} mirror-farm servers across {len(mirror_farm_ips)} IPs",
+                file=sys.stderr,
+            )
+
+        # /24 subnet mirror-farm clustering
+        subnet_groups: Dict[str, List[Dict[str, Any]]] = {}
+        for srv in servers:
+            parts = srv["ip"].split(":", 1)[0].split(".")
+            if len(parts) == 4:
+                subnet_groups.setdefault(".".join(parts[:3]), []).append(srv)
+        mirror_subnets: Set[str] = set()
+        for sub, grp in subnet_groups.items():
+            online_sub = [s for s in grp if s.get("players", 0) > 0]
+            if len(online_sub) >= 10:
+                fake_high_sub = [
+                    s for s in online_sub if s.get("players", 0) >= 15 and not s.get("players_list")
+                ]
+                if len(fake_high_sub) >= 10 and len(fake_high_sub) / len(online_sub) >= 0.75:
+                    mirror_subnets.add(sub)
+        if mirror_subnets:
+            before_cnt = len(servers)
+            servers = [
+                s
+                for s in servers
+                if ".".join(s["ip"].split(":", 1)[0].split(".")[:3]) not in mirror_subnets
+            ]
+            print(
+                f"[INFO] Filtered {before_cnt - len(servers)} servers across {len(mirror_subnets)} /24 mirror subnets",
                 file=sys.stderr,
             )
 

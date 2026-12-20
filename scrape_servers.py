@@ -1159,7 +1159,7 @@ def main() -> int:
         hist.append(srv["players"])
         srv["history"] = hist[-288:]
 
-        # Map rotation tracking across 5-minute ticks
+        # Map rotation tracking across 5-minute ticks (exact 288-tick = 24h rolling bitmask)
         old_map = str(old_srv.get("map") or "").strip().lower()
         cur_map = str(srv.get("map") or "").strip().lower()
         changed = 1 if (old_map not in ("", "unknown") and cur_map not in ("", "unknown") and old_map != cur_map) else 0
@@ -1167,7 +1167,13 @@ def main() -> int:
         sw_hist = [int(x) for x in old_sw[-11:]] if isinstance(old_sw, list) else []
         sw_hist.append(changed)
         srv["map_switch_hist"] = sw_hist[-12:]
-        srv["map_changes_24h"] = min(288, int(old_srv.get("map_changes_24h", 0) or 0) + changed)
+        try:
+            old_mask = int(str(old_srv.get("map_24h_mask") or "0"), 16)
+        except ValueError:
+            old_mask = 0
+        new_mask = ((old_mask << 1) | changed) & ((1 << 288) - 1)
+        srv["map_24h_mask"] = f"{new_mask:x}"
+        srv["map_changes_24h"] = new_mask.bit_count() if hasattr(new_mask, "bit_count") else bin(new_mask).count("1")
 
         # Rapid map jumping check (>= 6 map switches in 1 hour on non-fast-arena maps)
         if (

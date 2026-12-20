@@ -940,11 +940,25 @@ function ServerInspectorContent({
               <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
                 Смена карт:{' '}
                 <strong className="text-neutral-200">
-                  {(srv.map_changes_24h ?? 0) > 0
-                    ? `${srv.map_changes_24h} раз за 24ч`
-                    : /(only|24\/7|онли)/i.test(srv.name)
-                      ? '24/7 одна карта'
-                      : 'Без смены'}
+                  {(() => {
+                    const ch = srv.map_changes_24h ?? 0
+                    const obsMin = Math.max(5, Math.min(24 * 60, hist.length * 5))
+                    const obsLabel =
+                      obsMin >= 24 * 60
+                        ? 'за 24ч'
+                        : obsMin >= 60
+                          ? `за ${Math.round(obsMin / 60)}ч`
+                          : `за ${obsMin}м`
+                    if (ch > 0) {
+                      const mod10 = ch % 10
+                      const mod100 = ch % 100
+                      const word = mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? 'раза' : 'раз'
+                      return `${ch} ${word} (${obsLabel})`
+                    }
+                    if (/(only|24\/7|онли)/i.test(srv.name)) return '24/7 одна карта'
+                    if (hist.length < 12) return 'Наблюдаем...'
+                    return 'Без смены'
+                  })()}
                 </strong>
               </div>
               <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">

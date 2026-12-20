@@ -3,6 +3,7 @@
 
 import argparse
 import concurrent.futures
+import html
 import json
 import math
 import os
@@ -323,6 +324,8 @@ def merge_server(servers_by_ip: Dict[str, Dict[str, Any]], incoming: Dict[str, A
     ):
         existing["players"] = incoming["players"]
         existing["max_players"] = incoming["max_players"]
+    if incoming.get("gm_id") and not existing.get("gm_id"):
+        existing["gm_id"] = incoming["gm_id"]
 
     # Keep better rank
     if incoming["rank"] < existing["rank"]:
@@ -1143,18 +1146,19 @@ def scrape_gamemonitoring(session: requests.Session, max_per_country: Optional[i
                     continue
 
                 seen.add(ip_port)
-                rows.append(
-                    build_server_record(
-                        ip_port=ip_port,
-                        name=str(item.get("name") or ip_port),
-                        map_name=str(item.get("map") or "unknown"),
-                        players=int(item.get("numplayers") or 0),
-                        max_players=int(item.get("maxplayers") or 0),
-                        country=item_country,
-                        rank=offset + idx,
-                        source="gamemonitoring",
-                    )
+                rec = build_server_record(
+                    ip_port=ip_port,
+                    name=str(item.get("name") or ip_port),
+                    map_name=str(item.get("map") or "unknown"),
+                    players=int(item.get("numplayers") or 0),
+                    max_players=int(item.get("maxplayers") or 0),
+                    country=item_country,
+                    rank=offset + idx,
+                    source="gamemonitoring",
                 )
+                if item.get("id"):
+                    rec["gm_id"] = item["id"]
+                rows.append(rec)
 
             if len(items) < limit:
                 break
@@ -1163,6 +1167,84 @@ def scrape_gamemonitoring(session: requests.Session, max_per_country: Optional[i
 
     print(f"[INFO] gamemonitoring: fetched {len(rows)} servers", file=sys.stderr)
     return rows
+
+
+def parse_gm_description(raw: Any) -> str:
+    """Parse GameMonitoring plain text or Editor.js JSON paragraph array into clean text."""
+    if not raw:
+        return ""
+    s = str(raw).strip()
+    if not s:
+        return ""
+    if s.startswith("["):
+        try:
+            blocks = json.loads(s)
+            if isinstance(blocks, list):
+                lines: List[str] = []
+                for blk in blocks:
+                    if not isinstance(blk, dict):
+                        continue
+                    data = blk.get("data") or {}
+                    txt = str(data.get("text") or "")
+                    if not txt and isinstance(data.get("items"), list):
+                        txt = "\n".join(str(x) for x in data["items"] if x)
+                    txt = re.sub(r"<br\s*/?>", "\n", txt, flags=re.IGNORECASE)
+                    txt = re.sub(r"<[^>]+>", "", txt)
+                    txt = html.unescape(txt).strip()
+                    if txt:
+                        lines.append(txt)
+                s = "\n".join(lines)
+        except Exception:
+            pass
+    s = html.unescape(s.replace("\r\n", "\n").replace("\r", "\n"))
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.IGNORECASE)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = re.sub(r"\n{3,}", "\n\n", s).strip()
+    return s[:800]
+
+
+def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dict[str, Any]], batch_limit: int = 40) -> None:
+    """Carry over cached descriptions and fetch up to batch_limit new ones from GameMonitoring."""
+    to_fetch: List[Dict[str, Any]] = []
+    for srv in servers:
+        old_srv = prev_cache.get(srv["ip"])
+        if old_srv:
+            if old_srv.get("description"):
+                srv["description"] = old_srv["description"]
+                srv["desc_checked"] = True
+                continue
+            if old_srv.get("desc_checked"):
+                srv["desc_checked"] = True
+                continue
+        if srv.get("gm_id") and srv.get("bot_status") != "fake":
+            to_fetch.append(srv)
+
+    if not to_fetch:
+        return
+
+    batch = to_fetch[:batch_limit]
+
+    def _fetch_one(srv: Dict[str, Any]) -> None:
+        gid = srv.get("gm_id")
+        if not gid:
+            return
+        try:
+            r = requests.get(
+                f"https://api.gamemonitoring.net/servers/{gid}",
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=4,
+            )
+            if r.status_code == 200:
+                resp = r.json().get("response") or {}
+                desc = parse_gm_description(resp.get("description"))
+                if desc:
+                    srv["description"] = desc
+                srv["desc_checked"] = True
+        except Exception:
+            pass
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(_fetch_one, batch))
 
 
 def compute_trust_score(srv: Dict[str, Any], sw_1h: List[int]) -> int:
@@ -1455,6 +1537,8 @@ def main() -> int:
                     srv["bot_note"] = f"Высокий порт :{pnum} с ровным онлайном {srv['players']}/{srv['max_players']}"
 
         srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
+
+    enrich_descriptions(servers, prev_cache, batch_limit=40)
 
     # Cross-server player-list clone check (same 8+ player nicks on different IPs)
     nick_to_ips: Dict[str, List[Dict[str, Any]]] = {}

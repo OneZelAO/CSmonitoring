@@ -29,6 +29,7 @@ export interface ServerItem {
   map_changed_at?: string
   map_changed_exact?: boolean
   prev_map?: string
+  description?: string
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

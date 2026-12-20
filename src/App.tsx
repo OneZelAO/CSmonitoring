@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react'
 import {
   GlassButton,
@@ -340,6 +341,42 @@ function formatMapChangedLabel(srv: ServerItem, nowMs: number): string {
     return 'Карта: 24/7 одна карта'
   }
   return 'Карта ещё не менялась'
+}
+
+function renderDescriptionWithLinks(text: string): ReactNode[] {
+  const urlRe = /((?:https?:\/\/)?(?:vk\.com|t\.me|steamcommunity\.com|youtube\.com|youtu\.be|discord\.gg|discord\.com)\/[^\s<>"']+)/gi
+  const parts = text.split(urlRe)
+  return parts.map((part, idx) => {
+    if (idx % 2 === 1) {
+      const href = /^https?:\/\//i.test(part) ? part : `https://${part}`
+      return (
+        <a
+          key={idx}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-neutral-100 underline decoration-white/35 underline-offset-2 hover:text-white hover:decoration-white"
+        >
+          {part}
+        </a>
+      )
+    }
+    return <span key={idx}>{part}</span>
+  })
+}
+
+function ServerDescriptionCard({ description }: { description?: string }) {
+  if (!description || !description.trim()) return null
+  return (
+    <GlassCard material="clear" className="rounded-3xl p-4">
+      <div className="mb-2 flex items-center gap-2 text-xs font-bold text-neutral-100">
+        <span>📝 Описание и плюшки сервера</span>
+      </div>
+      <div className="max-h-56 overflow-y-auto whitespace-pre-line break-words pr-1 text-[11.5px] leading-relaxed text-neutral-300">
+        {renderDescriptionWithLinks(description.trim())}
+      </div>
+    </GlassCard>
+  )
 }
 
 function formatPlayerDuration(sec?: number): string {
@@ -2090,12 +2127,12 @@ export default function App() {
               )}
             </div>
 
-            {/* Right: Sticky Official GlassCard Inspector Pane (Desktop >= 900px) */}
+            {/* Right: Sticky Official GlassCard Inspector Pane + Description Card (Desktop >= 900px) */}
             {selectedMatch && (
               <div
                 ref={inspectorWrapRef}
                 key={`insp-flash-${randomFlashKey}`}
-                className={`sticky top-4 hidden rounded-3xl min-[900px]:block ${
+                className={`sticky top-4 hidden flex-col gap-3 rounded-3xl min-[900px]:flex ${
                   randomFlashKey > 0 ? 'random-server-glow' : ''
                 }`}
               >
@@ -2122,6 +2159,7 @@ export default function App() {
                     />
                   </GlassSwap>
                 </GlassCard>
+                <ServerDescriptionCard description={selectedMatch.srv.description} />
               </div>
             )}
           </div>
@@ -2173,36 +2211,39 @@ export default function App() {
       <GlassDialog open={mobileInspectorOpen && Boolean(selectedMatch)} onOpenChange={setMobileInspectorOpen}>
         <GlassDialogContent className="max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto p-4 text-neutral-100">
           {selectedMatch && (
-            <ServerInspectorContent
-              srv={selectedMatch.srv}
-              allServers={servers}
-              matchedTags={selectedMatch.matchedTags}
-              matchedPlayers={selectedMatch.matchedPlayers}
-              similarServers={similarServers}
-              isFav={favSet.has(selectedMatch.srv.ip)}
-              isHiddenIp={hiddenIpSet.has(selectedMatch.srv.ip)}
-              reduceMotion={effectiveReduceMotion}
-              onToggleFav={toggleFavorite}
-              onToggleHideIp={toggleHideIp}
-              onSelectSimilar={handleSelectServer}
-              onOpenEmbed={(s) => {
-                setMobileInspectorOpen(false)
-                setEmbedServer(s)
-              }}
-              onRecordRecent={recordRecent}
-              onFilterCountry={(c) => {
-                setMobileInspectorOpen(false)
-                handleFilterCountry(c)
-              }}
-              onFilterMap={(m) => {
-                setMobileInspectorOpen(false)
-                handleFilterMap(m)
-              }}
-              onToggleTag={(t) => {
-                setMobileInspectorOpen(false)
-                toggleChip(t)
-              }}
-            />
+            <div className="flex flex-col gap-3">
+              <ServerInspectorContent
+                srv={selectedMatch.srv}
+                allServers={servers}
+                matchedTags={selectedMatch.matchedTags}
+                matchedPlayers={selectedMatch.matchedPlayers}
+                similarServers={similarServers}
+                isFav={favSet.has(selectedMatch.srv.ip)}
+                isHiddenIp={hiddenIpSet.has(selectedMatch.srv.ip)}
+                reduceMotion={effectiveReduceMotion}
+                onToggleFav={toggleFavorite}
+                onToggleHideIp={toggleHideIp}
+                onSelectSimilar={handleSelectServer}
+                onOpenEmbed={(s) => {
+                  setMobileInspectorOpen(false)
+                  setEmbedServer(s)
+                }}
+                onRecordRecent={recordRecent}
+                onFilterCountry={(c) => {
+                  setMobileInspectorOpen(false)
+                  handleFilterCountry(c)
+                }}
+                onFilterMap={(m) => {
+                  setMobileInspectorOpen(false)
+                  handleFilterMap(m)
+                }}
+                onToggleTag={(t) => {
+                  setMobileInspectorOpen(false)
+                  toggleChip(t)
+                }}
+              />
+              <ServerDescriptionCard description={selectedMatch.srv.description} />
+            </div>
           )}
           <GlassDialogFooter>
             <GlassDialogClose>Закрыть</GlassDialogClose>

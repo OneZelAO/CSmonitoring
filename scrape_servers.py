@@ -1369,6 +1369,111 @@ def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dic
         srv.pop("_servera_url", None)
 
 
+def update_hourly_profile(
+    srv: Dict[str, Any],
+    old_srv: Dict[str, Any],
+    now_msk: datetime,
+    now_ts: int,
+) -> None:
+    """Maintain 7-day 24h MSK online profile, prime playable window, and day/night bot transitions."""
+    h_msk = now_msk.hour
+    old_avg = old_srv.get("hourly_avg")
+    if isinstance(old_avg, list) and len(old_avg) == 24:
+        hourly_avg = [float(x) for x in old_avg]
+    else:
+        hourly_avg = [0.0] * 24
+
+    seen_mask = int(old_srv.get("hourly_seen_mask", 0) or 0)
+    bot_mask = int(old_srv.get("bot_hours_mask", 0) or 0)
+    obs_ticks = min(2016, int(old_srv.get("obs_ticks", 0) or 0) + 1)
+    srv["obs_ticks"] = obs_ticks
+    srv["obs_days"] = max(1, obs_ticks // 288) if obs_ticks >= 288 else 1
+
+    players = int(srv.get("players", 0) or 0)
+    if not (seen_mask & (1 << h_msk)):
+        hourly_avg[h_msk] = float(players)
+        seen_mask |= (1 << h_msk)
+    else:
+        hourly_avg[h_msk] = round(hourly_avg[h_msk] * 0.96 + players * 0.04, 1)
+
+    hist = srv.get("history") or []
+    sw_hist = srv.get("map_switch_hist") or []
+    night_hours = {21, 22, 23, 0, 1, 2, 3, 4, 5, 6, 7}
+    is_bot_now = srv.get("bot_status") in ("possible", "fake") or bool(srv.get("fake_bots"))
+    night_flat_suspect = (
+        h_msk in night_hours
+        and len(hist) >= 12
+        and 6 <= players <= 24
+        and (max(hist[-12:]) - min(hist[-12:])) <= 1
+        and sum(sw_hist) == 0
+    )
+
+    if is_bot_now or night_flat_suspect:
+        bot_mask |= (1 << h_msk)
+        if h_msk in night_hours:
+            if not old_srv.get("night_bots_at") or old_srv.get("night_bots_cleared_at"):
+                srv["night_bots_at"] = now_msk.strftime("%H:%M МСК")
+            srv["night_bots_ts"] = now_ts
+        elif old_srv.get("night_bots_at"):
+            old_ts = int(old_srv.get("night_bots_ts", 0) or 0)
+            if old_ts > 0 and (now_ts - old_ts) < 48 * 3600:
+                srv["night_bots_at"] = old_srv["night_bots_at"]
+                srv["night_bots_ts"] = old_ts
+    else:
+        old_ts = int(old_srv.get("night_bots_ts", 0) or 0)
+        if old_ts > 0 and (now_ts - old_ts) < 48 * 3600 and old_srv.get("night_bots_at"):
+            srv["night_bots_at"] = old_srv["night_bots_at"]
+            srv["night_bots_ts"] = old_ts
+            if old_srv.get("night_bots_cleared_at"):
+                srv["night_bots_cleared_at"] = old_srv["night_bots_cleared_at"]
+            else:
+                srv["night_bots_cleared_at"] = now_msk.strftime("%H:%M МСК")
+        elif old_ts > 0 and (now_ts - old_ts) >= 48 * 3600:
+            bot_mask = 0
+
+    srv["hourly_avg"] = hourly_avg
+    srv["hourly_seen_mask"] = seen_mask
+    srv["bot_hours_mask"] = bot_mask
+
+    # Compute longest playable window (avg >= 8 real players, no bots)
+    playable = [
+        bool((seen_mask & (1 << i)) and hourly_avg[i] >= 8.0 and not (bot_mask & (1 << i)))
+        for i in range(24)
+    ]
+    best_start, best_len = 0, 0
+    if all(playable):
+        best_start, best_len = 0, 24
+    else:
+        cur_start, cur_len = 0, 0
+        for idx in range(48):
+            if playable[idx % 24]:
+                if cur_len == 0:
+                    cur_start = idx
+                cur_len += 1
+                if cur_len > best_len and cur_len <= 24:
+                    best_len = cur_len
+                    best_start = cur_start
+            else:
+                cur_len = 0
+
+    if best_len >= 1:
+        s_h = best_start % 24
+        e_h = (best_start + best_len) % 24
+        srv["prime_window"] = f"{s_h:02d}:00–{e_h:02d} МСК"
+
+    if srv.get("night_bots_at") and not srv.get("night_bots_cleared_at"):
+        srv["stability_tier"] = "night_bots"
+    elif best_len >= 4:
+        srv["stability_tier"] = "stable"
+    elif srv.get("night_bots_at"):
+        srv["stability_tier"] = "night_bots"
+    elif best_len >= 2:
+        peak_h = max(range(24), key=lambda x: hourly_avg[x] if (seen_mask & (1 << x)) else -1.0)
+        srv["stability_tier"] = "evening" if peak_h in {17, 18, 19, 20, 21, 22, 23, 0, 1, 2} else "day"
+    elif obs_ticks >= 288:
+        srv["stability_tier"] = "unstable"
+
+
 def compute_trust_score(srv: Dict[str, Any], sw_1h: List[int]) -> int:
     """Compute 0..100 Trust Score from bot status, 24h curve, map rotation, and multi-source presence."""
     b_status = srv.get("bot_status")
@@ -1573,6 +1678,8 @@ def main() -> int:
                 file=sys.stderr,
             )
 
+    now_msk = datetime.now(timezone.utc) + timedelta(hours=3)
+    now_ts = int(time.time())
     for srv in servers:
         old_srv = prev_cache.get(srv["ip"], {})
         old_hist = old_srv.get("history")
@@ -1658,6 +1765,7 @@ def main() -> int:
                     srv["bot_status"] = "possible"
                     srv["bot_note"] = f"Высокий порт :{pnum} с ровным онлайном {srv['players']}/{srv['max_players']}"
 
+        update_hourly_profile(srv, old_srv, now_msk, now_ts)
         srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
 
     enrich_descriptions(servers, prev_cache, batch_limit=250)

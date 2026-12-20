@@ -1388,6 +1388,68 @@ function ServerInspectorContent({
                   </div>
                 )}
               </div>
+
+              {(srv.prime_window || srv.hourly_avg || srv.night_bots_at) && (
+                <div className="flex flex-col gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-neutral-400">🕒 Играбельное окно:</span>
+                    <strong className="text-right text-neutral-100">
+                      {srv.prime_window ? srv.prime_window : 'Сбор профиля'}
+                      {srv.obs_days ? ` · ${srv.obs_days} дн.` : ''}
+                    </strong>
+                  </div>
+                  {Array.isArray(srv.hourly_avg) && srv.hourly_avg.length === 24 && (
+                    <div className="flex flex-col gap-1">
+                      <div className="flex h-6 items-end gap-[2px]">
+                        {srv.hourly_avg.map((val, hr) => {
+                          const seen = ((srv.hourly_seen_mask ?? 0) & (1 << hr)) !== 0
+                          const hasBotHr = ((srv.bot_hours_mask ?? 0) & (1 << hr)) !== 0
+                          const maxHr = Math.max(10, ...(srv.hourly_avg || [10]))
+                          const pct = seen ? Math.max(14, Math.min(100, Math.round((val / maxHr) * 100))) : 10
+                          const mskNowHr = (new Date().getUTCHours() + 3) % 24
+                          const barColor = !seen
+                            ? 'bg-white/10'
+                            : hasBotHr
+                              ? 'bg-amber-400/80'
+                              : val >= 8
+                                ? 'bg-emerald-400/85'
+                                : 'bg-white/25'
+                          return (
+                            <div
+                              key={hr}
+                              title={`${String(hr).padStart(2, '0')}:00 МСК — ${seen ? `~${Math.round(val)} игр.` : 'нет данных'}${hasBotHr ? ' (были боты)' : ''}`}
+                              className={`flex-1 rounded-t-sm transition-all ${barColor} ${
+                                hr === mskNowHr ? 'ring-1 ring-white/80' : ''
+                              }`}
+                              style={{ height: `${pct}%` }}
+                            />
+                          )
+                        })}
+                      </div>
+                      <div className="flex justify-between font-mono text-[9px] text-neutral-500">
+                        <span>00:00</span>
+                        <span>06:00</span>
+                        <span>12:00</span>
+                        <span>18:00</span>
+                        <span>23:00 МСК</span>
+                      </div>
+                    </div>
+                  )}
+                  {srv.night_bots_at && (
+                    <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-1.5 text-[10px]">
+                      {srv.night_bots_cleared_at ? (
+                        <span className="text-emerald-300/90">
+                          🌙 Ночью были боты (с {srv.night_bots_at}), с {srv.night_bots_cleared_at} — чисто
+                        </span>
+                      ) : (
+                        <span className="text-amber-300">
+                          🤖 Ночной режим с ботами (замечено с {srv.night_bots_at})
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )
@@ -1447,6 +1509,7 @@ export default function App() {
   const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(loadRecentServers)
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
   const [selectedMode, setSelectedMode] = useState<ModeId | null>(null)
+  const [onlyStable, setOnlyStable] = useState(false)
   const [activePage, setActivePage] = useState<ActivePage>('servers')
   const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [isTurbo, setIsTurbo] = useState(false)
@@ -1670,6 +1733,7 @@ export default function App() {
       if (settings.hideBotsMode === 'fake_only' && bStatus === 'fake') return false
       if (settings.hideBotsMode === 'fake_and_possible' && (bStatus === 'fake' || bStatus === 'possible')) return false
       if (settings.minPlayers > 0 && srv.players < settings.minPlayers) return false
+      if (onlyStable && srv.stability_tier === 'unstable') return false
       return true
     })
 
@@ -1699,7 +1763,7 @@ export default function App() {
     })
 
     return scored
-  }, [servers, orderMap, countryTab, favSet, hiddenIpSet, selectedMode, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
+  }, [servers, orderMap, countryTab, favSet, hiddenIpSet, selectedMode, onlyStable, settings.hideEmpty, settings.hideFull, settings.hideBotsMode, settings.minPlayers, settings.sortBy, queryRaw, tokens])
 
   const visibleMatches = useMemo(() => matches.slice(0, visibleLimit), [matches, visibleLimit])
 
@@ -2179,6 +2243,18 @@ export default function App() {
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/75" />
                 <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
               </span>
+              <button
+                type="button"
+                onClick={() => setOnlyStable((v) => !v)}
+                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium transition ${
+                  onlyStable
+                    ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                    : 'border border-white/12 bg-white/[0.04] text-neutral-400 hover:border-white/25 hover:text-neutral-200'
+                }`}
+                title="Скрывать серверы, которые за 2+ дня наблюдений не держат стабильный живой онлайн"
+              >
+                {onlyStable ? '✓ Только стабильные' : 'Только стабильные'}
+              </button>
             </div>
           )}
         </div>

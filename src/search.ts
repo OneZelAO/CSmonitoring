@@ -32,6 +32,14 @@ export interface ServerItem {
   gm_id?: number
   description?: string
   links?: string[]
+  hourly_avg?: number[]
+  hourly_seen_mask?: number
+  bot_hours_mask?: number
+  obs_days?: number
+  prime_window?: string
+  stability_tier?: 'stable' | 'evening' | 'day' | 'night_bots' | 'unstable'
+  night_bots_at?: string
+  night_bots_cleared_at?: string
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

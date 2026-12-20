@@ -616,8 +616,8 @@ const CommandRow = memo(function CommandRow({
           )}
         </span>
         <span
-          className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] leading-snug text-neutral-400"
-          title={srv.prev_map ? `${srv.prev_map} → ${srv.map}` : mapChangeLabel}
+          className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[10.5px] leading-tight text-neutral-400"
+          title={srv.prev_map ? `${srv.prev_map} → ${srv.map} • ${mapChangeLabel}` : mapChangeLabel}
         >
           <button
             type="button"
@@ -625,13 +625,20 @@ const CommandRow = memo(function CommandRow({
               e.stopPropagation()
               onFilterMap(srv.map)
             }}
-            className="font-mono font-medium text-neutral-300 transition hover:text-white hover:underline"
+            className="shrink-0 font-mono font-medium text-neutral-300 transition hover:text-white hover:underline"
             title={`Фильтр по карте: ${srv.map}`}
           >
             {srv.map}
           </button>
-          <span className="text-neutral-600">•</span>
-          <span>{mapChangeLabel}</span>
+          <span className="shrink-0 text-neutral-600">•</span>
+          <span className="row-marquee-mask min-w-0 flex-1 overflow-hidden">
+            <span className="row-marquee-track">
+              <span>{mapChangeLabel}</span>
+              <span className="mx-5 text-neutral-600">•</span>
+              <span>{mapChangeLabel}</span>
+              <span className="mx-5 text-neutral-600">•</span>
+            </span>
+          </span>
         </span>
       </span>
       <span className="text-right font-mono text-xs font-bold text-white">
@@ -1924,11 +1931,10 @@ export default function App() {
             {/* Left: High-Density Command List */}
             <div className="flex flex-col gap-2.5">
               <div className="cmd-list-wrap overflow-hidden rounded-2xl">
-                <div className="grid grid-cols-[14px_36px_1fr_minmax(72px,115px)_58px_26px_26px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_54px_26px_26px] max-[900px]:gap-2 max-[900px]:px-2.5">
+                <div className="grid grid-cols-[14px_36px_1fr_58px_26px_26px] items-center gap-2.5 border-b border-white/10 bg-white/[0.03] px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 max-[900px]:grid-cols-[12px_32px_1fr_54px_26px_26px] max-[900px]:gap-2 max-[900px]:px-2.5">
                   <span />
                   <span className="text-center">Стр</span>
                   <span>Сервер</span>
-                  <span className="max-[900px]:hidden">Карта</span>
                   <span className="text-right">Игроки</span>
                   <span />
                   <GlassPopover open={botsHelpOpen} onOpenChange={setBotsHelpOpen} from="top">

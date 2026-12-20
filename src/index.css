@@ -159,15 +159,35 @@ body {
   contain: layout paint style;
 }
 
+@keyframes row-marquee {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.row-marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 10px), transparent 100%);
+}
+
+.row-marquee-track {
+  display: inline-flex;
+  width: max-content;
+  animation: row-marquee 16s linear infinite !important;
+  will-change: transform;
+}
+
+.cmd-row:hover .row-marquee-track {
+  animation-play-state: paused !important;
+}
+
 .cmd-row {
-  min-height: 52px;
-  height: auto;
-  contain: layout style;
+  height: 54px;
+  contain: strict;
   display: grid;
   grid-template-columns: 14px 36px 1fr 58px 26px 26px;
   gap: 10px;
   align-items: center;
-  padding: 7px 14px;
+  padding: 0 14px;
   font-variant-numeric: tabular-nums;
   background: rgba(255, 255, 255, 0.015);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -448,16 +468,15 @@ body {
     background: rgba(20, 20, 24, 0.94);
   }
   .cmd-row {
-    height: auto;
-    min-height: 50px;
-    contain: layout style;
+    height: 52px;
+    contain: strict;
     grid-template-columns: 12px 32px 1fr 54px 26px 26px;
     gap: 8px;
-    padding: 6px 10px;
+    padding: 0 10px;
   }
 }
 
-.reduce-motion *:not(.weapon-lava-1):not(.weapon-lava-2):not(.weapon-lava-3),
+.reduce-motion *:not(.weapon-lava-1):not(.weapon-lava-2):not(.weapon-lava-3):not(.row-marquee-track),
 .reduce-motion *::before,
 .reduce-motion *::after {
   animation-duration: 0.01ms !important;

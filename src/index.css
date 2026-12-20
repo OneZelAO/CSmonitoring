@@ -205,10 +205,6 @@ body {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.48), 0 0 22px rgba(255, 255, 255, 0.08);
 }
 
-.cmd-row.bot-demo {
-  box-shadow: inset 3px 0 0 #2ea043;
-}
-
 .cmd-row.bot-possible {
   box-shadow: inset 3px 0 0 #d29922;
 }
@@ -217,7 +213,6 @@ body {
   box-shadow: inset 3px 0 0 #f85149;
 }
 
-.cmd-row.is-active.bot-demo,
 .cmd-row.is-active.bot-possible,
 .cmd-row.is-active.bot-fake {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.48), 0 0 22px rgba(255, 255, 255, 0.08);

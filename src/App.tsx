@@ -1177,12 +1177,15 @@ export default function App() {
       <div className="bg-ambient" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-32 sm:px-5 sm:pt-6 sm:pb-24">
-        {/* Top-right Liquid Glass Stats Card (with 6-color CS 1.6 weapons behind) + Settings */}
+        {/* Top-right Liquid Glass Stats Card (with 6-color CS 1.6 weapons moving behind) + Settings */}
         <div className="flex items-start justify-end gap-2.5">
-          <div className="relative flex-1 sm:flex-none">
-            {!effectiveReduceMotion && <CardWeaponGlow />}
+          <div className="relative isolate flex-1 sm:flex-none">
+            <CardWeaponGlow />
             <GlassCard
               material="clear"
+              live={!effectiveReduceMotion}
+              tint={0.38}
+              blur={4}
               className="relative z-10 w-full rounded-[24px] px-4 py-2.5 text-xs text-neutral-200 sm:min-w-[275px]"
             >
               {loadError ? (

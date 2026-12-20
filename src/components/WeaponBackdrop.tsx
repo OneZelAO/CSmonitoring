@@ -67,26 +67,26 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-1 z-0 flex flex-col justify-between overflow-hidden rounded-[26px] py-1 select-none"
+      className="pointer-events-none absolute -inset-1 z-0 flex flex-col justify-around overflow-hidden rounded-[26px] py-1.5 select-none"
     >
-      {/* Top row: sliding right */}
-      <div className="weapon-marquee-right flex w-max items-center gap-5">
+      {/* Top row: sliding slowly right */}
+      <div className="weapon-marquee-right flex w-max items-center">
         {[0, 1].map((dup) => (
-          <div key={dup} className="flex shrink-0 items-center gap-5">
-            <Ak47Svg className="w-24 text-[#a855f7] drop-shadow-[0_0_12px_rgba(168,85,247,0.85)]" />
-            <AwpSvg className="w-28 text-[#3b82f6] drop-shadow-[0_0_12px_rgba(59,130,246,0.85)]" />
-            <M4a1Svg className="w-24 text-[#f97316] drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]" />
+          <div key={dup} className="flex shrink-0 items-center gap-8 pr-8">
+            <Ak47Svg className="h-7 w-auto text-[#a855f7] drop-shadow-[0_0_10px_rgba(168,85,247,0.8)]" />
+            <AwpSvg className="h-7 w-auto text-[#3b82f6] drop-shadow-[0_0_10px_rgba(59,130,246,0.8)]" />
+            <M4a1Svg className="h-7 w-auto text-[#f97316] drop-shadow-[0_0_10px_rgba(249,115,22,0.8)]" />
           </div>
         ))}
       </div>
 
-      {/* Bottom row: sliding left (opposite direction) */}
-      <div className="weapon-marquee-left flex w-max items-center gap-6">
+      {/* Bottom row: sliding slowly left (opposite direction) */}
+      <div className="weapon-marquee-left flex w-max items-center">
         {[0, 1].map((dup) => (
-          <div key={dup} className="flex shrink-0 items-center gap-6">
-            <KnifeSvg className="w-20 text-[#22c55e] drop-shadow-[0_0_12px_rgba(34,197,94,0.85)]" />
-            <DeagleSvg className="w-14 text-[#ef4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.85)]" />
-            <GrenadeSvg className="w-10 text-[#eab308] drop-shadow-[0_0_12px_rgba(234,179,8,0.85)]" />
+          <div key={dup} className="flex shrink-0 items-center gap-8 pr-8">
+            <KnifeSvg className="h-6 w-auto text-[#22c55e] drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]" />
+            <DeagleSvg className="h-7 w-auto text-[#ef4444] drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]" />
+            <GrenadeSvg className="h-7 w-auto text-[#eab308] drop-shadow-[0_0_10px_rgba(234,179,8,0.8)]" />
           </div>
         ))}
       </div>

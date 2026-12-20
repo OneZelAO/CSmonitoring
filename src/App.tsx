@@ -2234,20 +2234,16 @@ export default function App() {
             </div>
           )}
 
-          {/* Honest Random LiquidGlass Button visible right on the Start Screen too */}
+          {/* Honest Random LiquidGlass pill (decorative, non-interactive) */}
           {activePage === 'servers' && (
             <div className="mt-1 flex justify-center">
               <GlassButton
                 size="sm"
                 material="clear"
-                className="h-auto max-w-full whitespace-normal rounded-full px-3.5 py-1.5 text-center text-[11px] font-medium text-neutral-300"
-                onClick={() => {
-                  setSessionSeed(Math.floor(Math.random() * 0xffffffff))
-                  toast.success({ title: 'Порядок обновлён', description: 'Серверы перемешаны честным рандомом' })
-                }}
-                title="Нажмите, чтобы заново перемешать список серверов"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="pointer-events-none h-auto max-w-full select-none whitespace-normal rounded-full px-3.5 py-1.5 text-center text-[11px] font-medium text-neutral-300"
               >
-                <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-white/80" />
                 <span>Честный рандом · без купленных топов · порядок обновляется при каждом заходе</span>
               </GlassButton>
             </div>

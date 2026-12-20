@@ -1140,6 +1140,26 @@ def main() -> int:
         except Exception:
             pass
 
+    # Anti-flap carry-over: keep recently-seen non-fake servers for up to 2 missed cycles (~10-15 min)
+    carried_over = 0
+    for ip_k, old_srv in prev_cache.items():
+        if ip_k in servers_by_ip:
+            servers_by_ip[ip_k]["miss_streak"] = 0
+            continue
+        if (
+            not old_srv.get("fake_bots")
+            and old_srv.get("bot_status") != "fake"
+            and int(old_srv.get("miss_streak", 0) or 0) < 2
+            and not re.search(r"(\bv34\b|cs:s|\bcss\b|counter-strike:\s*source)", str(old_srv.get("name", "")), re.IGNORECASE)
+        ):
+            copy_srv = dict(old_srv)
+            copy_srv["miss_streak"] = int(old_srv.get("miss_streak", 0) or 0) + 1
+            servers_by_ip[ip_k] = copy_srv
+            carried_over += 1
+    if carried_over:
+        print(f"[INFO] Anti-flap carried over {carried_over} temporarily missing servers", file=sys.stderr)
+    servers = list(servers_by_ip.values())
+
     if not args.no_a2s:
         verify_with_a2s(servers, prev_cache)
         servers = [
@@ -1157,7 +1177,15 @@ def main() -> int:
             online_grp = [s for s in grp if s.get("players", 0) > 0]
             if len(online_grp) >= 5:
                 fake_high_ports = [
-                    s for s in online_grp if s.get("players", 0) >= 15 and not s.get("players_list")
+                    s
+                    for s in online_grp
+                    if s.get("players", 0) >= 15
+                    and not s.get("players_list")
+                    and (
+                        s["ip"] not in prev_cache
+                        or not prev_cache[s["ip"]].get("players_list")
+                        or int(s.get("players_fail_streak", 0) or 0) >= 1
+                    )
                 ]
                 if len(fake_high_ports) >= 5 and len(fake_high_ports) / len(online_grp) >= 0.75:
                     mirror_farm_ips.add(host_ip)
@@ -1180,7 +1208,15 @@ def main() -> int:
             online_sub = [s for s in grp if s.get("players", 0) > 0]
             if len(online_sub) >= 10:
                 fake_high_sub = [
-                    s for s in online_sub if s.get("players", 0) >= 15 and not s.get("players_list")
+                    s
+                    for s in online_sub
+                    if s.get("players", 0) >= 15
+                    and not s.get("players_list")
+                    and (
+                        s["ip"] not in prev_cache
+                        or not prev_cache[s["ip"]].get("players_list")
+                        or int(s.get("players_fail_streak", 0) or 0) >= 1
+                    )
                 ]
                 if len(fake_high_sub) >= 10 and len(fake_high_sub) / len(online_sub) >= 0.75:
                     mirror_subnets.add(sub)

@@ -109,6 +109,40 @@ const HIDE_BOTS_TABS: readonly GlassTabOption<HideBotsMode>[] = [
   { value: 'fake_and_possible', label: 'Без ботов' },
 ]
 
+const GEN_WRAPPER_RE = /^xXx_.+_xXx$/i
+const GEN_TAG_PREFIX_RE =
+  /^(?:-=[A-Za-z0-9]{2,4}=-|\[(?:DD2|RUS|18|UA|ZP|PRO|SIB|MSK|TOP|BY|KZ|NSK|SPB|WAR|VIP|CCCP)\]|(?:NSK|MSK|BY|SIB|DD2|UA|RUS|PRO|TOP|KZ|SPB|WAR|VIP|CCCP)\|)(.+)$/i
+const LEET_MIX_RE = /(?:[013457][A-Za-z]|[A-Za-z][013457][A-Za-z])/
+const GEN_WORDS = new Set([
+  'shadow', '5h4d0w', 'strelok', '57r3l0k', 'bratan', 'legend', 'l3g3nd',
+  'sanek', '54n3k', 'kefir', 'k3f1r', 'storm', '570rm', 'wolf', 'w0lf',
+  'sniper', 'joker', 'j0k3r', 'rebel', 'killer', 'k1ll3r', 'komar', 'lexa',
+  'banzai', 'frost', 'fr057', 'tolyan', 'pro', 'pr0', 'drago', 'dr4g0',
+  'falcon', 'hunter', 'bandit', 'b4nd17', 'vovan', 'nomad', 'viper', 'v1p3r',
+  'sokol', 'tank', 't4nk', 'neo', 'n30', 'maxim', 'boss', 'phantom', 'hawk',
+  'h4wk', 'vasya', 'v45y4', 'rush', 'ru5h', 'noob', 'n00b', 'gansta', 'crow',
+  'reaper', 'r34p3r', 'medved', 'zaika', 'z41k4', 'slayer', 'den', 'titan',
+  't174n', 'smoke', 'anton', 'pirat', 'dimon', 'maniac',
+])
+
+function isGeneratedBotNick(name?: string): boolean {
+  const s = (name || '').trim()
+  if (!s || s.length > 28) return false
+  if (GEN_WRAPPER_RE.test(s)) return true
+  const tagMatch = GEN_TAG_PREFIX_RE.exec(s)
+  if (tagMatch) {
+    const core = tagMatch[1].replace(/\d+$/, '').toLowerCase()
+    if (GEN_WORDS.has(core) || LEET_MIX_RE.test(tagMatch[1])) return true
+  }
+  if (!s.includes(' ') && s.length <= 16 && LEET_MIX_RE.test(s)) {
+    const core = s.replace(/\d+$/, '').toLowerCase()
+    if (GEN_WORDS.has(core) || (s.match(/[013457]/g)?.length ?? 0) >= 2) return true
+  }
+  const numMatch = /^([A-Za-z0-9]+?)(\d{2,3})$/.exec(s)
+  if (numMatch && GEN_WORDS.has(numMatch[1].toLowerCase())) return true
+  return false
+}
+
 function countBotPrefixedPlayers(srv: ServerItem): number {
   if (!srv.players_list || srv.players_list.length === 0) return 0
   let count = 0
@@ -120,14 +154,28 @@ function countBotPrefixedPlayers(srv: ServerItem): number {
   return count
 }
 
+function countGeneratedBotNicks(srv: ServerItem): number {
+  if (!srv.players_list || srv.players_list.length === 0) return 0
+  let count = 0
+  for (const p of srv.players_list) {
+    if (isGeneratedBotNick(p.name)) count += 1
+  }
+  return count
+}
+
 function getBotStatus(srv: ServerItem): BotStatus | null {
   if (srv.fake_bots || srv.bot_status === 'fake') return 'fake'
   const botPrefixCount = countBotPrefixedPlayers(srv)
+  const genNickCount = countGeneratedBotNicks(srv)
   const listLen = srv.players_list?.length ?? 0
-  if (botPrefixCount >= 5 || (listLen > 0 && botPrefixCount * 2 >= listLen && botPrefixCount >= 2)) {
+  if (
+    botPrefixCount >= 5 ||
+    (listLen > 0 && botPrefixCount * 2 >= listLen && botPrefixCount >= 2) ||
+    (genNickCount >= 5 && listLen > 0 && genNickCount / listLen >= 0.8)
+  ) {
     return 'fake'
   }
-  if (botPrefixCount >= 1) return 'possible'
+  if (botPrefixCount >= 1 || genNickCount >= 2) return 'possible'
   if (srv.bot_status) return srv.bot_status
   return null
 }
@@ -315,7 +363,7 @@ const CommandRow = memo(function CommandRow({
 }: CommandRowProps) {
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
-  const botPrefixCount = countBotPrefixedPlayers(srv)
+  const botBadgeCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
   const botClass = botStatus ? `bot-${botStatus}` : ''
 
   return (
@@ -359,7 +407,7 @@ const CommandRow = memo(function CommandRow({
             <span
               title={
                 srv.bot_note ||
-                (botPrefixCount > 0 ? `Игроков с префиксом [BOT]: ${botPrefixCount}` : undefined)
+                (botBadgeCount > 0 ? `Подозрительных ников: ${botBadgeCount}` : undefined)
               }
               className={`bot-pill ${
                 botStatus === 'demo'
@@ -372,11 +420,11 @@ const CommandRow = memo(function CommandRow({
               {botStatus === 'demo'
                 ? 'HLTV'
                 : botStatus === 'possible'
-                  ? botPrefixCount > 0
-                    ? `Боты? · ${botPrefixCount}`
+                  ? botBadgeCount > 0
+                    ? `Боты? · ${botBadgeCount}`
                     : 'Боты?'
-                  : botPrefixCount > 0
-                    ? `Фейк · ${botPrefixCount}`
+                  : botBadgeCount > 0
+                    ? `Фейк · ${botBadgeCount}`
                     : 'Фейк'}
             </span>
           )}
@@ -619,7 +667,7 @@ function ServerInspectorContent({
       {/* Bot notice only when flagged */}
       {(() => {
         const detailsBotStatus = getBotStatus(srv)
-        const detailsBotPrefixCount = countBotPrefixedPlayers(srv)
+        const detailsBotCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
         if (!detailsBotStatus || detailsBotStatus === 'demo') return null
         return (
           <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-neutral-300">
@@ -629,11 +677,11 @@ function ServerInspectorContent({
             />
             <span className="truncate">
               {detailsBotStatus === 'possible'
-                ? detailsBotPrefixCount > 0
-                  ? `Возможны играющие боты (${detailsBotPrefixCount} с [BOT])`
+                ? detailsBotCount > 0
+                  ? `Возможны играющие боты (${detailsBotCount})`
                   : 'Возможны играющие боты'
-                : detailsBotPrefixCount > 0
-                  ? `Фейк-онлайн / накрутка (${detailsBotPrefixCount} с [BOT])`
+                : detailsBotCount > 0
+                  ? `Фейк-онлайн / генератор ников (${detailsBotCount})`
                   : 'Фейк-онлайн / накрутка'}
             </span>
           </div>

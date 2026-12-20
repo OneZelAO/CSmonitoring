@@ -581,6 +581,47 @@ def is_hltv_player(p: Dict[str, Any]) -> bool:
     return bool(HLTV_RE.search(name)) and score == 0
 
 
+GEN_WRAPPER_RE = re.compile(r"^xXx_.+_xXx$", re.IGNORECASE)
+GEN_TAG_PREFIX_RE = re.compile(
+    r"^(?:-=[A-Za-z0-9]{2,4}=-|\[(?:DD2|RUS|18|UA|ZP|PRO|SIB|MSK|TOP|BY|KZ|NSK|SPB|WAR|VIP|CCCP)\]|(?:NSK|MSK|BY|SIB|DD2|UA|RUS|PRO|TOP|KZ|SPB|WAR|VIP|CCCP)\|)(.+)$",
+    re.IGNORECASE,
+)
+LEET_MIX_RE = re.compile(r"(?:[013457][A-Za-z]|[A-Za-z][013457][A-Za-z])")
+GEN_WORDS = {
+    "shadow", "5h4d0w", "strelok", "57r3l0k", "bratan", "legend", "l3g3nd",
+    "sanek", "54n3k", "kefir", "k3f1r", "storm", "570rm", "wolf", "w0lf",
+    "sniper", "joker", "j0k3r", "rebel", "killer", "k1ll3r", "komar", "lexa",
+    "banzai", "frost", "fr057", "tolyan", "pro", "pr0", "drago", "dr4g0",
+    "falcon", "hunter", "bandit", "b4nd17", "vovan", "nomad", "viper", "v1p3r",
+    "sokol", "tank", "t4nk", "neo", "n30", "maxim", "boss", "phantom", "hawk",
+    "h4wk", "vasya", "v45y4", "rush", "ru5h", "noob", "n00b", "gansta", "crow",
+    "reaper", "r34p3r", "medved", "zaika", "z41k4", "slayer", "den", "titan",
+    "t174n", "smoke", "anton", "pirat", "dimon", "maniac",
+}
+
+
+def is_generated_bot_nick(name: str) -> bool:
+    """Detect bot nicknames from CS 1.6 nick generators (e.g. xXx_54N3K_xXx)."""
+    s = str(name or "").strip()
+    if not s or len(s) > 28:
+        return False
+    if GEN_WRAPPER_RE.match(s):
+        return True
+    m = GEN_TAG_PREFIX_RE.match(s)
+    if m:
+        core = re.sub(r"\d+$", "", m.group(1)).lower()
+        if core in GEN_WORDS or LEET_MIX_RE.search(m.group(1)):
+            return True
+    if " " not in s and len(s) <= 16 and LEET_MIX_RE.search(s):
+        core = re.sub(r"\d+$", "", s).lower()
+        if core in GEN_WORDS or len(re.findall(r"[013457]", s)) >= 2:
+            return True
+    m2 = re.match(r"^([A-Za-z0-9]+?)(\d{2,3})$", s)
+    if m2 and m2.group(1).lower() in GEN_WORDS:
+        return True
+    return False
+
+
 def classify_bots(
     info_players: int,
     info_bots: int,
@@ -611,8 +652,15 @@ def classify_bots(
     bot_prefix_count = len(bot_prefixed)
     if bot_prefix_count >= 5 or (m > 0 and bot_prefix_count * 2 >= m and bot_prefix_count >= 2):
         return "fake", f"Игроков с префиксом [BOT]: {bot_prefix_count} из {m}"
+
+    gen_nick_count = sum(1 for p in non_hltv if is_generated_bot_nick(p.get("name", "")))
+    if gen_nick_count >= 5 and m > 0 and (gen_nick_count / m) >= 0.80:
+        return "fake", f"Генератор ников ботов: {gen_nick_count} из {m}"
+
     if bot_prefix_count >= 1:
         return "possible", f"Игроков с префиксом [BOT]: {bot_prefix_count}"
+    if gen_nick_count >= 2:
+        return "possible", f"Подозрительные ники (генератор): {gen_nick_count} из {m}"
 
     if m >= 6:
         scores = [int(p.get("score", 0) or 0) for p in non_hltv]

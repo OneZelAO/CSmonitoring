@@ -975,6 +975,52 @@ def scrape_gamemonitoring(session: requests.Session, max_per_country: Optional[i
     return rows
 
 
+def compute_trust_score(srv: Dict[str, Any], sw_1h: List[int]) -> int:
+    """Compute 0..100 Trust Score from bot status, 24h curve, map rotation, and multi-source presence."""
+    b_status = srv.get("bot_status")
+    if b_status == "fake" or srv.get("fake_bots"):
+        nick_pts = 0
+    elif b_status == "possible":
+        nick_pts = 15
+    else:
+        nick_pts = 35
+
+    hist = srv.get("history") or []
+    if len(hist) >= 6:
+        recent = hist[-24:]
+        std_val = statistics.pstdev(recent) if len(recent) > 1 else 0.0
+        spread = max(recent) - min(recent)
+        if std_val >= 1.2:
+            curve_pts = 25
+        elif spread >= 2:
+            curve_pts = 20
+        else:
+            curve_pts = 5
+    else:
+        curve_pts = 15
+
+    changes_24h = int(srv.get("map_changes_24h", 0) or 0)
+    is_only_srv = bool(re.search(r"(only|24/7|онли)", str(srv.get("name", "")), re.IGNORECASE))
+    if sum(sw_1h) >= 6:
+        map_pts = 0
+    elif changes_24h >= 1:
+        map_pts = 20
+    elif is_only_srv:
+        map_pts = 16
+    elif str(srv.get("map", "")).lower() not in ("", "unknown"):
+        map_pts = 12
+    else:
+        map_pts = 4
+
+    src = str(srv.get("source") or "")
+    src_pts = 20 if "," in src else (10 if src else 5)
+
+    total = nick_pts + curve_pts + map_pts + src_pts
+    if b_status == "fake" or srv.get("fake_bots"):
+        total = min(total, 35)
+    return max(0, min(100, int(total)))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Multi-source CS 1.6 server scraper.")
     parser.add_argument("--output", type=str, default=os.environ.get("OUTPUT_FILE", DEFAULT_OUTPUT))
@@ -1104,6 +1150,26 @@ def main() -> int:
         hist.append(srv["players"])
         srv["history"] = hist[-288:]
 
+        # Map rotation tracking across 5-minute ticks
+        old_map = str(old_srv.get("map") or "").strip().lower()
+        cur_map = str(srv.get("map") or "").strip().lower()
+        changed = 1 if (old_map not in ("", "unknown") and cur_map not in ("", "unknown") and old_map != cur_map) else 0
+        old_sw = old_srv.get("map_switch_hist")
+        sw_hist = [int(x) for x in old_sw[-11:]] if isinstance(old_sw, list) else []
+        sw_hist.append(changed)
+        srv["map_switch_hist"] = sw_hist[-12:]
+        srv["map_changes_24h"] = min(288, int(old_srv.get("map_changes_24h", 0) or 0) + changed)
+
+        # Rapid map jumping check (>= 6 map switches in 1 hour on non-fast-arena maps)
+        if (
+            srv.get("bot_status") != "fake"
+            and sum(srv["map_switch_hist"]) >= 6
+            and not re.search(r"\b(aim|awp|fy_|1v1|gg_|dm)\b", cur_map, re.IGNORECASE)
+        ):
+            srv["bot_status"] = "fake"
+            srv["fake_bots"] = True
+            srv["bot_note"] = f"Аномально частая смена карт ({sum(srv['map_switch_hist'])} раз за час)"
+
         # Frozen high online detector (24h rolling history)
         if srv.get("bot_status") != "fake":
             if len(hist) >= 72 and min(hist[-72:]) >= 25 and (max(hist[-72:]) - min(hist[-72:])) <= 2:
@@ -1118,6 +1184,8 @@ def main() -> int:
             ):
                 srv["bot_status"] = "possible"
                 srv["bot_note"] = f"Статичный высокий онлайн {srv['players']}/{srv['max_players']}"
+
+        srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
 
     # Sort by players desc, then rank asc
     servers.sort(key=lambda s: (-s["players"], s["rank"]))

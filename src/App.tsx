@@ -182,6 +182,27 @@ function getBotStatus(srv: ServerItem): BotStatus | null {
   return null
 }
 
+function getTrustScore(srv: ServerItem): number {
+  const bStatus = getBotStatus(srv)
+  if (typeof srv.trust_score === 'number') {
+    return bStatus === 'fake' ? Math.min(srv.trust_score, 35) : srv.trust_score
+  }
+  const nickPts = bStatus === 'fake' ? 0 : bStatus === 'possible' ? 15 : 35
+  const hist = srv.history ?? []
+  let curvePts = 15
+  if (hist.length >= 6) {
+    const recent = hist.slice(-24)
+    const spread = Math.max(...recent) - Math.min(...recent)
+    curvePts = spread >= 4 ? 25 : spread >= 2 ? 20 : 5
+  }
+  const changes = srv.map_changes_24h ?? 0
+  const isOnly = /(only|24\/7|онли)/i.test(srv.name || '')
+  const mapPts = changes >= 1 ? 20 : isOnly ? 16 : srv.map && srv.map !== 'unknown' ? 12 : 4
+  const srcPts = srv.source?.includes(',') ? 20 : srv.source ? 10 : 5
+  const total = nickPts + curvePts + mapPts + srcPts
+  return bStatus === 'fake' ? Math.min(total, 35) : Math.max(0, Math.min(100, total))
+}
+
 function formatPlayerDuration(sec?: number): string {
   if (!sec || sec <= 0 || !Number.isFinite(sec)) return ''
   const total = Math.floor(sec)
@@ -387,6 +408,7 @@ const CommandRow = memo(function CommandRow({
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
   const botBadgeCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
+  const trustScore = getTrustScore(srv)
   const botClass = botStatus ? `bot-${botStatus}` : ''
 
   return (
@@ -449,6 +471,22 @@ const CommandRow = memo(function CommandRow({
                   : botBadgeCount > 0
                     ? `Фейк · ${botBadgeCount}`
                     : 'Фейк'}
+            </span>
+          )}
+          {!botStatus && trustScore >= 80 && (
+            <span
+              title={`Индекс доверия: ${trustScore}% (Проверено)`}
+              className="hidden shrink-0 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-[1px] font-mono text-[9px] font-semibold text-emerald-300 sm:inline-flex"
+            >
+              ✓ {trustScore}%
+            </span>
+          )}
+          {!botStatus && trustScore < 50 && (
+            <span
+              title={`Индекс доверия: ${trustScore}% (Подозрительно)`}
+              className="hidden shrink-0 rounded-full border border-amber-400/25 bg-amber-400/10 px-1.5 py-[1px] font-mono text-[9px] font-semibold text-amber-300 sm:inline-flex"
+            >
+              ? {trustScore}%
             </span>
           )}
         </span>
@@ -773,11 +811,25 @@ function ServerInspectorContent({
         const plistLen = srv.players_list?.length ?? 0
         const botPlCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
         const botPct = plistLen > 0 ? Math.round((botPlCount / plistLen) * 100) : 0
+        const trustScore = getTrustScore(srv)
+        const trustLabel =
+          trustScore >= 80 ? 'Проверено' : trustScore >= 50 ? 'Средний' : 'Подозрительно'
+        const trustClass =
+          trustScore >= 80
+            ? 'border-emerald-400/35 bg-emerald-400/15 text-emerald-300'
+            : trustScore >= 50
+              ? 'border-white/20 bg-white/[0.08] text-neutral-200'
+              : 'border-red-400/35 bg-red-400/15 text-red-300'
 
         return (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="font-semibold text-neutral-200">🔍 Авто-инспектор IP</span>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-neutral-200">🔍 Авто-инспектор IP</span>
+                <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${trustClass}`}>
+                  Доверие: {trustScore}% • {trustLabel}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => onToggleHideIp(srv.ip)}
@@ -795,7 +847,7 @@ function ServerInspectorContent({
                 На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв.
               </div>
               <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                Клоны имени: <strong className="font-mono text-neutral-200">{sameName.length}</strong>
+                Клоны имени: <strong className="font-mono text-neutral-200">{sameName.length}</strong> • Смен карт: <strong className="font-mono text-neutral-200">{srv.map_changes_24h ?? 0}</strong>
               </div>
               <div className="col-span-2 rounded-xl border border-white/8 bg-black/25 px-2 py-1">
                 По никам: <strong className="font-mono text-neutral-200">{botPlCount}/{plistLen}</strong> ({botPct}%){' '}

@@ -22,6 +22,8 @@ export interface ServerItem {
   bot_status?: BotStatus
   bot_note?: string
   history?: number[]
+  trust_score?: number
+  map_changes_24h?: number
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

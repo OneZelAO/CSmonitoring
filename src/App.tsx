@@ -1362,7 +1362,7 @@ export default function App() {
         <div className="flex items-start justify-end gap-2.5">
           <div className="relative isolate flex-1 sm:flex-none">
             <CardWeaponGlow />
-            <div className="relative z-10 w-full rounded-[24px] border border-white/25 bg-[#1b1b1f]/55 px-4 py-2.5 text-xs text-neutral-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-md backdrop-saturate-150 sm:min-w-[275px]">
+            <div className="relative z-10 w-full rounded-[24px] border border-white/25 bg-[#1b1b1f]/40 px-4 py-2.5 text-xs text-neutral-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-[3px] backdrop-saturate-150 sm:min-w-[275px]">
               {loadError ? (
                 <div className="text-[11px] text-neutral-400">{loadError}</div>
               ) : (

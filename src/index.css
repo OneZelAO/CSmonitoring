@@ -44,17 +44,17 @@ body {
 }
 
 .weapon-lava-1 {
-  animation: weapon-lava-1 20s ease-in-out infinite;
+  animation: weapon-lava-1 12s ease-in-out infinite;
   will-change: transform;
 }
 
 .weapon-lava-2 {
-  animation: weapon-lava-2 24s ease-in-out infinite;
+  animation: weapon-lava-2 15s ease-in-out infinite;
   will-change: transform;
 }
 
 .weapon-lava-3 {
-  animation: weapon-lava-3 28s ease-in-out infinite;
+  animation: weapon-lava-3 17s ease-in-out infinite;
   will-change: transform;
 }
 

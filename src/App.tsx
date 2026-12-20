@@ -520,7 +520,6 @@ interface CommandRowProps {
   onToggleFav: (ip: string) => void
   onQuickConnect: (srv: ServerItem) => void
   onFilterCountry: (country: string) => void
-  onFilterMap: (mapName: string) => void
 }
 
 const CommandRow = memo(function CommandRow({
@@ -532,7 +531,6 @@ const CommandRow = memo(function CommandRow({
   onToggleFav,
   onQuickConnect,
   onFilterCountry,
-  onFilterMap,
 }: CommandRowProps) {
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
@@ -619,17 +617,9 @@ const CommandRow = memo(function CommandRow({
           className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[10.5px] leading-tight text-neutral-400"
           title={srv.prev_map ? `${srv.prev_map} → ${srv.map} • ${mapChangeLabel}` : mapChangeLabel}
         >
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onFilterMap(srv.map)
-            }}
-            className="shrink-0 font-mono font-medium text-neutral-300 transition hover:text-white hover:underline"
-            title={`Фильтр по карте: ${srv.map}`}
-          >
+          <span className="shrink-0 font-mono font-medium text-neutral-300">
             {srv.map}
-          </button>
+          </span>
           <span className="shrink-0 text-neutral-600">•</span>
           <span className="row-marquee-mask min-w-0 flex-1 overflow-hidden">
             <span className="row-marquee-track">
@@ -1594,8 +1584,12 @@ export default function App() {
 
   const handleFilterMap = useCallback((mapName: string) => {
     if (!mapName || mapName === 'unknown') return
-    toggleChip(mapName)
-  }, [toggleChip])
+    setHasInteracted(true)
+    setSelectedMode(null)
+    setCountryTab('ALL')
+    setQuery(mapName)
+    if (activePage !== 'servers') setActivePage('servers')
+  }, [activePage])
 
   const handleRandomServer = useCallback(() => {
     const pool = matches.filter(({ srv }) => {
@@ -2063,7 +2057,6 @@ export default function App() {
                       onToggleFav={toggleFavorite}
                       onQuickConnect={handleQuickConnect}
                       onFilterCountry={handleFilterCountry}
-                      onFilterMap={handleFilterMap}
                     />
                   ))}
                 </div>

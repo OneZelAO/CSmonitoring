@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 interface WeaponSvgProps {
   className?: string
@@ -64,18 +64,70 @@ function GrenadeSvg({ className = '' }: WeaponSvgProps) {
  * and refract softly inside the frosted glass.
  */
 export const CardWeaponGlow = memo(function CardWeaponGlow() {
+  const itemRefs = useRef<(HTMLSpanElement | null)[]>([])
+
+  useEffect(() => {
+    // Give each weapon random initial phases and incommensurable frequencies so paths never repeat or pause
+    const configs = Array.from({ length: 6 }, () => ({
+      px1: Math.random() * Math.PI * 2,
+      px2: Math.random() * Math.PI * 2,
+      py1: Math.random() * Math.PI * 2,
+      py2: Math.random() * Math.PI * 2,
+      pr: Math.random() * Math.PI * 2,
+      fx1: 0.22 + Math.random() * 0.16,
+      fx2: 0.13 + Math.random() * 0.11,
+      fy1: 0.25 + Math.random() * 0.18,
+      fy2: 0.14 + Math.random() * 0.12,
+      fr: 0.18 + Math.random() * 0.15,
+      ax: 16 + Math.random() * 12,
+      ay: 14 + Math.random() * 10,
+      ar: 8 + Math.random() * 7,
+    }))
+
+    let rafId = 0
+    const start = performance.now()
+
+    const tick = (now: number) => {
+      const t = (now - start) / 1000
+      for (let i = 0; i < configs.length; i += 1) {
+        const el = itemRefs.current[i]
+        if (!el) continue
+        const c = configs[i]
+        const x = Math.sin(t * c.fx1 + c.px1) * c.ax + Math.cos(t * c.fx2 + c.px2) * (c.ax * 0.45)
+        const y = Math.sin(t * c.fy1 + c.py1) * c.ay + Math.cos(t * c.fy2 + c.py2) * (c.ay * 0.45)
+        const rot = Math.sin(t * c.fr + c.pr) * c.ar
+        el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg)`
+      }
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    rafId = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [])
+
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-0 flex items-center justify-around gap-2 overflow-hidden rounded-[24px] px-2 select-none"
     >
-      {/* Single row of 6 CS 1.6 weapons floating up/down/left/right like a lava lamp */}
-      <Ak47Svg className="weapon-lava-1 h-7 w-auto shrink-0 text-[#a855f7] drop-shadow-[0_0_6px_rgba(168,85,247,0.75)]" />
-      <AwpSvg className="weapon-lava-2 h-7 w-auto shrink-0 text-[#3b82f6] drop-shadow-[0_0_6px_rgba(59,130,246,0.75)]" />
-      <M4a1Svg className="weapon-lava-3 h-7 w-auto shrink-0 text-[#f97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.75)]" />
-      <KnifeSvg className="weapon-lava-1 h-6 w-auto shrink-0 text-[#22c55e] drop-shadow-[0_0_6px_rgba(34,197,94,0.75)]" />
-      <DeagleSvg className="weapon-lava-2 h-7 w-auto shrink-0 text-[#ef4444] drop-shadow-[0_0_6px_rgba(239,68,68,0.75)]" />
-      <GrenadeSvg className="weapon-lava-3 h-7 w-auto shrink-0 text-[#eab308] drop-shadow-[0_0_6px_rgba(234,179,8,0.75)]" />
+      <span ref={(el) => { itemRefs.current[0] = el }} className="shrink-0 will-change-transform">
+        <Ak47Svg className="h-7 w-auto text-[#a855f7] drop-shadow-[0_0_6px_rgba(168,85,247,0.75)]" />
+      </span>
+      <span ref={(el) => { itemRefs.current[1] = el }} className="shrink-0 will-change-transform">
+        <AwpSvg className="h-7 w-auto text-[#3b82f6] drop-shadow-[0_0_6px_rgba(59,130,246,0.75)]" />
+      </span>
+      <span ref={(el) => { itemRefs.current[2] = el }} className="shrink-0 will-change-transform">
+        <M4a1Svg className="h-7 w-auto text-[#f97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.75)]" />
+      </span>
+      <span ref={(el) => { itemRefs.current[3] = el }} className="shrink-0 will-change-transform">
+        <KnifeSvg className="h-6 w-auto text-[#22c55e] drop-shadow-[0_0_6px_rgba(34,197,94,0.75)]" />
+      </span>
+      <span ref={(el) => { itemRefs.current[4] = el }} className="shrink-0 will-change-transform">
+        <DeagleSvg className="h-7 w-auto text-[#ef4444] drop-shadow-[0_0_6px_rgba(239,68,68,0.75)]" />
+      </span>
+      <span ref={(el) => { itemRefs.current[5] = el }} className="shrink-0 will-change-transform">
+        <GrenadeSvg className="h-7 w-auto text-[#eab308] drop-shadow-[0_0_6px_rgba(234,179,8,0.75)]" />
+      </span>
     </div>
   )
 })

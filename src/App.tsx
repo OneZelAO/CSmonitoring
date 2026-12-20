@@ -285,6 +285,46 @@ function getBotReasonBadge(
   }
 }
 
+function formatMapChangedLabel(srv: ServerItem, nowMs: number): string {
+  if (srv.map_changed_at) {
+    const dt = new Date(srv.map_changed_at)
+    if (!Number.isNaN(dt.getTime())) {
+      const mskTime = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: 'Europe/Moscow',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(dt)
+      const mskDay = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Moscow',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(dt)
+      const nowDay = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Moscow',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(nowMs))
+      if (mskDay === nowDay) {
+        const diffMin = Math.max(0, Math.round((nowMs - dt.getTime()) / 60000))
+        const age = diffMin < 1 ? 'только что' : `${diffMin} мин назад`
+        return `Карта сменилась: сегодня в ${mskTime} МСК (${age})`
+      }
+      const mskDate = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: 'Europe/Moscow',
+        day: 'numeric',
+        month: 'short',
+      }).format(dt)
+      return `Карта сменилась: ${mskDate} в ${mskTime} МСК`
+    }
+  }
+  if (/(only|24\/7|онли)/i.test(srv.name || '')) {
+    return 'Карта: 24/7 одна карта'
+  }
+  return 'Карта ещё не менялась'
+}
+
 function formatPlayerDuration(sec?: number): string {
   if (!sec || sec <= 0 || !Number.isFinite(sec)) return ''
   const total = Math.floor(sec)
@@ -468,6 +508,7 @@ function SearchIcon() {
 
 interface CommandRowProps {
   srv: ServerItem
+  nowTick: number
   isSelected: boolean
   isFav: boolean
   onSelect: (ip: string) => void
@@ -479,6 +520,7 @@ interface CommandRowProps {
 
 const CommandRow = memo(function CommandRow({
   srv,
+  nowTick,
   isSelected,
   isFav,
   onSelect,
@@ -493,6 +535,7 @@ const CommandRow = memo(function CommandRow({
   const botBadgeCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
   const botReason = getBotReasonBadge(srv, botStatus, botBadgeCount)
   const trustScore = getTrustScore(srv)
+  const mapChangeLabel = formatMapChangedLabel(srv, nowTick)
   const botClass = botStatus ? `bot-${botStatus}` : ''
 
   return (
@@ -567,8 +610,12 @@ const CommandRow = memo(function CommandRow({
             </span>
           )}
         </span>
-        <span className="truncate font-mono text-[10px] text-neutral-400 min-[901px]:hidden">
-          {srv.map}
+        <span
+          className="truncate text-[10px] text-neutral-400"
+          title={srv.prev_map ? `${srv.prev_map} → ${srv.map}` : mapChangeLabel}
+        >
+          <span className="font-mono min-[901px]:hidden">{srv.map} • </span>
+          <span>{mapChangeLabel}</span>
         </span>
       </span>
       <button
@@ -937,30 +984,11 @@ function ServerInspectorContent({
                   {recentSpread === null ? 'Сбор графика' : recentSpread >= 2 ? 'Онлайн меняется' : 'Стоит на месте'}
                 </strong>
               </div>
-              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                Смена карт:{' '}
-                <strong className="text-neutral-200">
-                  {(() => {
-                    const ch = srv.map_changes_24h ?? 0
-                    const mapTicks = srv.map_obs_ticks ?? Math.max(1, ch)
-                    const obsMin = Math.max(5, Math.min(24 * 60, mapTicks * 5))
-                    const obsLabel =
-                      obsMin >= 24 * 60
-                        ? 'за 24ч'
-                        : obsMin >= 60
-                          ? `за ${Math.round(obsMin / 60)}ч`
-                          : `за ${obsMin}м`
-                    if (ch > 0) {
-                      const mod10 = ch % 10
-                      const mod100 = ch % 100
-                      const word = mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? 'раза' : 'раз'
-                      return `${ch} ${word} (${obsLabel})`
-                    }
-                    if (/(only|24\/7|онли)/i.test(srv.name)) return '24/7 одна карта'
-                    if (mapTicks < 12) return 'Наблюдаем...'
-                    return 'Без смены'
-                  })()}
-                </strong>
+              <div
+                className="rounded-xl border border-white/8 bg-black/25 px-2 py-1"
+                title={srv.prev_map ? `Предыдущая: ${srv.prev_map} → ${srv.map}` : undefined}
+              >
+                <strong className="text-neutral-200">{formatMapChangedLabel(srv, Date.now())}</strong>
               </div>
               <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
                 Мониторинги:{' '}
@@ -1927,6 +1955,7 @@ export default function App() {
                     <CommandRow
                       key={srv.ip}
                       srv={srv}
+                      nowTick={nowTick}
                       isSelected={selectedMatch?.srv.ip === srv.ip}
                       isFav={favSet.has(srv.ip)}
                       onSelect={handleSelectServer}

@@ -26,6 +26,8 @@ export interface ServerItem {
   trust_score?: number
   map_changes_24h?: number
   map_obs_ticks?: number
+  map_changed_at?: string
+  prev_map?: string
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

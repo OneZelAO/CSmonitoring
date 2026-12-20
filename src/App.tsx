@@ -365,15 +365,106 @@ function renderDescriptionWithLinks(text: string): ReactNode[] {
   })
 }
 
-function ServerDescriptionCard({ description }: { description?: string }) {
-  if (!description || !description.trim()) return null
+const gmDescCache = new Map<number, string>()
+
+function parseGmDescription(raw: unknown): string {
+  if (!raw) return ''
+  let text = ''
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown
+        const blocks = Array.isArray(parsed)
+          ? parsed
+          : parsed && typeof parsed === 'object' && Array.isArray((parsed as { blocks?: unknown[] }).blocks)
+            ? (parsed as { blocks: unknown[] }).blocks
+            : null
+        if (blocks) {
+          text = blocks
+            .map((b) => {
+              if (!b || typeof b !== 'object') return ''
+              const obj = b as { data?: { text?: string; items?: unknown[] }; text?: string }
+              if (typeof obj.data?.text === 'string') return obj.data.text
+              if (Array.isArray(obj.data?.items)) {
+                return obj.data.items.map((it) => (typeof it === 'string' ? `• ${it}` : '')).filter(Boolean).join('\n')
+              }
+              return typeof obj.text === 'string' ? obj.text : ''
+            })
+            .filter(Boolean)
+            .join('\n')
+        } else {
+          text = trimmed
+        }
+      } catch {
+        text = trimmed
+      }
+    } else {
+      text = trimmed
+    }
+  } else if (Array.isArray(raw)) {
+    text = raw
+      .map((b) => {
+        if (!b || typeof b !== 'object') return ''
+        const obj = b as { data?: { text?: string }; text?: string }
+        return obj.data?.text || obj.text || ''
+      })
+      .filter(Boolean)
+      .join('\n')
+  }
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 800)
+}
+
+function ServerDescriptionCard({ srv }: { srv: ServerItem }) {
+  const [liveDesc, setLiveDesc] = useState<string>('')
+
+  useEffect(() => {
+    if (srv.description && srv.description.trim()) {
+      setLiveDesc('')
+      return
+    }
+    const gid = srv.gm_id
+    if (!gid) {
+      setLiveDesc('')
+      return
+    }
+    const cached = gmDescCache.get(gid)
+    if (cached !== undefined) {
+      setLiveDesc(cached)
+      return
+    }
+    let cancelled = false
+    setLiveDesc('')
+    fetch(`https://api.gamemonitoring.net/servers/${gid}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { response?: { description?: unknown } } | null) => {
+        if (cancelled) return
+        const parsed = parseGmDescription(json?.response?.description)
+        gmDescCache.set(gid, parsed)
+        setLiveDesc(parsed)
+      })
+      .catch(() => {
+        if (!cancelled) gmDescCache.set(gid, '')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [srv.ip, srv.gm_id, srv.description])
+
+  const finalDesc = (srv.description && srv.description.trim()) || liveDesc
+  if (!finalDesc) return null
   return (
     <GlassCard material="clear" className="rounded-3xl p-4">
       <div className="mb-2 flex items-center gap-2 text-xs font-bold text-neutral-100">
         <span>📝 Описание и плюшки сервера</span>
       </div>
       <div className="max-h-56 overflow-y-auto whitespace-pre-line break-words pr-1 text-[11.5px] leading-relaxed text-neutral-300">
-        {renderDescriptionWithLinks(description.trim())}
+        {renderDescriptionWithLinks(finalDesc)}
       </div>
     </GlassCard>
   )
@@ -2159,7 +2250,7 @@ export default function App() {
                     />
                   </GlassSwap>
                 </GlassCard>
-                <ServerDescriptionCard description={selectedMatch.srv.description} />
+                <ServerDescriptionCard srv={selectedMatch.srv} />
               </div>
             )}
           </div>
@@ -2242,7 +2333,7 @@ export default function App() {
                   toggleChip(t)
                 }}
               />
-              <ServerDescriptionCard description={selectedMatch.srv.description} />
+              <ServerDescriptionCard srv={selectedMatch.srv} />
             </div>
           )}
           <GlassDialogFooter>

@@ -1203,7 +1203,7 @@ def parse_gm_description(raw: Any) -> str:
     return s[:800]
 
 
-def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dict[str, Any]], batch_limit: int = 40) -> None:
+def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dict[str, Any]], batch_limit: int = 250) -> None:
     """Carry over cached descriptions and fetch up to batch_limit new ones from GameMonitoring."""
     to_fetch: List[Dict[str, Any]] = []
     for srv in servers:
@@ -1243,7 +1243,7 @@ def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dic
         except Exception:
             pass
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
         list(pool.map(_fetch_one, batch))
 
 
@@ -1538,7 +1538,7 @@ def main() -> int:
 
         srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
 
-    enrich_descriptions(servers, prev_cache, batch_limit=40)
+    enrich_descriptions(servers, prev_cache, batch_limit=250)
 
     # Cross-server player-list clone check (same 8+ player nicks on different IPs)
     nick_to_ips: Dict[str, List[Dict[str, Any]]] = {}

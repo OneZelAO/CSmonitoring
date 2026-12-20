@@ -47,17 +47,17 @@ body {
 }
 
 .weapon-lava-1 {
-  animation: weapon-lava-1 9s ease-in-out infinite;
+  animation: weapon-lava-1 9s ease-in-out infinite !important;
   will-change: transform;
 }
 
 .weapon-lava-2 {
-  animation: weapon-lava-2 11s ease-in-out infinite;
+  animation: weapon-lava-2 11s ease-in-out infinite !important;
   will-change: transform;
 }
 
 .weapon-lava-3 {
-  animation: weapon-lava-3 13s ease-in-out infinite;
+  animation: weapon-lava-3 13s ease-in-out infinite !important;
   will-change: transform;
 }
 
@@ -459,7 +459,7 @@ body {
   }
 }
 
-.reduce-motion *,
+.reduce-motion *:not(.weapon-lava-1):not(.weapon-lava-2):not(.weapon-lava-3),
 .reduce-motion *::before,
 .reduce-motion *::after {
   animation-duration: 0.01ms !important;

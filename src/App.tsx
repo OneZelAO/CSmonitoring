@@ -1855,9 +1855,9 @@ export default function App() {
             ))}
           </div>
 
-          {/* Direct Mode Pills from the left (horizontal scroll strip on mobile) */}
+          {/* Direct Mode Pills: single row, narrower than the 740px search bar */}
           {activePage === 'servers' && (
-            <div className="no-scrollbar flex w-full max-w-[740px] flex-nowrap items-center justify-start gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
+            <div className="no-scrollbar flex w-full max-w-[700px] flex-nowrap items-center justify-start gap-1 overflow-x-auto pb-0.5 sm:justify-center">
               <button
                 type="button"
                 onClick={() => {
@@ -1865,7 +1865,7 @@ export default function App() {
                   setSelectedMode(null)
                   if (countryTab === 'FAV') setCountryTab('ALL')
                 }}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition sm:px-2 sm:text-[10.5px] ${
                   !isStartScreen && selectedMode === null && countryTab !== 'FAV'
                     ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
@@ -1884,7 +1884,7 @@ export default function App() {
                       if (countryTab === 'FAV') setCountryTab('ALL')
                       setSelectedMode(activeMode ? null : mode.id)
                     }}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition sm:px-2 sm:text-[10.5px] ${
                       activeMode
                         ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                         : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
@@ -1901,7 +1901,7 @@ export default function App() {
                   setSelectedMode(null)
                   setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
                 }}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition sm:px-2 sm:text-[10.5px] ${
                   countryTab === 'FAV'
                     ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                     : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'

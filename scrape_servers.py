@@ -333,7 +333,7 @@ def merge_server(servers_by_ip: Dict[str, Dict[str, Any]], incoming: Dict[str, A
 # Source 1: TSARVAR
 # ---------------------------------------------------------------------------
 
-def scrape_tsarvar(session: requests.Session, max_pages: int = 12) -> List[Dict[str, Any]]:
+def scrape_tsarvar(session: requests.Session, max_pages: int = 20) -> List[Dict[str, Any]]:
     """Scrape TSARVAR CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
     results: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
@@ -544,6 +544,73 @@ def scrape_monitoring_cs(session: requests.Session, max_pages: int = 5) -> List[
 
 
 # ---------------------------------------------------------------------------
+# Source 5: Servera-CS16
+# ---------------------------------------------------------------------------
+
+def scrape_servera_cs16(session: requests.Session, max_pages: int = 4) -> List[Dict[str, Any]]:
+    """Scrape Servera-CS16.ru CS 1.6 servers and filter strictly by ALLOWED_COUNTRIES."""
+    results: List[Dict[str, Any]] = []
+    for page in range(1, max_pages + 1):
+        url = "https://servera-cs16.ru/" if page == 1 else f"https://servera-cs16.ru/page/{page}"
+        try:
+            resp = session.get(url, timeout=REQUEST_TIMEOUT)
+            if resp.status_code != 200 or is_captcha_or_blocked(resp.text):
+                print(f"[Servera-CS16] Skip p{page}: status={resp.status_code}", file=sys.stderr)
+                break
+
+            soup = BeautifulSoup(resp.text, "html.parser")
+            rows = soup.select("tr.serv")
+            if not rows:
+                break
+
+            for idx, row in enumerate(rows, start=1):
+                loc_img = row.select_one("td.tab_location img")
+                country = normalize_country((loc_img.get("title") or loc_img.get("alt") or "ru") if loc_img else "ru")
+                if country not in ALLOWED_COUNTRY_SET:
+                    continue
+
+                ip_el = row.select_one("td.tab_ipport")
+                m_ip = IP_PORT_RE.search(ip_el.get_text(" ", strip=True) if ip_el else row.get_text(" ", strip=True))
+                if not m_ip:
+                    continue
+
+                name_el = row.select_one("td.tab_name a")
+                name = name_el.get_text(" ", strip=True) if name_el else ""
+                if not name or re.search(r"(\bv34\b|cs:s|\bcss\b|counter-strike:\s*source)", name, re.IGNORECASE):
+                    continue
+
+                map_el = row.select_one("td.tab_map")
+                map_name = map_el.get_text(" ", strip=True) if map_el else "unknown"
+
+                pl_el = row.select_one("td.tab_players")
+                players, max_players = 0, 0
+                if pl_el:
+                    m_pl = re.search(r"(\d+)\s*/\s*(\d+)", pl_el.get_text(" ", strip=True))
+                    if m_pl:
+                        players, max_players = int(m_pl.group(1)), int(m_pl.group(2))
+
+                results.append(build_server_record(
+                    ip_port=m_ip.group(1),
+                    name=name,
+                    map_name=map_name or "unknown",
+                    players=players,
+                    max_players=max_players,
+                    country=country,
+                    rank=(page - 1) * 100 + idx,
+                    source="servera-cs16",
+                ))
+        except Exception as exc:
+            print(f"[Servera-CS16] Error p{page}: {exc}", file=sys.stderr)
+            break
+
+        if page < max_pages:
+            polite_pause()
+
+    print(f"[Servera-CS16] Collected {len(results)} rows", file=sys.stderr)
+    return results
+
+
+# ---------------------------------------------------------------------------
 # Optional UDP A2S_INFO / A2S_PLAYER live verification
 # ---------------------------------------------------------------------------
 
@@ -698,6 +765,14 @@ def classify_bots(
             return "fake", f"Залипший онлайн: {m} игроков более 1 часа подряд"
 
     # 2. Check possible playing bots
+    if m >= 6:
+        nonzero_durs = sorted(int(d) for d in durations if d >= 30.0)
+        if len(nonzero_durs) >= 6:
+            diffs = [nonzero_durs[i + 1] - nonzero_durs[i] for i in range(len(nonzero_durs) - 1)]
+            quantized = sum(1 for d in diffs if d > 0 and d % 60 == 0)
+            if diffs and quantized >= len(diffs) * 0.75:
+                return "possible", "Ровный шаг времени входа (возможен плагин FakeFull)"
+
     if info_bots >= 3:
         return "possible", f"Играющих ботов в A2S_INFO: {info_bots}"
     if info_players >= 6 and n > 0 and (info_players - info_bots - n) >= 3:
@@ -756,31 +831,63 @@ def parse_timeleft_seconds(raw: Any) -> Optional[int]:
         return None
 
 
-def fetch_map_elapsed_seconds(addr: Tuple[str, int], timeout: float = 0.7) -> Optional[int]:
-    """Query A2S_RULES to compute how many seconds ago the current map started."""
+def inspect_a2s_rules(
+    addr: Tuple[str, int], timeout: float = 0.7
+) -> Tuple[Optional[int], Optional[str], Optional[str]]:
+    """Query A2S_RULES once to compute map elapsed seconds and detect bot/redirect plugin CVARs."""
     if not HAS_A2S:
-        return None
+        return None, None, None
     try:
         rules = a2s.rules(addr, timeout=timeout)
     except Exception:
-        return None
+        return None, None, None
     if not isinstance(rules, dict):
-        return None
+        return None, None, None
     lower_rules = {str(k).lower(): v for k, v in rules.items()}
+
+    # Map elapsed calculation
+    elapsed_sec: Optional[int] = None
     try:
         timelimit_min = float(lower_rules.get("mp_timelimit") or 0)
     except (TypeError, ValueError):
-        return None
-    if timelimit_min <= 0 or timelimit_min > 300:
-        return None
-    timelimit_sec = int(timelimit_min * 60)
-    raw_left = lower_rules.get("amx_timeleft") or lower_rules.get("mp_timeleft")
-    if raw_left is None:
-        return None
-    left_sec = parse_timeleft_seconds(raw_left)
-    if left_sec is None or left_sec < 0 or left_sec > timelimit_sec:
-        return None
-    return timelimit_sec - left_sec
+        timelimit_min = 0.0
+    if 0 < timelimit_min <= 300:
+        timelimit_sec = int(timelimit_min * 60)
+        raw_left = lower_rules.get("amx_timeleft") or lower_rules.get("mp_timeleft")
+        if raw_left is not None:
+            left_sec = parse_timeleft_seconds(raw_left)
+            if left_sec is not None and 0 <= left_sec <= timelimit_sec:
+                elapsed_sec = timelimit_sec - left_sec
+
+    # Bot / redirect plugin CVAR detection
+    plugin_status: Optional[str] = None
+    plugin_note: Optional[str] = None
+    for rk in ("redirect_server", "amx_redirect_ip", "sv_redirect", "xredirect_server"):
+        rv = str(lower_rules.get(rk) or "").strip()
+        if rv and rv not in ("0", "none", "off", "false"):
+            return elapsed_sec, "fake", f"Редирект-плагин в A2S_RULES ({rk})"
+
+    for bk in (
+        "yapb_quota", "pb_minbots", "pb_maxbots", "bot_quota",
+        "zb_quota", "rc_bot_quota", "ff_players", "amx_fake_players",
+        "fake_players", "fakefull_players",
+    ):
+        raw_b = lower_rules.get(bk)
+        if raw_b is None:
+            continue
+        try:
+            bval = int(float(str(raw_b).strip()))
+        except (TypeError, ValueError):
+            bval = 0
+        if bval >= 5:
+            plugin_status = "fake"
+            plugin_note = f"Бот-плагин в A2S_RULES ({bk}={bval})"
+            break
+        if 1 <= bval <= 4 and not plugin_status:
+            plugin_status = "possible"
+            plugin_note = f"Бот-плагин в A2S_RULES ({bk}={bval})"
+
+    return elapsed_sec, plugin_status, plugin_note
 
 
 def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.0, retries: int = 0) -> Optional[List[Any]]:
@@ -840,11 +947,14 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                 or (old_m not in ("", "unknown") and cur_m not in ("", "unknown") and old_m != cur_m)
             )
             if need_rules:
-                elapsed_sec = fetch_map_elapsed_seconds(addr, timeout=0.7)
+                elapsed_sec, r_status, r_note = inspect_a2s_rules(addr, timeout=0.7)
                 if elapsed_sec is not None and elapsed_sec >= 0:
                     srv["_rules_map_changed_at"] = (
                         datetime.now(timezone.utc) - timedelta(seconds=elapsed_sec)
                     ).strftime("%Y-%m-%dT%H:%M:%SZ")
+                if r_status:
+                    srv["_rules_bot_status"] = r_status
+                    srv["_rules_bot_note"] = r_note
 
         info_bots = int(getattr(info, "bot_count", 0) or 0)
         plist: List[Dict[str, Any]] = []
@@ -887,6 +997,11 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
             bot_status, bot_note = classify_bots(
                 srv["players"], info_bots, srv["max_players"], plist, actual_players_count
             )
+            r_b_status = srv.pop("_rules_bot_status", None)
+            r_b_note = srv.pop("_rules_bot_note", None)
+            if r_b_status == "fake" or (r_b_status == "possible" and bot_status in (None, "demo")):
+                bot_status = r_b_status
+                bot_note = r_b_note
             if bot_status:
                 srv["bot_status"] = bot_status
                 if bot_note:
@@ -1107,7 +1222,7 @@ def main() -> int:
 
     servers_by_ip: Dict[str, Dict[str, Any]] = {}
 
-    for fn in (scrape_tsarvar, scrape_gs4u, scrape_monitoring_cs, scrape_gamemonitoring):
+    for fn in (scrape_tsarvar, scrape_gs4u, scrape_monitoring_cs, scrape_gamemonitoring, scrape_servera_cs16):
         try:
             rows = fn(session)
             for row in rows:
@@ -1325,6 +1440,19 @@ def main() -> int:
             ):
                 srv["bot_status"] = "possible"
                 srv["bot_note"] = f"Статичный высокий онлайн {srv['players']}/{srv['max_players']}"
+            elif (
+                not srv.get("bot_status")
+                and len(hist) >= 6
+                and srv.get("players", 0) >= 28
+                and (max(hist[-6:]) - min(hist[-6:])) <= 1
+            ):
+                try:
+                    pnum = int(srv["ip"].split(":", 1)[1])
+                except (IndexError, ValueError):
+                    pnum = 27015
+                if pnum >= 28000:
+                    srv["bot_status"] = "possible"
+                    srv["bot_note"] = f"Высокий порт :{pnum} с ровным онлайном {srv['players']}/{srv['max_players']}"
 
         srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
 

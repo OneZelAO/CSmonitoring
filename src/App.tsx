@@ -223,6 +223,18 @@ function getBotReasonBadge(
   const note = srv.bot_note || ''
   const lower = note.toLowerCase()
 
+  if (lower.includes('редирект-плагин')) {
+    return { short: 'Редирект-плагин', detail: note || 'В настройках сервера найден плагин переадресации' }
+  }
+  if (lower.includes('бот-плагин')) {
+    return { short: 'Бот-плагин', detail: note || 'В настройках сервера активен бот-плагин' }
+  }
+  if (lower.includes('ровный шаг времени')) {
+    return { short: 'Таймер ботов', detail: 'Игроки заходят ровно по таймеру (похоже на FakeFull)' }
+  }
+  if (lower.includes('высокий порт')) {
+    return { short: 'Риск (порт)', detail: note || 'Высокий нестандартный порт с ровным онлайном' }
+  }
   if (lower.includes('даже ночью')) {
     return { short: 'Нет спада ночью', detail: 'Онлайн не падает даже ночью (похоже на накрутку)' }
   }
@@ -952,6 +964,7 @@ function ServerInspectorContent({
           gs4u: 'GS4u',
           gamemonitoring: 'GameMonitoring',
           'monitoring-cs': 'Monitoring-CS',
+          'servera-cs16': 'Servera-CS16',
           custom: 'Custom',
         }
         const sourcesList = (srv.source || '')

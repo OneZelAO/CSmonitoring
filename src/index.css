@@ -26,23 +26,35 @@ body {
   display: none;
 }
 
-@keyframes weapon-marquee-left {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
+@keyframes weapon-lava-1 {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-6deg) scale(1); }
+  33% { transform: translate3d(8px, -7px, 0) rotate(-2deg) scale(1.04); }
+  66% { transform: translate3d(-6px, 6px, 0) rotate(-9deg) scale(0.97); }
 }
 
-@keyframes weapon-marquee-right {
-  0% { transform: translate3d(-50%, 0, 0); }
-  100% { transform: translate3d(0, 0, 0); }
+@keyframes weapon-lava-2 {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(5deg) scale(1); }
+  33% { transform: translate3d(-9px, 7px, 0) rotate(9deg) scale(1.05); }
+  66% { transform: translate3d(7px, -6px, 0) rotate(2deg) scale(0.96); }
 }
 
-.weapon-marquee-left {
-  animation: weapon-marquee-left 135s linear infinite;
+@keyframes weapon-lava-3 {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-3deg) scale(1); }
+  50% { transform: translate3d(10px, 8px, 0) rotate(4deg) scale(1.06); }
+}
+
+.weapon-lava-1 {
+  animation: weapon-lava-1 20s ease-in-out infinite;
   will-change: transform;
 }
 
-.weapon-marquee-right {
-  animation: weapon-marquee-right 135s linear infinite;
+.weapon-lava-2 {
+  animation: weapon-lava-2 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.weapon-lava-3 {
+  animation: weapon-lava-3 28s ease-in-out infinite;
   will-change: transform;
 }
 

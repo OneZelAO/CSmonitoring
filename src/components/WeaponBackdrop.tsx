@@ -108,25 +108,25 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-0 flex items-center justify-around gap-2 overflow-hidden rounded-[24px] px-2 select-none"
+      className="pointer-events-none absolute -inset-3 z-0 flex items-center justify-between gap-1 overflow-visible px-1 select-none"
     >
       <span ref={(el) => { itemRefs.current[0] = el }} className="shrink-0 will-change-transform">
-        <Ak47Svg className="h-7 w-auto text-[#a855f7] drop-shadow-[0_0_6px_rgba(168,85,247,0.75)]" />
+        <Ak47Svg className="h-5 w-auto text-[#a855f7] drop-shadow-[0_0_6px_rgba(168,85,247,0.8)]" />
       </span>
       <span ref={(el) => { itemRefs.current[1] = el }} className="shrink-0 will-change-transform">
-        <AwpSvg className="h-7 w-auto text-[#3b82f6] drop-shadow-[0_0_6px_rgba(59,130,246,0.75)]" />
+        <AwpSvg className="h-5 w-auto text-[#3b82f6] drop-shadow-[0_0_6px_rgba(59,130,246,0.8)]" />
       </span>
       <span ref={(el) => { itemRefs.current[2] = el }} className="shrink-0 will-change-transform">
-        <M4a1Svg className="h-7 w-auto text-[#f97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.75)]" />
+        <M4a1Svg className="h-5 w-auto text-[#f97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.8)]" />
       </span>
       <span ref={(el) => { itemRefs.current[3] = el }} className="shrink-0 will-change-transform">
-        <KnifeSvg className="h-6 w-auto text-[#22c55e] drop-shadow-[0_0_6px_rgba(34,197,94,0.75)]" />
+        <KnifeSvg className="h-4 w-auto text-[#22c55e] drop-shadow-[0_0_6px_rgba(34,197,94,0.8)]" />
       </span>
       <span ref={(el) => { itemRefs.current[4] = el }} className="shrink-0 will-change-transform">
-        <DeagleSvg className="h-7 w-auto text-[#ef4444] drop-shadow-[0_0_6px_rgba(239,68,68,0.75)]" />
+        <DeagleSvg className="h-5 w-auto text-[#ef4444] drop-shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
       </span>
       <span ref={(el) => { itemRefs.current[5] = el }} className="shrink-0 will-change-transform">
-        <GrenadeSvg className="h-7 w-auto text-[#eab308] drop-shadow-[0_0_6px_rgba(234,179,8,0.75)]" />
+        <GrenadeSvg className="h-5 w-auto text-[#eab308] drop-shadow-[0_0_6px_rgba(234,179,8,0.8)]" />
       </span>
     </div>
   )

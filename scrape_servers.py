@@ -1499,7 +1499,9 @@ def update_weekly_fraggers(
         hour=8, minute=0, second=0, microsecond=0
     )
     week_key = week_start_msk.strftime("%Y-%m-%dT08:00")
-    is_test = now_msk < datetime(2026, 12, 21, 8, 0, 0)
+    msk_tz = timezone(timedelta(hours=3))
+    now_msk_aware = now_msk.replace(tzinfo=msk_tz) if now_msk.tzinfo is None else now_msk.astimezone(msk_tz)
+    is_test = now_msk_aware < datetime(2026, 12, 21, 8, 0, 0, tzinfo=msk_tz)
     srv["frag_week"] = week_key
     if is_test:
         srv["frag_is_test"] = True
@@ -1805,7 +1807,7 @@ def main() -> int:
                 file=sys.stderr,
             )
 
-    now_msk = datetime.now(timezone.utc) + timedelta(hours=3)
+    now_msk = datetime.now(timezone(timedelta(hours=3)))
     now_ts = int(time.time())
     for srv in servers:
         old_srv = prev_cache.get(srv["ip"], {})

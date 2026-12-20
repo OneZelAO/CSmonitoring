@@ -38,6 +38,7 @@ import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { scoreServer, type BotStatus, type ServerItem } from './search'
 import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
 import { MapPreview } from './components/MapPreview'
+import { CardWeaponGlow, WeaponBackdrop } from './components/WeaponBackdrop'
 import {
   CS_MODES,
   buildAddServerIssueUrl,
@@ -1174,28 +1175,52 @@ export default function App() {
 
       <div className="scroll-progress" aria-hidden="true" />
       <div className="bg-ambient" aria-hidden="true" />
+      <WeaponBackdrop />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-32 sm:px-5 sm:pt-6 sm:pb-24">
-        {/* Top-right subtle settings trigger */}
-        <div className="flex items-center justify-end gap-2">
+        {/* Top-right Liquid Glass Stats Card (with 6-color CS 1.6 weapons behind) + Settings */}
+        <div className="flex items-start justify-end gap-2.5">
+          <div className="relative flex-1 sm:flex-none">
+            {!effectiveReduceMotion && <CardWeaponGlow />}
+            <GlassCard
+              material="clear"
+              className="relative z-10 w-full rounded-[24px] px-4 py-2.5 text-xs text-neutral-200 sm:min-w-[275px]"
+            >
+              {loadError ? (
+                <div className="text-[11px] text-neutral-400">{loadError}</div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-neutral-400">
+                      База:{' '}
+                      <GlassCounter value={servers.length} follow className="font-mono font-semibold text-white" />
+                      {' '}серв.
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-neutral-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#3fb950] shadow-[0_0_6px_rgba(63,185,80,0.8)]" />
+                      Онлайн:{' '}
+                      <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-white" />
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-neutral-400" title={formatFullDateTime(updatedAt)}>
+                    Обновлено {formatTimeHHMM(updatedAt)}
+                    {updatedAt ? ` (${formatRelativeAge(updatedAt, nowTick)})` : ''}
+                  </div>
+                  <a
+                    href="./MasterServers.vdf"
+                    download="MasterServers.vdf"
+                    className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-neutral-100 transition hover:border-white/40 hover:bg-white/[0.14]"
+                  >
+                    ⬇ Чистый мастер-сервер (.vdf)
+                  </a>
+                </div>
+              )}
+            </GlassCard>
+          </div>
           <GlassButton
             size="sm"
             material="clear"
-            className="text-neutral-300"
-            onClick={() => {
-              setHasInteracted(true)
-              setSessionSeed(Math.floor(Math.random() * 0xffffffff))
-              if (activePage !== 'servers') setActivePage('servers')
-              toast.success({ title: 'Список перемешан' })
-            }}
-            title="Перемешать список"
-          >
-            🎲 Микс
-          </GlassButton>
-          <GlassButton
-            size="sm"
-            material="clear"
-            className={`${
+            className={`relative z-10 shrink-0 ${
               settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
                 ? 'border border-white/40 bg-white/15 text-white'
                 : 'text-neutral-300'
@@ -1224,6 +1249,7 @@ export default function App() {
               setMobileInspectorOpen(false)
               setHasInteracted(false)
               setActivePage('servers')
+              setSessionSeed(Math.floor(Math.random() * 0xffffffff))
               if (window.location.hash) {
                 window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
               }
@@ -1621,28 +1647,7 @@ export default function App() {
         </div>
         )}
 
-        <footer className="mt-auto flex flex-col items-center justify-center gap-2 pt-4 text-center text-[11px] text-neutral-500 sm:flex-row sm:flex-wrap sm:gap-x-3 sm:text-xs">
-          {loadError ? (
-            <span>{loadError}</span>
-          ) : (
-            <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-              <span>База серверов •</span>
-              <GlassCounter value={servers.length} follow className="font-mono font-semibold text-neutral-300" />
-              <span>серверов • Общий онлайн:</span>
-              <GlassCounter value={totalOnline} follow className="font-mono font-semibold text-white" />
-              <span title={formatFullDateTime(updatedAt)}>
-                • Обновлено {formatTimeHHMM(updatedAt)}
-                {updatedAt ? ` (${formatRelativeAge(updatedAt, nowTick)})` : ''}
-              </span>
-            </span>
-          )}
-          <a
-            href="./MasterServers.vdf"
-            download="MasterServers.vdf"
-            className="border-b border-dashed border-neutral-600 text-neutral-400 hover:border-white hover:text-white"
-          >
-            Скачать чистый поиск (.vdf)
-          </a>
+        <footer className="mt-auto flex items-center justify-center pt-2 text-center text-[11px] text-neutral-500">
           <a
             href={buildAddServerIssueUrl()}
             target="_blank"

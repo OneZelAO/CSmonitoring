@@ -1084,7 +1084,7 @@ function ServerInspectorContent({
                 <span className="flex items-center gap-2 text-neutral-400">
                   <span className="bot-dot shrink-0" style={{ backgroundColor: '#71717a' }} />
                   <span>
-                    На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв. • Клоны:{' '}
+                    На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серверов • Клоны:{' '}
                     <strong className="font-mono text-neutral-200">{sameName.length}</strong>
                   </span>
                 </span>
@@ -1663,7 +1663,7 @@ export default function App() {
                     <span className="text-neutral-300">
                       База:{' '}
                       <GlassCounter value={servers.length} follow className="font-mono font-semibold text-white" />
-                      {' '}серв.
+                      {' '}серверов
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-neutral-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#3fb950] shadow-[0_0_6px_rgba(63,185,80,0.8)]" />

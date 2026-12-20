@@ -690,9 +690,14 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
 
     try:
         info = a2s.info(addr, timeout=0.9, encoding=None)
+        protocol = getattr(info, "protocol", None)
         app_id = getattr(info, "app_id", None)
         game_desc = decode_goldsrc(getattr(info, "game", b"")).lower() if getattr(info, "game", None) else ""
-        if (app_id is not None and int(app_id) != 10) or "source" in game_desc:
+        if (
+            (protocol is not None and int(protocol) not in (47, 48))
+            or (app_id is not None and int(app_id) == 240)
+            or "source" in game_desc
+        ):
             srv["_not_cs16"] = True
             return
         if getattr(info, "map_name", None):
@@ -941,7 +946,6 @@ def main() -> int:
             for s in servers
             if not s.get("_not_cs16")
             and not re.search(r"(\bv34\b|cs:s|\bcss\b|counter-strike:\s*source)", s.get("name", ""), re.IGNORECASE)
-            and str(s.get("map", "")).strip().lower() not in ("", "unknown")
         ]
         ip_groups: Dict[str, List[Dict[str, Any]]] = {}
         for srv in servers:
@@ -953,7 +957,8 @@ def main() -> int:
                 online_grp = [s for s in grp if s.get("players", 0) > 0]
                 if len(online_grp) >= 8:
                     no_plist = sum(1 for s in online_grp if not s.get("players_list"))
-                    if no_plist / len(online_grp) >= 0.75:
+                    unique_names = len({s.get("name_norm", "") for s in online_grp if s.get("name_norm")})
+                    if no_plist / len(online_grp) >= 0.75 and unique_names <= 2:
                         mirror_farm_ips.add(host_ip)
         if mirror_farm_ips:
             before_cnt = len(servers)

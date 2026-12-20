@@ -1546,7 +1546,7 @@ def update_weekly_fraggers(
             or plower in _GENERIC_FRAG_NICKS
             or plower.startswith("[bot]")
             or plower.startswith("bot_")
-            or is_bot_nickname(pname)
+            or is_generated_bot_nick(pname)
         ):
             continue
         score = int(p.get("score", 0) or 0)

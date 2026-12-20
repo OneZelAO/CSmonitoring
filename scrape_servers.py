@@ -1174,6 +1174,7 @@ def main() -> int:
         new_mask = ((old_mask << 1) | changed) & ((1 << 288) - 1)
         srv["map_24h_mask"] = f"{new_mask:x}"
         srv["map_changes_24h"] = new_mask.bit_count() if hasattr(new_mask, "bit_count") else bin(new_mask).count("1")
+        srv["map_obs_ticks"] = min(288, int(old_srv.get("map_obs_ticks", 0) or 0) + 1)
 
         # Rapid map jumping check (>= 6 map switches in 1 hour on non-fast-arena maps)
         if (

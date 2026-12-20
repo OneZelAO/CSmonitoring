@@ -942,7 +942,8 @@ function ServerInspectorContent({
                 <strong className="text-neutral-200">
                   {(() => {
                     const ch = srv.map_changes_24h ?? 0
-                    const obsMin = Math.max(5, Math.min(24 * 60, hist.length * 5))
+                    const mapTicks = srv.map_obs_ticks ?? Math.max(1, ch)
+                    const obsMin = Math.max(5, Math.min(24 * 60, mapTicks * 5))
                     const obsLabel =
                       obsMin >= 24 * 60
                         ? 'за 24ч'
@@ -956,7 +957,7 @@ function ServerInspectorContent({
                       return `${ch} ${word} (${obsLabel})`
                     }
                     if (/(only|24\/7|онли)/i.test(srv.name)) return '24/7 одна карта'
-                    if (hist.length < 12) return 'Наблюдаем...'
+                    if (mapTicks < 12) return 'Наблюдаем...'
                     return 'Без смены'
                   })()}
                 </strong>

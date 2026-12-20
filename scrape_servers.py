@@ -605,6 +605,15 @@ def classify_bots(
     non_hltv = [p for p in players if not is_hltv_player(p)]
     m = len(non_hltv)
 
+    bot_prefixed = [
+        p for p in non_hltv if str(p.get("name", "")).lstrip().upper().startswith("[BOT]")
+    ]
+    bot_prefix_count = len(bot_prefixed)
+    if bot_prefix_count >= 5 or (m > 0 and bot_prefix_count * 2 >= m and bot_prefix_count >= 2):
+        return "fake", f"Игроков с префиксом [BOT]: {bot_prefix_count} из {m}"
+    if bot_prefix_count >= 1:
+        return "possible", f"Игроков с префиксом [BOT]: {bot_prefix_count}"
+
     if m >= 6:
         scores = [int(p.get("score", 0) or 0) for p in non_hltv]
         durations = [max(0.0, float(p.get("duration", 0.0) or 0.0)) for p in non_hltv]

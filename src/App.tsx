@@ -108,9 +108,26 @@ const HIDE_BOTS_TABS: readonly GlassTabOption<HideBotsMode>[] = [
   { value: 'fake_and_possible', label: 'Без ботов' },
 ]
 
+function countBotPrefixedPlayers(srv: ServerItem): number {
+  if (!srv.players_list || srv.players_list.length === 0) return 0
+  let count = 0
+  for (const p of srv.players_list) {
+    if (p.name && p.name.trimStart().toUpperCase().startsWith('[BOT]')) {
+      count += 1
+    }
+  }
+  return count
+}
+
 function getBotStatus(srv: ServerItem): BotStatus | null {
+  if (srv.fake_bots || srv.bot_status === 'fake') return 'fake'
+  const botPrefixCount = countBotPrefixedPlayers(srv)
+  const listLen = srv.players_list?.length ?? 0
+  if (botPrefixCount >= 5 || (listLen > 0 && botPrefixCount * 2 >= listLen && botPrefixCount >= 2)) {
+    return 'fake'
+  }
+  if (botPrefixCount >= 1) return 'possible'
   if (srv.bot_status) return srv.bot_status
-  if (srv.fake_bots) return 'fake'
   return null
 }
 
@@ -297,6 +314,7 @@ const CommandRow = memo(function CommandRow({
 }: CommandRowProps) {
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
+  const botPrefixCount = countBotPrefixedPlayers(srv)
   const botClass = botStatus ? `bot-${botStatus}` : ''
 
   return (
@@ -338,7 +356,10 @@ const CommandRow = memo(function CommandRow({
           </span>
           {botStatus && (
             <span
-              title={srv.bot_note || undefined}
+              title={
+                srv.bot_note ||
+                (botPrefixCount > 0 ? `Игроков с префиксом [BOT]: ${botPrefixCount}` : undefined)
+              }
               className={`bot-pill ${
                 botStatus === 'demo'
                   ? 'bot-pill-demo'
@@ -347,7 +368,15 @@ const CommandRow = memo(function CommandRow({
                     : 'bot-pill-fake'
               }`}
             >
-              {botStatus === 'demo' ? 'HLTV' : botStatus === 'possible' ? 'Боты?' : 'Фейк'}
+              {botStatus === 'demo'
+                ? 'HLTV'
+                : botStatus === 'possible'
+                  ? botPrefixCount > 0
+                    ? `Боты? · ${botPrefixCount}`
+                    : 'Боты?'
+                  : botPrefixCount > 0
+                    ? `Фейк · ${botPrefixCount}`
+                    : 'Фейк'}
             </span>
           )}
         </span>
@@ -495,16 +524,6 @@ function ServerInspectorContent({
                 <button
                   type="button"
                   onClick={() => {
-                    void handleCopy()
-                    setMenuOpen(false)
-                  }}
-                  className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
-                >
-                  <span>📋 Копировать connect</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
                     onToggleFav(srv.ip)
                     setMenuOpen(false)
                   }}
@@ -597,17 +616,28 @@ function ServerInspectorContent({
       </div>
 
       {/* Bot notice only when flagged */}
-      {getBotStatus(srv) && getBotStatus(srv) !== 'demo' && (
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-neutral-300">
-          <span
-            className="bot-dot"
-            style={{ backgroundColor: getBotStatus(srv) === 'possible' ? '#d29922' : '#f85149' }}
-          />
-          <span className="truncate">
-            {getBotStatus(srv) === 'possible' ? 'Возможны играющие боты' : 'Фейк-онлайн / накрутка'}
-          </span>
-        </div>
-      )}
+      {(() => {
+        const detailsBotStatus = getBotStatus(srv)
+        const detailsBotPrefixCount = countBotPrefixedPlayers(srv)
+        if (!detailsBotStatus || detailsBotStatus === 'demo') return null
+        return (
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-neutral-300">
+            <span
+              className="bot-dot"
+              style={{ backgroundColor: detailsBotStatus === 'possible' ? '#d29922' : '#f85149' }}
+            />
+            <span className="truncate">
+              {detailsBotStatus === 'possible'
+                ? detailsBotPrefixCount > 0
+                  ? `Возможны играющие боты (${detailsBotPrefixCount} с [BOT])`
+                  : 'Возможны играющие боты'
+                : detailsBotPrefixCount > 0
+                  ? `Фейк-онлайн / накрутка (${detailsBotPrefixCount} с [BOT])`
+                  : 'Фейк-онлайн / накрутка'}
+            </span>
+          </div>
+        )
+      })()}
 
       {/* Clean Numbered Players List */}
       <div className="rounded-2xl border border-white/8 bg-black/25 p-2.5">
@@ -635,21 +665,31 @@ function ServerInspectorContent({
         )}
       </div>
 
-      {/* Bottom: Sleek GlassSlideToConfirm */}
-      <GlassSlideToConfirm
-        key={srv.ip}
-        size="md"
-        hint
-        shimmer
-        pendingLabel="Запуск..."
-        successLabel="Готово!"
-        resetAfter={1800}
-        fillClassName="bg-white/25 text-white"
-        onConfirm={handleActionConnect}
-        className="w-full"
-      >
-        Свайпни для входа
-      </GlassSlideToConfirm>
+      {/* Bottom: Sleek GlassSlideToConfirm + Copy connect */}
+      <div className="flex flex-col gap-2">
+        <GlassSlideToConfirm
+          key={srv.ip}
+          size="md"
+          hint
+          shimmer
+          pendingLabel="Запуск..."
+          successLabel="Готово!"
+          resetAfter={1800}
+          fillClassName="bg-white/25 text-white"
+          onConfirm={handleActionConnect}
+          className="w-full"
+        >
+          Свайпни для входа
+        </GlassSlideToConfirm>
+        <GlassButton
+          size="md"
+          material="clear"
+          className="w-full justify-center border border-white/20 bg-white/[0.06] font-mono text-xs font-semibold text-neutral-100 hover:border-white/40 hover:bg-white/[0.12]"
+          onClick={() => void handleCopy()}
+        >
+          📋 Скопировать connect {srv.ip}
+        </GlassButton>
+      </div>
     </div>
   )
 }
@@ -1171,6 +1211,57 @@ export default function App() {
             isStartScreen ? 'my-auto pb-12' : ''
           }`}
         >
+          {/* Clickable Liquid Glass Logo -> Home */}
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setSelectedMode(null)
+              setCountryTab('ALL')
+              setSelectedIp('')
+              setMobileInspectorOpen(false)
+              setHasInteracted(false)
+              setActivePage('servers')
+              if (window.location.hash) {
+                window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+              }
+            }}
+            className={`group flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.05] text-white backdrop-blur-md transition-all duration-300 hover:border-white/35 hover:bg-white/[0.1] active:scale-[0.98] ${
+              isStartScreen
+                ? 'mb-1 px-4 py-2 shadow-[0_0_28px_rgba(255,255,255,0.08)]'
+                : 'px-3 py-1 shadow-[0_0_16px_rgba(255,255,255,0.05)]'
+            }`}
+            title="На главную"
+          >
+            <span
+              className={`flex shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition-transform duration-300 group-hover:scale-105 ${
+                isStartScreen ? 'h-7 w-7' : 'h-5 w-5'
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={isStartScreen ? 'h-4 w-4' : 'h-3 w-3'}
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="7" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <span
+              className={`font-extrabold tracking-[0.16em] text-white/95 transition-all duration-300 ${
+                isStartScreen ? 'text-sm sm:text-base' : 'text-xs'
+              }`}
+            >
+              CS 1.6 <span className="font-semibold text-neutral-300">MONITORING</span>
+            </span>
+          </button>
+
           {/* Centered Search Pill + Random Server Button */}
           <div className="flex w-full max-w-[740px] flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center">
             <div

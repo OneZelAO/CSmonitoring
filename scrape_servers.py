@@ -714,6 +714,13 @@ def classify_bots(
     return None, None
 
 
+def detect_has_hltv(info_bots: int, players: List[Dict[str, Any]]) -> bool:
+    """Return True whenever an HLTV/demo spectator bot is present, regardless of other flags."""
+    if any(is_hltv_player(p) for p in players):
+        return True
+    return 1 <= info_bots <= 2
+
+
 _IP_LOCKS_GUARD = threading.Lock()
 _IP_LOCKS: Dict[str, threading.Lock] = {}
 
@@ -809,6 +816,8 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                     return
 
         if players_ok or srv["players"] == 0:
+            if detect_has_hltv(info_bots, plist):
+                srv["has_hltv"] = True
             bot_status, bot_note = classify_bots(
                 srv["players"], info_bots, srv["max_players"], plist, actual_players_count
             )
@@ -1170,9 +1179,13 @@ def main() -> int:
             srv["fake_bots"] = True
             srv["bot_note"] = f"Аномально частая смена карт ({sum(srv['map_switch_hist'])} раз за час)"
 
-        # Frozen high online detector (24h rolling history)
+        # Frozen high online & 12h diurnal breathing check (24h rolling history)
         if srv.get("bot_status") != "fake":
-            if len(hist) >= 72 and min(hist[-72:]) >= 25 and (max(hist[-72:]) - min(hist[-72:])) <= 2:
+            if len(hist) >= 144 and min(hist[-144:]) >= 24 and (max(hist[-144:]) - min(hist[-144:])) <= 3:
+                srv["bot_status"] = "fake"
+                srv["fake_bots"] = True
+                srv["bot_note"] = f"Онлайн не падает даже ночью ({srv['players']}/{srv['max_players']} более 12 ч)"
+            elif len(hist) >= 72 and min(hist[-72:]) >= 25 and (max(hist[-72:]) - min(hist[-72:])) <= 2:
                 srv["bot_status"] = "fake"
                 srv["fake_bots"] = True
                 srv["bot_note"] = f"Замороженный онлайн {srv['players']}/{srv['max_players']} более 6 ч"
@@ -1186,6 +1199,39 @@ def main() -> int:
                 srv["bot_note"] = f"Статичный высокий онлайн {srv['players']}/{srv['max_players']}"
 
         srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
+
+    # Cross-server player-list clone check (same 8+ player nicks on different IPs)
+    nick_to_ips: Dict[str, List[Dict[str, Any]]] = {}
+    generic_nicks = {"player", "unnamed", "connecting...", "hltv", "counter-strike"}
+    for srv in servers:
+        pl = srv.get("players_list") or []
+        if len(pl) < 8:
+            continue
+        for p in pl:
+            pn = str(p.get("name", "")).strip().lower()
+            if len(pn) >= 4 and pn not in generic_nicks:
+                nick_to_ips.setdefault(pn, []).append(srv)
+    pair_counts: Dict[Tuple[str, str], int] = {}
+    for srv_list in nick_to_ips.values():
+        if 2 <= len(srv_list) <= 8:
+            for i in range(len(srv_list)):
+                for j in range(i + 1, len(srv_list)):
+                    a, b = srv_list[i]["ip"], srv_list[j]["ip"]
+                    if a.split(":")[0] != b.split(":")[0]:
+                        key = (a, b) if a < b else (b, a)
+                        pair_counts[key] = pair_counts.get(key, 0) + 1
+    cloned_ips: Set[str] = set()
+    for (a, b), cnt in pair_counts.items():
+        if cnt >= 8:
+            cloned_ips.add(a)
+            cloned_ips.add(b)
+    if cloned_ips:
+        for srv in servers:
+            if srv["ip"] in cloned_ips and srv.get("bot_status") != "fake":
+                srv["bot_status"] = "fake"
+                srv["fake_bots"] = True
+                srv["bot_note"] = "Одинаковый состав игроков на разных IP"
+                srv["trust_score"] = min(int(srv.get("trust_score", 25)), 25)
 
     # Sort by players desc, then rank asc
     servers.sort(key=lambda s: (-s["players"], s["rank"]))

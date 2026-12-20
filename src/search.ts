@@ -19,6 +19,7 @@ export interface ServerItem {
   source?: string
   players_list?: ServerPlayer[]
   fake_bots?: boolean
+  has_hltv?: boolean
   bot_status?: BotStatus
   bot_note?: string
   history?: number[]

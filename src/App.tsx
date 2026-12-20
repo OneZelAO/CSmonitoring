@@ -203,44 +203,85 @@ function getTrustScore(srv: ServerItem): number {
   return bStatus === 'fake' ? Math.min(total, 35) : Math.max(0, Math.min(100, total))
 }
 
+function hasHltvBadge(srv: ServerItem): boolean {
+  if (srv.has_hltv || srv.bot_status === 'demo') return true
+  return Boolean(
+    srv.players_list?.some(
+      (p) => p.score === 0 && /(hltv|gotv|demo|proxy|record|spectator|\btv\b)/i.test(p.name || ''),
+    ),
+  )
+}
+
 function getBotReasonBadge(
   srv: ServerItem,
   botStatus: BotStatus | null,
   botCount: number,
 ): { short: string; detail: string } {
   if (!botStatus) return { short: '', detail: '' }
-  if (botStatus === 'demo') return { short: 'HLTV', detail: srv.bot_note || 'Демо-бот (HLTV) в наблюдателях' }
+  if (botStatus === 'demo') return { short: 'HLTV', detail: 'Есть наблюдатель HLTV (запись демо)' }
 
   const note = srv.bot_note || ''
   const lower = note.toLowerCase()
 
-  if (lower.includes('замороженный онлайн')) return { short: 'Заморожен 6ч+', detail: note }
-  if (lower.includes('статичный высокий онлайн')) return { short: 'Статичный онлайн', detail: note }
-  if (lower.includes('скрыт список')) return { short: 'Скрыт список', detail: note }
-  if (lower.includes('смена карт')) return { short: 'Прыгают карты', detail: note }
-  if (lower.includes('скачущее название')) return { short: 'Скачет имя', detail: note }
-  if (lower.includes('нестабильный ответ')) return { short: 'Нестабильный A2S', detail: note }
-  if (lower.includes('аномальная статистика')) return { short: '300+ фрагов', detail: note }
-  if (lower.includes('спуфинг')) return { short: 'Спуфинг A2S', detail: note }
-  if (lower.includes('дублирующиеся')) return { short: 'Дубли ников', detail: note }
-  if (lower.includes('нулевое время')) return { short: '0 сек онлайн', detail: note }
-  if (lower.includes('массовый вход')) return { short: 'Массовый вход', detail: note }
-  if (lower.includes('залипший онлайн')) return { short: 'Залипшие игроки', detail: note }
-  if (lower.includes('заполнен ботами') || lower.includes('играющих ботов')) return { short: 'Боты A2S', detail: note }
+  if (lower.includes('даже ночью')) {
+    return { short: 'Нет спада ночью', detail: 'Онлайн не падает даже ночью (похоже на накрутку)' }
+  }
+  if (lower.includes('замороженный онлайн')) {
+    return { short: 'Накрутка 24/7', detail: 'Онлайн держится на одной цифре 6+ часов (накрутка)' }
+  }
+  if (lower.includes('статичный высокий онлайн')) {
+    return { short: 'Не падает онлайн', detail: 'Высокий онлайн держится без спада более 1 часа' }
+  }
+  if (lower.includes('одинаковый состав')) {
+    return { short: 'Клон игроков', detail: 'Такой же состав игроков сидит на другом IP' }
+  }
+  if (lower.includes('скрыт список')) {
+    return { short: 'Список скрыт', detail: 'Сервер скрывает список игроков при высоком онлайне' }
+  }
+  if (lower.includes('смена карт')) {
+    return { short: 'Прыгают карты', detail: 'Карта меняется каждые 5–10 минут (признак зеркала)' }
+  }
+  if (lower.includes('скачущее название') || lower.includes('нестабильный ответ')) {
+    return { short: 'Подмена ответа', detail: 'Название или онлайн скачут при проверке' }
+  }
+  if (lower.includes('аномальная статистика')) {
+    return { short: '300+ фрагов', detail: 'Нереальные фраги (300+ менее чем за полчаса)' }
+  }
+  if (lower.includes('спуфинг')) {
+    return { short: 'Фейк-слоты', detail: 'Обман количества слотов или игроков' }
+  }
+  if (lower.includes('дублирующиеся')) {
+    return { short: 'Одинаковые ники', detail: 'Несколько игроков с одинаковыми никами' }
+  }
+  if (lower.includes('нулевое время')) {
+    return { short: '0 сек в игре', detail: 'У всех игроков нулевое время в игре' }
+  }
+  if (lower.includes('массовый вход')) {
+    return { short: 'Зашли толпой', detail: 'Все игроки зашли одновременно с 0 фрагов' }
+  }
+  if (lower.includes('залипший онлайн')) {
+    return { short: 'Застряли боты', detail: 'Одни и те же игроки сидят без изменений > 1 ч' }
+  }
+  if (lower.includes('заполнен ботами') || lower.includes('играющих ботов')) {
+    return { short: 'Боты на сервере', detail: note || 'Сервер заполнен ботами' }
+  }
   if (lower.includes('[bot]') || countBotPrefixedPlayers(srv) > 0) {
     const cnt = Math.max(countBotPrefixedPlayers(srv), botCount)
-    return { short: cnt > 0 ? `[BOT] · ${cnt}` : '[BOT]', detail: note || `Игроков с префиксом [BOT]: ${cnt}` }
+    return {
+      short: cnt > 0 ? `Боты [BOT] · ${cnt}` : 'Боты [BOT]',
+      detail: `В списке есть игроки с тегом [BOT] (${cnt}) — вероятно, боты`,
+    }
   }
   if (lower.includes('генератор') || countGeneratedBotNicks(srv) > 0) {
     const cnt = Math.max(countGeneratedBotNicks(srv), botCount)
     return {
-      short: cnt > 0 ? `Генератор · ${cnt}` : 'Генератор ников',
-      detail: note || `Подозрительные ники генератора: ${cnt}`,
+      short: cnt > 0 ? `Боты (ники) · ${cnt}` : 'Боты (ники)',
+      detail: `Ники похожи на ботов (${cnt}) — возможно, играют боты`,
     }
   }
   return {
-    short: botStatus === 'possible' ? 'Подозрительно' : 'Фейк',
-    detail: note || (botStatus === 'possible' ? 'Подозрительная активность / возможны боты' : 'Фейк-онлайн / накрутка'),
+    short: botStatus === 'possible' ? 'Возможны боты' : 'Фейк-онлайн',
+    detail: note || (botStatus === 'possible' ? 'Подозрительная активность — возможны боты' : 'Фейк-онлайн / накрутка'),
   }
 }
 
@@ -448,6 +489,7 @@ const CommandRow = memo(function CommandRow({
 }: CommandRowProps) {
   const isOnline = (srv.max_players || 0) > 0
   const botStatus = getBotStatus(srv)
+  const hasHltv = hasHltvBadge(srv)
   const botBadgeCount = Math.max(countBotPrefixedPlayers(srv), countGeneratedBotNicks(srv))
   const botReason = getBotReasonBadge(srv, botStatus, botBadgeCount)
   const trustScore = getTrustScore(srv)
@@ -490,34 +532,38 @@ const CommandRow = memo(function CommandRow({
           <span className="truncate text-[13px] font-semibold text-neutral-100" title={srv.name}>
             {srv.name}
           </span>
-          {botStatus && (
+          {hasHltv && (
+            <span
+              title="Есть наблюдатель HLTV (запись демо)"
+              className="bot-pill bot-pill-demo"
+            >
+              HLTV
+            </span>
+          )}
+          {botStatus && botStatus !== 'demo' && (
             <span
               title={botReason.detail}
               className={`bot-pill ${
-                botStatus === 'demo'
-                  ? 'bot-pill-demo'
-                  : botStatus === 'possible'
-                    ? 'bot-pill-possible'
-                    : 'bot-pill-fake'
+                botStatus === 'possible' ? 'bot-pill-possible' : 'bot-pill-fake'
               }`}
             >
               {botReason.short}
             </span>
           )}
-          {!botStatus && trustScore >= 80 && (
+          {(!botStatus || botStatus === 'demo') && trustScore >= 80 && (
             <span
-              title={`Индекс доверия: ${trustScore}% (Проверено)`}
+              title={`Надёжность сервера: ${trustScore}% (реальные игроки, меняется онлайн и карты)`}
               className="hidden shrink-0 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-[1px] font-mono text-[9px] font-semibold text-emerald-300 sm:inline-flex"
             >
-              ✓ {trustScore}%
+              Живой {trustScore}%
             </span>
           )}
-          {!botStatus && trustScore < 50 && (
+          {(!botStatus || botStatus === 'demo') && trustScore < 50 && (
             <span
-              title={`Индекс доверия: ${trustScore}% (Подозрительно)`}
+              title={`Надёжность сервера: ${trustScore}% (мало данных или подозрительный онлайн)`}
               className="hidden shrink-0 rounded-full border border-amber-400/25 bg-amber-400/10 px-1.5 py-[1px] font-mono text-[9px] font-semibold text-amber-300 sm:inline-flex"
             >
-              ? {trustScore}%
+              Риск {trustScore}%
             </span>
           )}
         </span>
@@ -842,21 +888,28 @@ function ServerInspectorContent({
         const botPct = plistLen > 0 ? Math.round((botPlCount / plistLen) * 100) : 0
         const trustScore = getTrustScore(srv)
         const trustLabel =
-          trustScore >= 80 ? 'Проверено' : trustScore >= 50 ? 'Средний' : 'Подозрительно'
+          trustScore >= 80 ? 'Живой сервер' : trustScore >= 50 ? 'Обычный' : 'Есть риск'
         const trustClass =
           trustScore >= 80
             ? 'border-emerald-400/35 bg-emerald-400/15 text-emerald-300'
             : trustScore >= 50
               ? 'border-white/20 bg-white/[0.08] text-neutral-200'
               : 'border-red-400/35 bg-red-400/15 text-red-300'
+        const bSt = getBotStatus(srv)
+        const hist = srv.history ?? []
+        const recentSpread = hist.length >= 6 ? Math.max(...hist.slice(-24)) - Math.min(...hist.slice(-24)) : null
+        const multiSrc = Boolean(srv.source?.includes(','))
 
         return (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-neutral-200">🔍 Авто-инспектор IP</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-neutral-200">🔍 Проверка сервера</span>
+                {hasHltvBadge(srv) && (
+                  <span className="bot-pill bot-pill-demo">HLTV</span>
+                )}
                 <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${trustClass}`}>
-                  Доверие: {trustScore}% • {trustLabel}
+                  Надёжность: {trustScore}% ({trustLabel})
                 </span>
               </div>
               <button
@@ -873,14 +926,33 @@ function ServerInspectorContent({
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-[10px] text-neutral-400">
               <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв.
+                Ники:{' '}
+                <strong className="text-neutral-200">
+                  {bSt === 'fake' ? 'Похожи на накрутку' : bSt === 'possible' ? `Есть боты (${botPct}%)` : 'Обычные игроки'}
+                </strong>
               </div>
               <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                Клоны имени: <strong className="font-mono text-neutral-200">{sameName.length}</strong> • Смен карт: <strong className="font-mono text-neutral-200">{srv.map_changes_24h ?? 0}</strong>
+                День/ночь:{' '}
+                <strong className="text-neutral-200">
+                  {recentSpread === null ? 'Сбор графика' : recentSpread >= 2 ? 'Онлайн меняется' : 'Стоит на месте'}
+                </strong>
+              </div>
+              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
+                Смена карт:{' '}
+                <strong className="text-neutral-200">
+                  {(srv.map_changes_24h ?? 0) > 0
+                    ? `${srv.map_changes_24h} раз за 24ч`
+                    : /(only|24\/7|онли)/i.test(srv.name)
+                      ? '24/7 одна карта'
+                      : 'Без смены'}
+                </strong>
+              </div>
+              <div className="rounded-xl border border-white/8 bg-black/25 px-2 py-1">
+                Мониторинги:{' '}
+                <strong className="text-neutral-200">{multiSrc ? 'В нескольких базах' : 'В 1 базе'}</strong>
               </div>
               <div className="col-span-2 rounded-xl border border-white/8 bg-black/25 px-2 py-1">
-                По никам: <strong className="font-mono text-neutral-200">{botPlCount}/{plistLen}</strong> ({botPct}%){' '}
-                {srv.bot_note ? `• ${srv.bot_note}` : ''}
+                На этом IP: <strong className="font-mono text-neutral-200">{sameHost.length + 1}</strong> серв. • Клоны названия: <strong className="font-mono text-neutral-200">{sameName.length}</strong>
               </div>
             </div>
             {(sameHost.length > 0 || sameName.length > 0) && (

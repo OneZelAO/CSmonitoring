@@ -420,36 +420,123 @@ function parseGmDescription(raw: unknown): string {
     .slice(0, 800)
 }
 
+const gmContactCache = new Map<number, string[]>()
+
+const CLIENT_LINK_RE =
+  /(?:https?:\/\/)?(?:vk\.com\/[a-zA-Z0-9_.\-/]+|t\.me\/[a-zA-Z0-9_.\-/]+|discord\.(?:gg|com\/invite)\/[a-zA-Z0-9_\-]+|[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.(?:ru|su|net|com|org|ua|kz|uz|by|pro|site|online|fun|gg|me|info|club|top|xyz|pw|tv)(?:\/[^\s<>"')\]]*)?)/gi
+
+function extractClientLinks(...texts: (string | undefined)[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const raw of texts) {
+    if (!raw) continue
+    CLIENT_LINK_RE.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = CLIENT_LINK_RE.exec(raw)) !== null) {
+      const token = m[0].trim().replace(/[.,;:!?)\]}"']+$/, '')
+      if (!token || /^\d+\.\d+/.test(token)) continue
+      const url = /^https?:\/\//i.test(token) ? token : `https://${token}`
+      const rest = url.split('://')[1] || ''
+      const host = rest.split('/')[0].toLowerCase()
+      if (['tsarvar.com', 'varq.net', 'qucs.net', 'servera-cs16.ru', 'gamemonitoring.net'].some((b) => host.includes(b))) {
+        continue
+      }
+      if ((host === 'vk.com' || host === 't.me' || host === 'discord.gg') && !rest.includes('/')) continue
+      const key = url.toLowerCase().replace(/\/+$/, '')
+      if (!seen.has(key)) {
+        seen.add(key)
+        out.push(url)
+      }
+      if (out.length >= 4) return out
+    }
+  }
+  return out
+}
+
+function formatLinkLabel(url: string): string {
+  const clean = url.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+  if (clean.toLowerCase().startsWith('vk.com/')) return `VK · ${clean.slice(7)}`
+  if (clean.toLowerCase().startsWith('t.me/')) return `TG · @${clean.slice(5)}`
+  if (clean.toLowerCase().startsWith('discord.')) return 'Discord'
+  return clean.length > 28 ? `${clean.slice(0, 26)}…` : clean
+}
+
+function extractServerPerks(srv: ServerItem, desc: string): string[] {
+  const perks: string[] = []
+  const seen = new Set<string>()
+  const add = (label: string) => {
+    const k = label.toLowerCase()
+    if (!seen.has(k)) {
+      seen.add(k)
+      perks.push(label)
+    }
+  }
+  const haystack = `${srv.name} ${desc}`
+  const rules: [RegExp, string][] = [
+    [/(free\s*vip|бесплатн\w*\s*vip|vip\s*free)/i, 'Free VIP'],
+    [/(девушк\w*\s*vip|vip\s*девушк\w*|girls?\s*vip)/i, 'Девушкам VIP'],
+    [/(fast\s*dl|быстрая\s*загрузка)/i, 'FastDL'],
+    [/1000\s*fps/i, '1000 FPS'],
+    [/128\s*tick/i, '128 Tick'],
+    [/(anti-?cheat|античит|wargods|easycheat)/i, 'Anti-Cheat'],
+    [/(пушки\s*\+?\s*лазер|sentry|lasermine)/i, 'Пушки + Лазеры'],
+    [/(steam\s*\/\s*non-?steam|non-?steam|47\/48|reunion)/i, 'Steam / NonSteam'],
+    [/\bonly\s*steam\b|\bsteam\s*only\b/i, 'Only Steam'],
+    [/(respawn|респавн)/i, 'Respawn'],
+    [/(no\s*lag|low\s*ping|низкий\s*пинг)/i, 'Low Ping'],
+    [/\b24\/7\b/i, '24/7'],
+    [/\b18\+\b/i, '18+'],
+  ]
+  for (const [re, label] of rules) {
+    if (re.test(haystack)) add(label)
+  }
+  for (const tag of srv.auto_tags || []) {
+    if (tag && tag !== 'General' && perks.length < 7) add(tag)
+  }
+  return perks.slice(0, 7)
+}
+
 function ServerDescriptionCard({ srv }: { srv: ServerItem }) {
   const [liveDesc, setLiveDesc] = useState<string>('')
+  const [liveLinks, setLiveLinks] = useState<string[]>([])
 
   useEffect(() => {
     if (srv.description && srv.description.trim()) {
       setLiveDesc('')
+      setLiveLinks([])
       return
     }
     const gid = srv.gm_id
     if (!gid) {
       setLiveDesc('')
+      setLiveLinks([])
       return
     }
     const cached = gmDescCache.get(gid)
     if (cached !== undefined) {
       setLiveDesc(cached)
+      setLiveLinks(gmContactCache.get(gid) || [])
       return
     }
     let cancelled = false
     setLiveDesc('')
+    setLiveLinks([])
     fetch(`https://api.gamemonitoring.net/servers/${gid}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((json: { response?: { description?: unknown } } | null) => {
+      .then((json: { response?: { description?: unknown; sv_contact?: string } } | null) => {
         if (cancelled) return
         const parsed = parseGmDescription(json?.response?.description)
+        const cLinks = extractClientLinks(json?.response?.sv_contact, parsed)
         gmDescCache.set(gid, parsed)
+        gmContactCache.set(gid, cLinks)
         setLiveDesc(parsed)
+        setLiveLinks(cLinks)
       })
       .catch(() => {
-        if (!cancelled) gmDescCache.set(gid, '')
+        if (!cancelled) {
+          gmDescCache.set(gid, '')
+          gmContactCache.set(gid, [])
+        }
       })
     return () => {
       cancelled = true
@@ -457,15 +544,60 @@ function ServerDescriptionCard({ srv }: { srv: ServerItem }) {
   }, [srv.ip, srv.gm_id, srv.description])
 
   const finalDesc = (srv.description && srv.description.trim()) || liveDesc
-  if (!finalDesc) return null
+  const mergedLinks = (() => {
+    const out: string[] = []
+    const seen = new Set<string>()
+    for (const u of [...(srv.links || []), ...liveLinks, ...extractClientLinks(srv.name, finalDesc)]) {
+      const k = u.toLowerCase().replace(/\/+$/, '')
+      if (!seen.has(k)) {
+        seen.add(k)
+        out.push(u)
+      }
+      if (out.length >= 4) break
+    }
+    return out
+  })()
+  const perks = extractServerPerks(srv, finalDesc)
+
+  if (!finalDesc && mergedLinks.length === 0 && perks.length === 0) return null
   return (
     <GlassCard material="clear" className="rounded-3xl p-4">
       <div className="mb-2 flex items-center gap-2 text-xs font-bold text-neutral-100">
         <span>📝 Описание и плюшки сервера</span>
       </div>
-      <div className="max-h-56 overflow-y-auto whitespace-pre-line break-words pr-1 text-[11.5px] leading-relaxed text-neutral-300">
-        {renderDescriptionWithLinks(finalDesc)}
-      </div>
+      {perks.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {perks.map((perk) => (
+            <span
+              key={perk}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] font-medium text-neutral-200"
+            >
+              {perk}
+            </span>
+          ))}
+        </div>
+      )}
+      {mergedLinks.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {mergedLinks.map((url) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 text-[10.5px] font-medium text-sky-300 transition hover:border-sky-400/50 hover:bg-sky-400/20 hover:text-sky-200"
+            >
+              <span>🔗</span>
+              <span>{formatLinkLabel(url)}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {finalDesc && (
+        <div className="max-h-56 overflow-y-auto whitespace-pre-line break-words pr-1 text-[11.5px] leading-relaxed text-neutral-300">
+          {renderDescriptionWithLinks(finalDesc)}
+        </div>
+      )}
     </GlassCard>
   )
 }

@@ -31,6 +31,7 @@ export interface ServerItem {
   prev_map?: string
   gm_id?: number
   description?: string
+  links?: string[]
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

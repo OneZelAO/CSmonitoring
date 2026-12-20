@@ -592,7 +592,7 @@ def scrape_servera_cs16(session: requests.Session, max_pages: int = 4) -> List[D
                     if m_pl:
                         players, max_players = int(m_pl.group(1)), int(m_pl.group(2))
 
-                results.append(build_server_record(
+                rec = build_server_record(
                     ip_port=m_ip.group(1),
                     name=name,
                     map_name=map_name or "unknown",
@@ -601,7 +601,11 @@ def scrape_servera_cs16(session: requests.Session, max_pages: int = 4) -> List[D
                     country=country,
                     rank=(page - 1) * 100 + idx,
                     source="servera-cs16",
-                ))
+                )
+                href = str(name_el.get("href") or "").strip() if name_el else ""
+                if href:
+                    rec["_servera_url"] = href
+                results.append(rec)
         except Exception as exc:
             print(f"[Servera-CS16] Error p{page}: {exc}", file=sys.stderr)
             break
@@ -836,17 +840,18 @@ def parse_timeleft_seconds(raw: Any) -> Optional[int]:
 
 def inspect_a2s_rules(
     addr: Tuple[str, int], timeout: float = 0.7
-) -> Tuple[Optional[int], Optional[str], Optional[str]]:
-    """Query A2S_RULES once to compute map elapsed seconds and detect bot/redirect plugin CVARs."""
+) -> Tuple[Optional[int], Optional[str], Optional[str], Optional[str]]:
+    """Query A2S_RULES once to compute map elapsed seconds, bot/redirect CVARs, and sv_contact."""
     if not HAS_A2S:
-        return None, None, None
+        return None, None, None, None
     try:
         rules = a2s.rules(addr, timeout=timeout)
     except Exception:
-        return None, None, None
+        return None, None, None, None
     if not isinstance(rules, dict):
-        return None, None, None
+        return None, None, None, None
     lower_rules = {str(k).lower(): v for k, v in rules.items()}
+    sv_contact = str(lower_rules.get("sv_contact") or "").strip() or None
 
     # Map elapsed calculation
     elapsed_sec: Optional[int] = None
@@ -868,7 +873,7 @@ def inspect_a2s_rules(
     for rk in ("redirect_server", "amx_redirect_ip", "sv_redirect", "xredirect_server"):
         rv = str(lower_rules.get(rk) or "").strip()
         if rv and rv not in ("0", "none", "off", "false"):
-            return elapsed_sec, "fake", f"Редирект-плагин в A2S_RULES ({rk})"
+            return elapsed_sec, "fake", f"Редирект-плагин в A2S_RULES ({rk})", sv_contact
 
     for bk in (
         "yapb_quota", "pb_minbots", "pb_maxbots", "bot_quota",
@@ -890,7 +895,7 @@ def inspect_a2s_rules(
             plugin_status = "possible"
             plugin_note = f"Бот-плагин в A2S_RULES ({bk}={bval})"
 
-    return elapsed_sec, plugin_status, plugin_note
+    return elapsed_sec, plugin_status, plugin_note, sv_contact
 
 
 def fetch_players_safe(addr: Tuple[str, int], timeout: float = 1.0, retries: int = 0) -> Optional[List[Any]]:
@@ -950,7 +955,7 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                 or (old_m not in ("", "unknown") and cur_m not in ("", "unknown") and old_m != cur_m)
             )
             if need_rules:
-                elapsed_sec, r_status, r_note = inspect_a2s_rules(addr, timeout=0.7)
+                elapsed_sec, r_status, r_note, sv_contact = inspect_a2s_rules(addr, timeout=0.7)
                 if elapsed_sec is not None and elapsed_sec >= 0:
                     srv["_rules_map_changed_at"] = (
                         datetime.now(timezone.utc) - timedelta(seconds=elapsed_sec)
@@ -958,6 +963,8 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                 if r_status:
                     srv["_rules_bot_status"] = r_status
                     srv["_rules_bot_note"] = r_note
+                if sv_contact:
+                    srv["_sv_contact"] = sv_contact
 
         info_bots = int(getattr(info, "bot_count", 0) or 0)
         plist: List[Dict[str, Any]] = []
@@ -1203,28 +1210,90 @@ def parse_gm_description(raw: Any) -> str:
     return s[:800]
 
 
+LINK_RE = re.compile(
+    r"(?:https?://)?(?:vk\.com/[a-zA-Z0-9_.\-/]+|t\.me/[a-zA-Z0-9_.\-/]+|discord\.(?:gg|com/invite)/[a-zA-Z0-9_\-]+|"
+    r"[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.(?:ru|su|net|com|org|ua|kz|uz|by|pro|site|online|fun|gg|me|info|club|top|xyz|pw|tv)(?:/[^\s<>\"'\)\]]*)?)",
+    re.IGNORECASE,
+)
+_LINK_BLACKLIST = {"tsarvar.com", "varq.net", "qucs.net", "servera-cs16.ru", "gamemonitoring.net", "gamemonitoring.ru", "valvesoftware.com"}
+
+
+def extract_server_links(*texts: Optional[str]) -> List[str]:
+    """Extract normalized unique website/VK/Telegram/Discord links from server name, sv_contact, or description."""
+    out: List[str] = []
+    seen: Set[str] = set()
+    for raw in texts:
+        if not raw:
+            continue
+        for m in LINK_RE.finditer(str(raw)):
+            token = m.group(0).strip().rstrip(".,;:!?)]}\"'")
+            if not token or re.match(r"^\d+\.\d+", token):
+                continue
+            url = token if re.match(r"^https?://", token, re.IGNORECASE) else f"https://{token}"
+            host_part = url.split("://", 1)[1].split("/", 1)[0].lower()
+            if any(bad in host_part for bad in _LINK_BLACKLIST):
+                continue
+            if host_part in ("vk.com", "t.me", "discord.gg") and "/" not in url.split("://", 1)[1]:
+                continue
+            norm = f"https://{host_part}" + ("/" + url.split("://", 1)[1].split("/", 1)[1] if "/" in url.split("://", 1)[1] else "")
+            key = norm.lower().rstrip("/")
+            if key not in seen:
+                seen.add(key)
+                out.append(norm)
+            if len(out) >= 4:
+                return out
+    return out
+
+
+def _merge_links(srv: Dict[str, Any], new_links: List[str]) -> None:
+    if not new_links:
+        return
+    existing: List[str] = list(srv.get("links") or [])
+    seen = {u.lower().rstrip("/") for u in existing}
+    for u in new_links:
+        k = u.lower().rstrip("/")
+        if k not in seen:
+            seen.add(k)
+            existing.append(u)
+        if len(existing) >= 4:
+            break
+    if existing:
+        srv["links"] = existing
+
+
 def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dict[str, Any]], batch_limit: int = 250) -> None:
-    """Carry over cached descriptions and fetch up to batch_limit new ones from GameMonitoring."""
-    to_fetch: List[Dict[str, Any]] = []
+    """Carry over cached descriptions/links and fetch new ones from GameMonitoring and HTML detail pages."""
+    gm_fetch: List[Dict[str, Any]] = []
+    html_fetch: List[Dict[str, Any]] = []
+
     for srv in servers:
+        sv_contact = srv.pop("_sv_contact", None)
         old_srv = prev_cache.get(srv["ip"])
         if old_srv:
+            if old_srv.get("links"):
+                _merge_links(srv, list(old_srv["links"]))
             if old_srv.get("description"):
                 srv["description"] = old_srv["description"]
                 srv["desc_checked"] = True
-                continue
-            if old_srv.get("desc_checked"):
+            elif old_srv.get("desc_checked"):
                 srv["desc_checked"] = True
-                continue
-        if srv.get("gm_id") and srv.get("bot_status") != "fake":
-            to_fetch.append(srv)
+            if old_srv.get("html_desc_checked"):
+                srv["html_desc_checked"] = True
 
-    if not to_fetch:
-        return
+        _merge_links(srv, extract_server_links(srv.get("name"), sv_contact, srv.get("description")))
 
-    batch = to_fetch[:batch_limit]
+        if srv.get("bot_status") == "fake":
+            srv.pop("_servera_url", None)
+            continue
 
-    def _fetch_one(srv: Dict[str, Any]) -> None:
+        if srv.get("gm_id") and not srv.get("desc_checked"):
+            gm_fetch.append(srv)
+        elif not srv.get("description") and not srv.get("html_desc_checked"):
+            html_fetch.append(srv)
+        else:
+            srv.pop("_servera_url", None)
+
+    def _fetch_gm_one(srv: Dict[str, Any]) -> None:
         gid = srv.get("gm_id")
         if not gid:
             return
@@ -1239,12 +1308,65 @@ def enrich_descriptions(servers: List[Dict[str, Any]], prev_cache: Dict[str, Dic
                 desc = parse_gm_description(resp.get("description"))
                 if desc:
                     srv["description"] = desc
+                _merge_links(srv, extract_server_links(resp.get("sv_contact"), desc))
                 srv["desc_checked"] = True
         except Exception:
             pass
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
-        list(pool.map(_fetch_one, batch))
+    if gm_fetch:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
+            list(pool.map(_fetch_gm_one, gm_fetch[:batch_limit]))
+
+    def _fetch_html_one(srv: Dict[str, Any]) -> None:
+        s_url = srv.pop("_servera_url", None)
+        try:
+            if s_url:
+                full_url = s_url if s_url.startswith("http") else f"https://servera-cs16.ru{s_url if s_url.startswith('/') else '/' + s_url}"
+                r = requests.get(full_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+                if r.status_code == 200 and not is_captcha_or_blocked(r.text):
+                    soup = BeautifulSoup(r.text, "html.parser")
+                    for el in soup.select("div.descr"):
+                        txt = el.get_text(" ", strip=True)
+                        if not txt or "Виджет для голосования" in txt:
+                            continue
+                        txt = re.sub(r"^Описание\s*:\s*", "", txt, flags=re.IGNORECASE).strip()
+                        if txt:
+                            srv["description"] = txt[:800]
+                            _merge_links(srv, extract_server_links(txt))
+                            break
+                    srv["html_desc_checked"] = True
+                    return
+
+            ts_url = f"https://tsarvar.com/ru/servers/counter-strike-1.6/{srv['ip']}"
+            r = requests.get(ts_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+            if r.status_code == 200 and not is_captcha_or_blocked(r.text):
+                soup = BeautifulSoup(r.text, "html.parser")
+                ext_links: List[str] = []
+                for a in soup.select(".srvPage-cont a[href]"):
+                    href = str(a.get("href") or "").strip()
+                    if href.startswith("http"):
+                        ext_links.extend(extract_server_links(href))
+                _merge_links(srv, ext_links)
+                for cont in soup.select(".srvPage-cont"):
+                    lbl = cont.select_one(".srvPage-contLabelText")
+                    if lbl and "Инфо от админа" in lbl.get_text():
+                        body = cont.select_one(".srvPage-contText, .srvPage-info, .srvPage-descr")
+                        if body:
+                            btxt = body.get_text(" ", strip=True)
+                            if btxt and "Ещё никто не получил доступ" not in btxt:
+                                srv["description"] = btxt[:800]
+                                _merge_links(srv, extract_server_links(btxt))
+                        break
+                srv["html_desc_checked"] = True
+        except Exception:
+            pass
+
+    if html_fetch:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+            list(pool.map(_fetch_html_one, html_fetch[:80]))
+
+    for srv in servers:
+        srv.pop("_servera_url", None)
 
 
 def compute_trust_score(srv: Dict[str, Any], sw_1h: List[int]) -> int:

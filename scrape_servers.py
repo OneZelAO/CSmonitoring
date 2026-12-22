@@ -1468,6 +1468,20 @@ def update_hourly_profile(
     elif obs_ticks >= 288:
         srv["stability_tier"] = "unstable"
 
+    seen_hours = [h for h in range(24) if (seen_mask & (1 << h))]
+    if seen_hours:
+        peak_h = max(seen_hours, key=lambda h: hourly_avg[h])
+        peak_val = hourly_avg[peak_h]
+        if peak_val >= 4.0:
+            srv["peak_hour_msk"] = peak_h
+        rise_thresh = max(6.0, peak_val * 0.45)
+        for h in range(6, 24):
+            if (seen_mask & (1 << h)) and hourly_avg[h] >= rise_thresh and not (bot_mask & (1 << h)):
+                prev_h = (h - 1) % 24
+                if not (seen_mask & (1 << prev_h)) or hourly_avg[prev_h] < rise_thresh:
+                    srv["online_rise_at"] = f"~{h:02d}:00 МСК"
+                    break
+
 
 _GENERIC_FRAG_NICKS = {"player", "unnamed", "connecting...", "hltv", "counter-strike", "server"}
 
@@ -1590,50 +1604,125 @@ def update_weekly_fraggers(
         ]
 
 
-def compute_trust_score(srv: Dict[str, Any], sw_1h: List[int]) -> int:
-    """Compute 0..100 Trust Score from bot status, 24h curve, map rotation, and multi-source presence."""
+def compute_avg_session_min(srv: Dict[str, Any]) -> Optional[int]:
+    """Compute median session duration in minutes for live non-bot players."""
+    pl = srv.get("players_list") or []
+    durs: List[int] = []
+    for p in pl:
+        pname = str(p.get("name") or "").strip()
+        plower = pname.lower()
+        if (
+            not pname
+            or plower in _GENERIC_FRAG_NICKS
+            or plower.startswith("[bot]")
+            or plower.startswith("bot_")
+            or is_generated_bot_nick(pname)
+        ):
+            continue
+        dur_sec = int(p.get("duration", 0) or 0)
+        if 0 < dur_sec <= 86400:
+            durs.append(dur_sec)
+    if not durs:
+        return None
+    durs.sort()
+    mid = durs[len(durs) // 2]
+    return max(1, int(round(mid / 60.0)))
+
+
+def compute_trust_score(
+    srv: Dict[str, Any],
+    sw_1h: List[int],
+    name_clone_ips: Optional[Set[str]] = None,
+) -> Tuple[int, Dict[str, int]]:
+    """Compute 0..100 fair Trust Score across 5 factors (no penalty for 1 monitoring)."""
     b_status = srv.get("bot_status")
     if b_status == "fake" or srv.get("fake_bots"):
-        nick_pts = 0
+        players_pts = 0
     elif b_status == "possible":
-        nick_pts = 15
+        players_pts = 12
     else:
-        nick_pts = 35
+        players_pts = 25
+
+    avg_sess = compute_avg_session_min(srv)
+    if avg_sess is not None:
+        srv["avg_session_min"] = avg_sess
+        if avg_sess >= 20:
+            retention_pts = 20
+        elif avg_sess >= 10:
+            retention_pts = 15
+        elif avg_sess >= 5:
+            retention_pts = 11
+        else:
+            retention_pts = 5
+    else:
+        retention_pts = 14 if int(srv.get("players", 0) or 0) == 0 else 12
 
     hist = srv.get("history") or []
-    if len(hist) >= 6:
+    h_avg = srv.get("hourly_avg")
+    seen_mask = int(srv.get("hourly_seen_mask", 0) or 0)
+    max_slots = int(srv.get("max_players", 32) or 32)
+    night_full_anom = False
+    if isinstance(h_avg, list) and len(h_avg) == 24:
+        for nh in (1, 2, 3, 4, 5):
+            if (seen_mask & (1 << nh)) and float(h_avg[nh]) >= max(20, int(round(max_slots * 0.72))):
+                night_full_anom = True
+                break
+
+    if night_full_anom and not (srv.get("night_bots_at") and srv.get("night_bots_cleared_at")):
+        rhythm_pts = 0
+    elif len(hist) >= 6:
         recent = hist[-24:]
         std_val = statistics.pstdev(recent) if len(recent) > 1 else 0.0
         spread = max(recent) - min(recent)
         if std_val >= 1.2:
-            curve_pts = 25
+            rhythm_pts = 20
         elif spread >= 2:
-            curve_pts = 20
+            rhythm_pts = 17
         else:
-            curve_pts = 5
+            rhythm_pts = 5
     else:
-        curve_pts = 15
+        rhythm_pts = 14
+
+    note = str(srv.get("bot_note") or "").lower()
+    is_redirect_or_clone_players = (
+        "редирект" in note
+        or "одинаковый состав" in note
+    )
+    try:
+        port_num = int(str(srv.get("ip", "")).split(":", 1)[1])
+    except (IndexError, ValueError):
+        port_num = 27015
+    is_name_clone = bool(name_clone_ips and srv.get("ip") in name_clone_ips)
+
+    if is_redirect_or_clone_players:
+        antifake_pts = 0
+    elif port_num >= 28000 or is_name_clone:
+        antifake_pts = 10
+    else:
+        antifake_pts = 20
 
     changes_24h = int(srv.get("map_changes_24h", 0) or 0)
     is_only_srv = bool(re.search(r"(only|24/7|онли)", str(srv.get("name", "")), re.IGNORECASE))
-    if sum(sw_1h) >= 6:
-        map_pts = 0
+    if sum(sw_1h) >= 6 or str(srv.get("map", "")).lower() in ("", "unknown"):
+        maps_pts = 0
     elif changes_24h >= 1:
-        map_pts = 20
+        maps_pts = 15
     elif is_only_srv:
-        map_pts = 16
-    elif str(srv.get("map", "")).lower() not in ("", "unknown"):
-        map_pts = 12
+        maps_pts = 12
     else:
-        map_pts = 4
+        maps_pts = 8
 
-    src = str(srv.get("source") or "")
-    src_pts = 20 if "," in src else (10 if src else 5)
-
-    total = nick_pts + curve_pts + map_pts + src_pts
-    if b_status == "fake" or srv.get("fake_bots"):
-        total = min(total, 35)
-    return max(0, min(100, int(total)))
+    factors = {
+        "players": players_pts,
+        "retention": retention_pts,
+        "rhythm": rhythm_pts,
+        "antifake": antifake_pts,
+        "maps": maps_pts,
+    }
+    total = players_pts + retention_pts + rhythm_pts + antifake_pts + maps_pts
+    if b_status == "fake" or srv.get("fake_bots") or is_redirect_or_clone_players:
+        total = min(total, 30)
+    return max(0, min(100, int(total))), factors
 
 
 def main() -> int:
@@ -1883,7 +1972,6 @@ def main() -> int:
 
         update_hourly_profile(srv, old_srv, now_msk, now_ts)
         update_weekly_fraggers(srv, old_srv, now_msk)
-        srv["trust_score"] = compute_trust_score(srv, srv["map_switch_hist"])
 
     enrich_descriptions(servers, prev_cache, batch_limit=250)
 
@@ -1918,7 +2006,23 @@ def main() -> int:
                 srv["bot_status"] = "fake"
                 srv["fake_bots"] = True
                 srv["bot_note"] = "Одинаковый состав игроков на разных IP"
-                srv["trust_score"] = min(int(srv.get("trust_score", 25)), 25)
+
+    # Compute name-clone IPs across distinct hosts and finalize 5-factor Trust Score
+    by_norm_name: Dict[str, Set[str]] = {}
+    for srv in servers:
+        nk = str(srv.get("name_norm") or "").strip()
+        if len(nk) >= 6 and nk not in ("counter-strike 1.6 server", "counter-strike 1.6"):
+            by_norm_name.setdefault(nk, set()).add(srv["ip"])
+    name_clone_ips: Set[str] = set()
+    for ips_set in by_norm_name.values():
+        distinct_hosts = {ip.split(":")[0] for ip in ips_set}
+        if len(distinct_hosts) >= 2:
+            name_clone_ips.update(ips_set)
+
+    for srv in servers:
+        t_score, t_factors = compute_trust_score(srv, srv.get("map_switch_hist") or [], name_clone_ips)
+        srv["trust_score"] = t_score
+        srv["trust_factors"] = t_factors
 
     # Sort by players desc, then rank asc
     servers.sort(key=lambda s: (-s["players"], s["rank"]))

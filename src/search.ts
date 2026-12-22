@@ -14,6 +14,14 @@ export interface TopFraggerEntry {
   best_frags?: number
 }
 
+export interface TrustFactors {
+  players: number
+  retention: number
+  rhythm: number
+  antifake: number
+  maps: number
+}
+
 export interface ServerItem {
   ip: string
   name: string
@@ -50,6 +58,10 @@ export interface ServerItem {
   night_bots_cleared_at?: string
   top_fraggers?: TopFraggerEntry[]
   frag_is_test?: boolean
+  trust_factors?: TrustFactors
+  online_rise_at?: string
+  peak_hour_msk?: number
+  avg_session_min?: number
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

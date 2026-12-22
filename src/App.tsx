@@ -1274,7 +1274,7 @@ function ServerInspectorContent({
               </div>
             </div>
 
-            {/* 5 Uniform Full-Width Rows */}
+            {/* 5 Honest Trust Factors + Info Rows */}
             <div className="flex flex-col gap-1.5 text-[10.5px]">
               <div className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
                 <span className="flex items-center gap-2 text-neutral-400">
@@ -1286,13 +1286,20 @@ function ServerInspectorContent({
                   />
                   <span>Ники игроков:</span>
                 </span>
-                <strong className="text-right text-neutral-100">
-                  {bSt === 'fake'
-                    ? 'Похожи на накрутку'
-                    : bSt === 'possible'
-                      ? `Есть боты (${botPct}%)`
-                      : 'Обычные игроки'}
-                </strong>
+                <span className="flex items-center gap-1.5">
+                  <strong className="text-right text-neutral-100">
+                    {bSt === 'fake'
+                      ? 'Похожи на накрутку'
+                      : bSt === 'possible'
+                        ? `Есть боты (${botPct}%)`
+                        : 'Обычные игроки'}
+                  </strong>
+                  {srv.trust_factors && (
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-neutral-400">
+                      +{srv.trust_factors.players}/25
+                    </span>
+                  )}
+                </span>
               </div>
 
               <div className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
@@ -1301,18 +1308,101 @@ function ServerInspectorContent({
                     className="bot-dot shrink-0"
                     style={{
                       backgroundColor:
-                        recentSpread === null ? '#71717a' : recentSpread >= 2 ? '#3fb950' : '#d29922',
+                        srv.avg_session_min === undefined
+                          ? '#71717a'
+                          : srv.avg_session_min >= 15
+                            ? '#3fb950'
+                            : srv.avg_session_min >= 5
+                              ? '#d29922'
+                              : '#f85149',
                     }}
                   />
-                  <span>Онлайн днём/ночью:</span>
+                  <span>⏱ Удержание:</span>
                 </span>
-                <strong className="text-right text-neutral-100">
-                  {recentSpread === null
-                    ? 'Сбор графика'
-                    : recentSpread >= 2
-                      ? 'Меняется естественно'
-                      : 'Стоит на месте'}
-                </strong>
+                <span className="flex items-center gap-1.5">
+                  <strong className="text-right text-neutral-100">
+                    {srv.avg_session_min !== undefined
+                      ? srv.avg_session_min >= 20
+                        ? `~${srv.avg_session_min} мин · задерживаются`
+                        : srv.avg_session_min >= 5
+                          ? `~${srv.avg_session_min} мин · средняя`
+                          : `~${srv.avg_session_min} мин · текучка`
+                      : srv.players <= 0
+                        ? 'Сервер пуст'
+                        : 'Сбор времени'}
+                  </strong>
+                  {srv.trust_factors && (
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-neutral-400">
+                      +{srv.trust_factors.retention}/20
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
+                <span className="flex items-center gap-2 text-neutral-400">
+                  <span
+                    className="bot-dot shrink-0"
+                    style={{
+                      backgroundColor:
+                        srv.trust_factors && srv.trust_factors.rhythm === 0
+                          ? '#f85149'
+                          : recentSpread === null
+                            ? '#71717a'
+                            : recentSpread >= 2
+                              ? '#3fb950'
+                              : '#d29922',
+                    }}
+                  />
+                  <span>Суточный ритм:</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <strong className="text-right text-neutral-100">
+                    {srv.trust_factors && srv.trust_factors.rhythm === 0
+                      ? 'Аномалия (ночной фулл)'
+                      : recentSpread === null
+                        ? 'Сбор графика'
+                        : recentSpread >= 2
+                          ? 'Меняется естественно'
+                          : 'Стоит на месте'}
+                  </strong>
+                  {srv.trust_factors && (
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-neutral-400">
+                      +{srv.trust_factors.rhythm}/20
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex min-h-8 items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
+                <span className="flex items-center gap-2 text-neutral-400">
+                  <span
+                    className="bot-dot shrink-0"
+                    style={{
+                      backgroundColor:
+                        srv.trust_factors && srv.trust_factors.antifake === 0
+                          ? '#f85149'
+                          : (srv.trust_factors && srv.trust_factors.antifake < 20) || sameName.length > 0
+                            ? '#d29922'
+                            : '#3fb950',
+                    }}
+                  />
+                  <span>🛡 Фейк-коннекты:</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <strong className="text-right text-neutral-100">
+                    {srv.trust_factors && srv.trust_factors.antifake === 0
+                      ? 'Риск редиректа / клона'
+                      : (srv.trust_factors && srv.trust_factors.antifake < 20) || sameName.length > 0
+                        ? 'Есть клоны / высокий порт'
+                        : 'Чисто (нет редиректов)'}
+                  </strong>
+                  {srv.trust_factors && (
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-neutral-400">
+                      +{srv.trust_factors.antifake}/20
+                    </span>
+                  )}
+                </span>
               </div>
 
               <div
@@ -1326,6 +1416,11 @@ function ServerInspectorContent({
                   />
                   <span className="truncate font-medium text-neutral-100">{mapChangedText}</span>
                 </span>
+                {srv.trust_factors && (
+                  <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-neutral-400">
+                    +{srv.trust_factors.maps}/15
+                  </span>
+                )}
               </div>
 
               <div className="flex min-h-8 flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
@@ -1334,7 +1429,7 @@ function ServerInspectorContent({
                     className="bot-dot shrink-0"
                     style={{ backgroundColor: sourcesList.length > 1 ? '#3fb950' : '#71717a' }}
                   />
-                  <span>Мониторинги:</span>
+                  <span>Мониторинги (инфо):</span>
                 </span>
                 <div className="flex flex-wrap items-center justify-end gap-1">
                   {sourcesList.length > 0 ? (
@@ -1427,6 +1522,18 @@ function ServerInspectorContent({
                         {srv.obs_days ? ` · ${srv.obs_days} дн.` : ''}
                       </strong>
                     </div>
+                    {(srv.online_rise_at || srv.peak_hour_msk !== undefined) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-neutral-400">
+                        <span>
+                          📈 {srv.online_rise_at ? `Оживает с ${srv.online_rise_at}` : 'Рост онлайна'}
+                        </span>
+                        {srv.peak_hour_msk !== undefined && (
+                          <span className="font-mono text-neutral-300">
+                            пик ~{String(srv.peak_hour_msk).padStart(2, '0')}:00 МСК
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {hAvg && (
                       <>

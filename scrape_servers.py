@@ -811,19 +811,6 @@ def detect_has_hltv(info_bots: int, players: List[Dict[str, Any]]) -> bool:
     return 1 <= info_bots <= 2
 
 
-_IP_LOCKS_GUARD = threading.Lock()
-_IP_LOCKS: Dict[str, threading.Lock] = {}
-
-
-def _get_ip_lock(ip: str) -> threading.Lock:
-    with _IP_LOCKS_GUARD:
-        lock = _IP_LOCKS.get(ip)
-        if lock is None:
-            lock = threading.Lock()
-            _IP_LOCKS[ip] = lock
-        return lock
-
-
 def parse_timeleft_seconds(raw: Any) -> Optional[int]:
     """Parse amx_timeleft / mp_timeleft values like '18:20', '1:05:10', or '1100' into seconds."""
     s = str(raw or "").strip()
@@ -1945,7 +1932,7 @@ def main() -> int:
 
     tmp_path = f"{args.output}.tmp"
     with open(tmp_path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2)
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp_path, args.output)
     print(f"[OK] Saved {len(servers)} deduplicated servers to {args.output}")
     return 0

@@ -108,19 +108,6 @@ export const PALETTES: Record<PaletteName, Palette> = {
 
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
-/** One colour, lighter ahead of the front and deeper behind it (DistortionWavePalette.single). */
-export function singlePalette(c: RGB): Palette {
-  return {
-    colors: [c, mix(c, [255, 255, 255], 0.25), c, mix(c, [0, 0, 0], 0.15)],
-    ahead: mix(c, [255, 255, 255], 0.45),
-    behind: mix(c, [0, 0, 0], 0.3),
-  }
-}
-
-/** The surface the wave is drawn on. On a light one the wave keeps to the
-    look the showcase's light components were tuned to: see `lightStyle`. */
-export type Appearance = 'light' | 'dark'
-
 /** The palettes on a light surface: the same hues less their pale tints. On
     white the pale greens and blues, and the lighter fringe riding ahead of the
     front, read as a milky ring rather than as colour, so the fringe ahead is
@@ -194,15 +181,6 @@ export const LIGHT_PALETTES: Record<PaletteName, Palette> = {
   },
 }
 
-/** One colour for a light surface: no pale tint ahead of the front. */
-export function lightSinglePalette(c: RGB): Palette {
-  return {
-    colors: [c, mix(c, [255, 255, 255], 0.1), c, mix(c, [0, 0, 0], 0.15)],
-    ahead: c,
-    behind: mix(c, [0, 0, 0], 0.3),
-  }
-}
-
 /** A palette's light-surface version: a built-in palette's own light one; any
     other palette as it is. */
 export function lightPalette(p: Palette): Palette {
@@ -238,16 +216,6 @@ export function lightStyle(s: WaveStyle): WaveStyle {
 export function hexToRgb(hex: string): RGB {
   const v = parseInt(hex.replace('#', ''), 16)
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
-}
-
-export function rgbToHex(c: RGB): string {
-  return (
-    '#' +
-    c
-      .map((v) => Math.round(v).toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase()
-  )
 }
 
 export interface WaveStyle {

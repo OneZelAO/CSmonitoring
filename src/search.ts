@@ -325,12 +325,3 @@ export function scoreServer(
 
   return { score: totalScore, matchedTags, matchedPlayers }
 }
-
-export function sanitizeUserText(str: string, maxLen: number): string {
-  return (str || '')
-    .replace(/https?:\/\/\S+|www\.\S+/gi, '')
-    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen)
-}

@@ -220,15 +220,6 @@ export function GlassDialogContent({ children, className = '', dim = DIM, tint =
 }
 
 /**
- * An icon over the title, at its leading edge, as a Mac shows the app's icon in an alert: your
- * app's mark, or a symbol of what the alert is about. A caution sign is for the rare alert that
- * may lose something unexpectedly; used everywhere it stops meaning anything.
- */
-export function GlassDialogIcon({ className = '', ...rest }: { className?: string } & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
-  return <div aria-hidden className={`-mb-1 flex size-12 shrink-0 items-center justify-center rounded-full bg-current/8 [&_svg]:size-6 [&_svg]:shrink-0 ${className}`} {...rest} />
-}
-
-/**
  * Names the dialog (an `h2`): what happened, in two lines at most. A whole sentence ends in its
  * mark ("Empty the trash?"); a fragment does not ("Rename Board").
  */

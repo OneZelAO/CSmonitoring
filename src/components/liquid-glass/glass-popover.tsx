@@ -22,7 +22,7 @@
 // the kit's engine owns the material. Needs @ui-sdk/core and @ui-sdk/react.
 // Without WebGL2 it is a plain frosted panel.
 
-import { Popover, PopoverClose, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger, type PopoverProps } from '@ui-sdk/react/popover'
+import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger, type PopoverProps } from '@ui-sdk/react/popover'
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 
 import type { GlassTempo } from './engine'
@@ -122,11 +122,6 @@ export function GlassPopoverContent({ children, className = '', over = 'center',
 /** Names the popover (an `h2`). */
 export function GlassPopoverTitle({ className = '', ...rest }: { className?: string } & Omit<ComponentProps<typeof PopoverTitle>, 'className' | 'render'>) {
   return <PopoverTitle className={`px-1 text-base font-semibold tracking-tight ${className}`} {...rest} />
-}
-
-/** Says what the popover is for (a `p`). */
-export function GlassPopoverDescription({ className = '', ...rest }: { className?: string } & Omit<ComponentProps<typeof PopoverDescription>, 'className' | 'render'>) {
-  return <PopoverDescription className={`-mt-2 px-1 text-sm leading-relaxed opacity-70 ${className}`} {...rest} />
 }
 
 /** A button that closes the popover; `onClick` runs as it does. */

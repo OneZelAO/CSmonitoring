@@ -980,6 +980,7 @@ function ServerInspectorContent({
   onFilterMap,
 }: InspectorContentProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [inspectedHour, setInspectedHour] = useState<number | null>(null)
 
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
@@ -1389,67 +1390,154 @@ function ServerInspectorContent({
                 )}
               </div>
 
-              {(srv.prime_window || srv.hourly_avg || srv.night_bots_at) && (
-                <div className="flex flex-col gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-neutral-400">🕒 Играбельное окно:</span>
-                    <strong className="text-right text-neutral-100">
-                      {srv.prime_window ? srv.prime_window : 'Сбор профиля'}
-                      {srv.obs_days ? ` · ${srv.obs_days} дн.` : ''}
-                    </strong>
-                  </div>
-                  {Array.isArray(srv.hourly_avg) && srv.hourly_avg.length === 24 && (
-                    <div className="flex flex-col gap-1">
-                      <div className="flex h-6 items-end gap-[2px]">
-                        {srv.hourly_avg.map((val, hr) => {
-                          const seen = ((srv.hourly_seen_mask ?? 0) & (1 << hr)) !== 0
-                          const hasBotHr = ((srv.bot_hours_mask ?? 0) & (1 << hr)) !== 0
-                          const maxHr = Math.max(10, ...(srv.hourly_avg || [10]))
-                          const pct = seen ? Math.max(14, Math.min(100, Math.round((val / maxHr) * 100))) : 10
-                          const mskNowHr = (new Date().getUTCHours() + 3) % 24
-                          const barColor = !seen
-                            ? 'bg-white/10'
-                            : hasBotHr
-                              ? 'bg-amber-400/80'
-                              : val >= 8
-                                ? 'bg-emerald-400/85'
-                                : 'bg-white/25'
-                          return (
+              {(srv.prime_window || srv.hourly_avg || srv.night_bots_at) && (() => {
+                const mskNowHr = (new Date().getUTCHours() + 3) % 24
+                const activeHr = inspectedHour !== null ? inspectedHour : mskNowHr
+                const seenMask = srv.hourly_seen_mask ?? 0
+                const botMask = srv.bot_hours_mask ?? 0
+                const hAvg = Array.isArray(srv.hourly_avg) && srv.hourly_avg.length === 24 ? srv.hourly_avg : null
+                const maxSlots = srv.max_players || 32
+                const isNightAnomalyHr = (hr: number, val: number) =>
+                  hr >= 1 && hr <= 5 && val >= Math.max(20, Math.round(maxSlots * 0.72))
+                const activeSeen = (seenMask & (1 << activeHr)) !== 0
+                const activeVal = hAvg ? Math.round(hAvg[activeHr] ?? 0) : 0
+                const activeHasBot = (botMask & (1 << activeHr)) !== 0
+                const activeSuspNight = activeSeen && isNightAnomalyHr(activeHr, activeVal)
+
+                const periodStats = hAvg
+                  ? [
+                      { label: 'Ночь 00–05', hrs: [0, 1, 2, 3, 4, 5] },
+                      { label: 'Утро 06–11', hrs: [6, 7, 8, 9, 10, 11] },
+                      { label: 'День 12–17', hrs: [12, 13, 14, 15, 16, 17] },
+                      { label: 'Вечер 18–23', hrs: [18, 19, 20, 21, 22, 23] },
+                    ].map((p) => {
+                      const vals = p.hrs.filter((h) => (seenMask & (1 << h)) !== 0).map((h) => hAvg[h] ?? 0)
+                      const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null
+                      const hasBot = p.hrs.some((h) => (botMask & (1 << h)) !== 0 || ((seenMask & (1 << h)) !== 0 && isNightAnomalyHr(h, hAvg[h] ?? 0)))
+                      return { ...p, avg, hasBot }
+                    })
+                  : []
+
+                return (
+                  <div className="flex flex-col gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-400">🕒 Играбельное окно:</span>
+                      <strong className="text-right text-neutral-100">
+                        {srv.prime_window ? srv.prime_window : 'Сбор профиля'}
+                        {srv.obs_days ? ` · ${srv.obs_days} дн.` : ''}
+                      </strong>
+                    </div>
+
+                    {hAvg && (
+                      <>
+                        <div className="grid grid-cols-4 gap-1 text-center text-[9.5px]">
+                          {periodStats.map((ps) => (
                             <div
-                              key={hr}
-                              title={`${String(hr).padStart(2, '0')}:00 МСК — ${seen ? `~${Math.round(val)} игр.` : 'нет данных'}${hasBotHr ? ' (были боты)' : ''}`}
-                              className={`flex-1 rounded-t-sm transition-all ${barColor} ${
-                                hr === mskNowHr ? 'ring-1 ring-white/80' : ''
+                              key={ps.label}
+                              className={`rounded-lg border px-1 py-1 ${
+                                ps.hasBot
+                                  ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                                  : 'border-white/8 bg-white/[0.03] text-neutral-300'
                               }`}
-                              style={{ height: `${pct}%` }}
-                            />
-                          )
-                        })}
+                            >
+                              <div className="text-[8.5px] text-neutral-400">{ps.label}</div>
+                              <div className="font-mono font-semibold">
+                                {ps.avg !== null ? `~${ps.avg}/${maxSlots}` : '—'}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <div className="flex h-7 items-end gap-[2px]">
+                            {hAvg.map((val, hr) => {
+                              const seen = (seenMask & (1 << hr)) !== 0
+                              const hasBotHr = (botMask & (1 << hr)) !== 0
+                              const suspNight = seen && isNightAnomalyHr(hr, val)
+                              const maxHr = Math.max(10, ...hAvg)
+                              const pct = seen ? Math.max(14, Math.min(100, Math.round((val / maxHr) * 100))) : 10
+                              const barColor = !seen
+                                ? 'bg-white/10'
+                                : hasBotHr || suspNight
+                                  ? 'bg-amber-400/85'
+                                  : val >= 8
+                                    ? 'bg-emerald-400/85'
+                                    : 'bg-white/25'
+                              return (
+                                <button
+                                  key={hr}
+                                  type="button"
+                                  onClick={() => setInspectedHour(hr)}
+                                  onMouseEnter={() => setInspectedHour(hr)}
+                                  title={`${String(hr).padStart(2, '0')}:00 МСК — ${seen ? `~${Math.round(val)}/${maxSlots} игр.` : 'нет данных'}${hasBotHr ? ' (боты)' : suspNight ? ' (ночью битком — возможны боты)' : ''}`}
+                                  className={`flex-1 cursor-pointer rounded-t-sm transition-all ${barColor} ${
+                                    hr === activeHr
+                                      ? 'ring-1 ring-white'
+                                      : hr === mskNowHr
+                                        ? 'ring-1 ring-white/40'
+                                        : ''
+                                  }`}
+                                  style={{ height: `${pct}%` }}
+                                />
+                              )
+                            })}
+                          </div>
+                          <div className="flex justify-between font-mono text-[9px] text-neutral-500">
+                            <span>00:00</span>
+                            <span>06:00</span>
+                            <span>12:00</span>
+                            <span>18:00</span>
+                            <span>23:00 МСК</span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-white/[0.03] px-2 py-1 text-[10px]">
+                            <span className="font-mono text-neutral-200">
+                              {String(activeHr).padStart(2, '0')}:00 МСК:{' '}
+                              <strong>{activeSeen ? `~${activeVal}/${maxSlots} игр.` : 'нет данных'}</strong>
+                            </span>
+                            <span
+                              className={
+                                !activeSeen
+                                  ? 'text-neutral-500'
+                                  : activeHasBot
+                                    ? 'text-amber-300'
+                                    : activeSuspNight
+                                      ? 'text-amber-300'
+                                      : activeVal >= 8
+                                        ? 'text-emerald-300'
+                                        : 'text-neutral-400'
+                              }
+                            >
+                              {!activeSeen
+                                ? 'ожидание замера'
+                                : activeHasBot
+                                  ? '🤖 фиксировались боты'
+                                  : activeSuspNight
+                                    ? '⚠️ ночью битком (возможны боты)'
+                                    : activeVal >= 8
+                                      ? 'живой онлайн'
+                                      : 'мало игроков'}
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {srv.night_bots_at && (
+                      <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-1.5 text-[10px]">
+                        {srv.night_bots_cleared_at ? (
+                          <span className="text-emerald-300/90">
+                            🌙 Ночью были боты (с {srv.night_bots_at}), с {srv.night_bots_cleared_at} — чисто
+                          </span>
+                        ) : (
+                          <span className="text-amber-300">
+                            🤖 Ночной режим с ботами (замечено с {srv.night_bots_at})
+                          </span>
+                        )}
                       </div>
-                      <div className="flex justify-between font-mono text-[9px] text-neutral-500">
-                        <span>00:00</span>
-                        <span>06:00</span>
-                        <span>12:00</span>
-                        <span>18:00</span>
-                        <span>23:00 МСК</span>
-                      </div>
-                    </div>
-                  )}
-                  {srv.night_bots_at && (
-                    <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-1.5 text-[10px]">
-                      {srv.night_bots_cleared_at ? (
-                        <span className="text-emerald-300/90">
-                          🌙 Ночью были боты (с {srv.night_bots_at}), с {srv.night_bots_cleared_at} — чисто
-                        </span>
-                      ) : (
-                        <span className="text-amber-300">
-                          🤖 Ночной режим с ботами (замечено с {srv.night_bots_at})
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )
+              })()}
             </div>
           </div>
         )
@@ -1457,11 +1545,14 @@ function ServerInspectorContent({
 
       {Array.isArray(srv.top_fraggers) && srv.top_fraggers.length > 0 && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="font-semibold text-neutral-200">🏆 Топы по фрагам</span>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="font-semibold text-neutral-200">🏆 Топы по фрагам за неделю</span>
             <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10px] text-neutral-400">
-              {srv.frag_is_test ? 'Тест до Пн 08:00 МСК' : 'Неделя (с Пн 08:00)'}
+              {srv.frag_is_test ? 'Тест до Пн 08:00 МСК' : 'Обновление: раз в неделю (Пн 08:00)'}
             </span>
+          </div>
+          <div className="mb-2 text-[10px] text-neutral-400">
+            Сколько убийств (фрагов) игрок настрелял на этом сервере за текущую неделю
           </div>
           <div className="flex flex-col gap-1">
             {srv.top_fraggers.map((tf, idx) => (
@@ -1487,7 +1578,7 @@ function ServerInspectorContent({
                     <div className="truncate font-medium text-neutral-100">{tf.name}</div>
                     {tf.best_map && (
                       <div className="truncate font-mono text-[9.5px] text-neutral-500">
-                        {tf.maps > 1 ? `карт: ${tf.maps} · ` : ''}пик: {tf.best_map} ({tf.best_frags ?? tf.frags})
+                        {tf.maps > 1 ? `карт за неделю: ${tf.maps} · ` : ''}лучшая: {tf.best_map} ({tf.best_frags ?? tf.frags} фр.)
                       </div>
                     )}
                   </div>

@@ -788,6 +788,7 @@ interface CommandRowProps {
   nowTick: number
   isSelected: boolean
   isFav: boolean
+  matchedPlayers?: Set<string>
   onSelect: (ip: string) => void
   onToggleFav: (ip: string) => void
   onQuickConnect: (srv: ServerItem) => void
@@ -799,6 +800,7 @@ const CommandRow = memo(function CommandRow({
   nowTick,
   isSelected,
   isFav,
+  matchedPlayers,
   onSelect,
   onToggleFav,
   onQuickConnect,
@@ -902,6 +904,40 @@ const CommandRow = memo(function CommandRow({
             </span>
           </span>
         </span>
+        {matchedPlayers && matchedPlayers.size > 0 && (() => {
+          const hitNames = Array.from(matchedPlayers)
+          const shown = hitNames.slice(0, 2)
+          const extra = hitNames.length - shown.length
+          return (
+            <span className="mt-1 flex flex-wrap items-center gap-1">
+              {shown.map((pName) => {
+                const plObj = (srv.players_list || []).find((p) => p.name === pName)
+                const durStr = plObj ? formatPlayerDuration(plObj.duration) : ''
+                return (
+                  <span
+                    key={pName}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2 py-[1px] text-[10px] font-medium text-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.12)]"
+                  >
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+                    <span className="truncate">
+                      Игрок: <strong className="font-semibold text-white">{pName}</strong>
+                      {plObj && (
+                        <span className="ml-1 font-mono text-[9.5px] text-emerald-300/90">
+                          · {plObj.score} фр.{durStr ? ` · ${durStr}` : ''}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                )
+              })}
+              {extra > 0 && (
+                <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-[1px] font-mono text-[9.5px] text-emerald-300">
+                  +{extra}
+                </span>
+              )}
+            </span>
+          )
+        })()}
       </span>
       <span className="text-right font-mono text-xs font-bold text-white">
         {srv.players}/{srv.max_players}
@@ -2611,13 +2647,14 @@ export default function App() {
                 </div>
 
                 <div>
-                  {visibleMatches.map(({ srv }) => (
+                  {visibleMatches.map(({ srv, matchedPlayers }) => (
                     <CommandRow
                       key={srv.ip}
                       srv={srv}
                       nowTick={nowTick}
                       isSelected={selectedMatch?.srv.ip === srv.ip}
                       isFav={favSet.has(srv.ip)}
+                      matchedPlayers={matchedPlayers}
                       onSelect={handleSelectServer}
                       onToggleFav={toggleFavorite}
                       onQuickConnect={handleQuickConnect}

@@ -1430,6 +1430,29 @@ def update_hourly_profile(
     srv["hourly_seen_mask"] = seen_mask
     srv["bot_hours_mask"] = bot_mask
 
+    # Compute exact or hourly bot window (only when bots were actually observed)
+    nb_at = str(srv.get("night_bots_at") or "").replace(" МСК", "").strip()
+    nb_clr = str(srv.get("night_bots_cleared_at") or "").replace(" МСК", "").strip()
+    if nb_at and nb_clr:
+        srv["bot_window"] = f"{nb_at}–{nb_clr} МСК"
+    elif bot_mask > 0:
+        b_start, b_len = 0, 0
+        c_start, c_len = 0, 0
+        for idx in range(48):
+            if (bot_mask & (1 << (idx % 24))) != 0:
+                if c_len == 0:
+                    c_start = idx
+                c_len += 1
+                if c_len > b_len and c_len <= 24:
+                    b_len = c_len
+                    b_start = c_start
+            else:
+                c_len = 0
+        if b_len >= 1:
+            srv["bot_window"] = f"{b_start % 24:02d}:00–{(b_start + b_len) % 24:02d}:00 МСК"
+    elif nb_at:
+        srv["bot_window"] = f"с {nb_at} МСК"
+
     # Compute longest playable window (avg >= 8 real players, no bots)
     playable = [
         bool((seen_mask & (1 << i)) and hourly_avg[i] >= 8.0 and not (bot_mask & (1 << i)))
@@ -1633,12 +1656,17 @@ def compute_trust_score(
     srv: Dict[str, Any],
     sw_1h: List[int],
     name_clone_ips: Optional[Set[str]] = None,
+    now_msk: Optional[datetime] = None,
 ) -> Tuple[int, Dict[str, int]]:
-    """Compute 0..100 fair Trust Score across 5 factors (no penalty for 1 monitoring)."""
+    """Compute 0..100 fair Trust Score across 5 factors (no penalty for 1 monitoring or night bots/maps)."""
+    if now_msk is None:
+        now_msk = datetime.now(timezone(timedelta(hours=3)))
+    is_night_msk = now_msk.hour >= 22 or now_msk.hour < 8
+
     b_status = srv.get("bot_status")
     if b_status == "fake" or srv.get("fake_bots"):
         players_pts = 0
-    elif b_status == "possible":
+    elif b_status == "possible" and not is_night_msk:
         players_pts = 12
     else:
         players_pts = 25
@@ -1668,7 +1696,7 @@ def compute_trust_score(
                 night_full_anom = True
                 break
 
-    if night_full_anom and not (srv.get("night_bots_at") and srv.get("night_bots_cleared_at")):
+    if night_full_anom and not is_night_msk and not srv.get("night_bots_at"):
         rhythm_pts = 0
     elif len(hist) >= 6:
         recent = hist[-24:]
@@ -1703,7 +1731,7 @@ def compute_trust_score(
 
     changes_24h = int(srv.get("map_changes_24h", 0) or 0)
     is_only_srv = bool(re.search(r"(only|24/7|онли)", str(srv.get("name", "")), re.IGNORECASE))
-    if sum(sw_1h) >= 6 or str(srv.get("map", "")).lower() in ("", "unknown"):
+    if (sum(sw_1h) >= 6 and not is_night_msk) or str(srv.get("map", "")).lower() in ("", "unknown"):
         maps_pts = 0
     elif changes_24h >= 1:
         maps_pts = 15
@@ -1928,9 +1956,11 @@ def main() -> int:
             if old_srv.get("prev_map"):
                 srv["prev_map"] = old_srv["prev_map"]
 
-        # Rapid map jumping check (>= 6 map switches in 1 hour on non-fast-arena maps)
+        # Rapid map jumping check (>= 6 map switches in 1 hour on non-fast-arena maps, daytime only 08:00-22:00 MSK)
+        is_night_now = now_msk.hour >= 22 or now_msk.hour < 8
         if (
-            srv.get("bot_status") != "fake"
+            not is_night_now
+            and srv.get("bot_status") != "fake"
             and sum(srv["map_switch_hist"]) >= 6
             and not re.search(r"\b(aim|awp|fy_|1v1|gg_|dm)\b", cur_map, re.IGNORECASE)
         ):
@@ -2020,7 +2050,7 @@ def main() -> int:
             name_clone_ips.update(ips_set)
 
     for srv in servers:
-        t_score, t_factors = compute_trust_score(srv, srv.get("map_switch_hist") or [], name_clone_ips)
+        t_score, t_factors = compute_trust_score(srv, srv.get("map_switch_hist") or [], name_clone_ips, now_msk)
         srv["trust_score"] = t_score
         srv["trust_factors"] = t_factors
 

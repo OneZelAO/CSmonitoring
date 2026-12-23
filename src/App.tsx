@@ -870,10 +870,10 @@ const CommandRow = memo(function CommandRow({
           )}
           {(!botStatus || botStatus === 'demo') && trustScore >= 80 && (
             <span
-              title={`Надёжность сервера: ${trustScore}% (реальные игроки, меняется онлайн и карты)`}
+              title={`Рейтинг сервера: ${trustScore}%${srv.bot_window ? ` · Ночью боты: ${srv.bot_window}` : ' (реальные игроки, меняется онлайн и карты)'}`}
               className="hidden shrink-0 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-[1px] font-mono text-[9px] font-semibold text-emerald-300 sm:inline-flex"
             >
-              Живой {trustScore}%
+              Рейтинг {trustScore}%
             </span>
           )}
           {(!botStatus || botStatus === 'demo') && trustScore < 50 && (
@@ -1210,7 +1210,7 @@ function ServerInspectorContent({
         const botPct = plistLen > 0 ? Math.round((botPlCount / plistLen) * 100) : 0
         const trustScore = getTrustScore(srv)
         const trustLabel =
-          trustScore >= 80 ? 'Живой сервер' : trustScore >= 50 ? 'Обычный' : 'Есть риск'
+          trustScore >= 80 ? 'Высокий рейтинг' : trustScore >= 50 ? 'Обычный' : 'Есть риск'
         const trustBarClass =
           trustScore >= 80
             ? 'from-[#3fb950] to-emerald-200'
@@ -1272,6 +1272,14 @@ function ServerInspectorContent({
                   style={{ width: `${trustScore}%` }}
                 />
               </div>
+              {(srv.bot_window || srv.night_bots_at) && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-amber-300/95">
+                  <span>🤖 Боты на сервере:</span>
+                  <span className="font-mono font-semibold">
+                    {srv.bot_window || `с ${srv.night_bots_at}`}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* 5 Honest Trust Factors + Info Rows */}

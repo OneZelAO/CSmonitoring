@@ -56,6 +56,7 @@ export interface ServerItem {
   stability_tier?: 'stable' | 'evening' | 'day' | 'night_bots' | 'unstable'
   night_bots_at?: string
   night_bots_cleared_at?: string
+  bot_window?: string
   top_fraggers?: TopFraggerEntry[]
   frag_is_test?: boolean
   trust_factors?: TrustFactors

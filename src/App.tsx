@@ -2741,9 +2741,9 @@ export default function App() {
       {/* Floating Bottom GlassDock Navigation */}
       <nav
         aria-label="Основная навигация"
-        className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center px-3"
+        className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center px-2"
       >
-        <div className="pointer-events-auto max-w-[calc(100vw-1rem)] overflow-x-auto rounded-full shadow-[0_14px_40px_rgba(0,0,0,0.6)]">
+        <div className="pointer-events-auto w-fit max-w-[calc(100vw-1rem)] overflow-visible rounded-full shadow-[0_14px_40px_rgba(0,0,0,0.6)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <GlassTabs
             aria-label="Разделы мониторинга"
             size="sm"
@@ -2759,7 +2759,7 @@ export default function App() {
             value={activePage}
             onValueChange={setActivePage}
             highlightClassName="bg-white/20 border border-white/35 text-white font-semibold shadow-[0_0_16px_rgba(255,255,255,0.16)]"
-            className="text-neutral-300"
+            className="whitespace-nowrap text-[11px] text-neutral-300 sm:text-xs"
           />
         </div>
       </nav>

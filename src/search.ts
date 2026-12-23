@@ -22,6 +22,20 @@ export interface TrustFactors {
   maps: number
 }
 
+export type PromoKind = 'boost' | 'vip' | 'top' | 'color'
+
+export interface MonitoringEntry {
+  source: string
+  label?: string
+  url?: string
+  rank?: number
+  promo?: PromoKind[]
+  promo_active?: boolean
+  promo_first_seen?: string
+  promo_last_seen?: string
+  promo_label?: string
+}
+
 export interface ServerItem {
   ip: string
   name: string
@@ -51,6 +65,9 @@ export interface ServerItem {
   hourly_avg?: number[]
   hourly_seen_mask?: number
   bot_hours_mask?: number
+  weekly_avg?: number[]
+  weekly_seen_mask?: number
+  weekly_bot_mask?: number
   obs_days?: number
   prime_window?: string
   stability_tier?: 'stable' | 'evening' | 'day' | 'night_bots' | 'unstable'
@@ -64,6 +81,9 @@ export interface ServerItem {
   online_rise_at?: string
   peak_hour_msk?: number
   avg_session_min?: number
+  monitorings?: MonitoringEntry[]
+  promo_baseline_avg?: number
+  promo_active_avg?: number
 }
 
 const HOMOGLYPH_MAP: Record<string, string> = {

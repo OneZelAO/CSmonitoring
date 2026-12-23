@@ -2,15 +2,21 @@
 
 :root {
   color-scheme: dark;
-  --bg: #121214;
+  --bg: #101114;
   --accent: #ffffff;
-  --spring-snappy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --cs-green: #3fb950;
+  --cs-amber: #d29922;
+  --cs-red: #f85149;
+  --glass-rim: rgba(255, 255, 255, 0.22);
+  --glass-chamfer: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --glass-chamfer-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  --spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --spring-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html,
 body {
-  background-color: #121214;
+  background-color: #101114;
   color: #f2f2f5;
   min-height: 100vh;
   margin: 0;
@@ -26,42 +32,7 @@ body {
   display: none;
 }
 
-@keyframes weapon-lava-1 {
-  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-8deg); }
-  25% { transform: translate3d(26px, 28px, 0) rotate(4deg); }
-  50% { transform: translate3d(10px, 38px, 0) rotate(10deg); }
-  75% { transform: translate3d(-18px, 18px, 0) rotate(-3deg); }
-}
-
-@keyframes weapon-lava-2 {
-  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(6deg); }
-  25% { transform: translate3d(-24px, -28px, 0) rotate(-5deg); }
-  50% { transform: translate3d(-8px, -38px, 0) rotate(-12deg); }
-  75% { transform: translate3d(20px, -16px, 0) rotate(3deg); }
-}
-
-@keyframes weapon-lava-3 {
-  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-4deg); }
-  33% { transform: translate3d(-28px, 26px, 0) rotate(8deg); }
-  66% { transform: translate3d(22px, -24px, 0) rotate(-10deg); }
-}
-
-.weapon-lava-1 {
-  animation: weapon-lava-1 9s ease-in-out infinite !important;
-  will-change: transform;
-}
-
-.weapon-lava-2 {
-  animation: weapon-lava-2 11s ease-in-out infinite !important;
-  will-change: transform;
-}
-
-.weapon-lava-3 {
-  animation: weapon-lava-3 13s ease-in-out infinite !important;
-  will-change: transform;
-}
-
-/* Ambient refraction backdrop: 40px hairline grid + soft lime/green orbs */
+/* Ambient tactical grid backdrop (zero animation, GPU-free) */
 .bg-ambient {
   position: fixed;
   inset: 0;
@@ -75,8 +46,8 @@ body {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 40px 40px;
   -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 35%, #000 35%, transparent 100%);
   mask-image: radial-gradient(ellipse 78% 68% at 50% 35%, #000 35%, transparent 100%);
@@ -87,8 +58,8 @@ body {
   position: absolute;
   inset: -15%;
   background:
-    radial-gradient(540px circle at 22% 20%, rgba(255, 255, 255, 0.065), transparent 65%),
-    radial-gradient(600px circle at 78% 74%, rgba(255, 255, 255, 0.045), transparent 68%);
+    radial-gradient(540px circle at 22% 20%, rgba(63, 185, 80, 0.045), transparent 65%),
+    radial-gradient(600px circle at 78% 74%, rgba(255, 255, 255, 0.04), transparent 68%);
 }
 
 /* Top scroll progress bar */
@@ -102,60 +73,133 @@ body {
   pointer-events: none;
   transform-origin: left center;
   transform: scaleX(var(--scroll-progress, 0));
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.85));
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+  background: linear-gradient(90deg, rgba(63, 185, 80, 0.45), rgba(255, 255, 255, 0.85));
 }
 
-/* Top glass toolbar */
-.glass-toolbar {
-  background: rgba(18, 18, 22, 0.76);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+/* CS 1.6 HUD x Liquid Glass surfaces (pure CSS, chamfered corners + specular rim) */
+.cs-glass-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(30, 32, 38, 0.78), rgba(16, 17, 21, 0.86));
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  clip-path: var(--glass-chamfer);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-/* Horizontal chips scroll with edge fade mask */
-.chips-scroll {
-  display: flex;
+.cs-glass-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.06));
+  pointer-events: none;
+}
+
+.cs-glass-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 4px 14px;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  clip-path: var(--glass-chamfer-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #f4f4f6;
+  transition:
+    transform 0.14s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
-.chips-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-/* Spotlight mini-cards */
-.spotlight-card {
-  background: linear-gradient(180deg, rgba(34, 34, 40, 0.76), rgba(22, 22, 26, 0.84));
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  transition: transform 0.24s var(--spring-snappy), border-color 0.18s ease, background-color 0.18s ease;
-}
-
-.spotlight-card:hover {
-  transform: translateY(-2px);
+.cs-glass-btn:hover {
   border-color: rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
 }
 
-.spotlight-card.is-selected {
+.cs-glass-btn:active {
+  transform: scale(0.96);
+}
+
+.cs-glass-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cs-glass-btn:focus-visible {
+  outline: 1px solid var(--cs-green);
+  outline-offset: 2px;
+}
+
+.cs-glass-tablist {
+  background: linear-gradient(180deg, rgba(24, 26, 31, 0.82), rgba(14, 15, 19, 0.88));
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  clip-path: var(--glass-chamfer-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.cs-glass-tab-active {
+  clip-path: var(--glass-chamfer-sm);
+}
+
+.cs-glass-input {
+  background: linear-gradient(180deg, rgba(26, 28, 34, 0.82), rgba(16, 17, 21, 0.88));
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  clip-path: var(--glass-chamfer-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.cs-glass-input:focus-within {
   border-color: rgba(255, 255, 255, 0.52);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 10px 26px rgba(255, 255, 255, 0.07);
+}
+
+.cs-glass-slide {
+  background: linear-gradient(180deg, rgba(28, 32, 36, 0.88), rgba(16, 18, 22, 0.94));
+  border: 1px solid rgba(63, 185, 80, 0.35);
+  clip-path: var(--glass-chamfer-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.cs-glass-slide-thumb {
+  background: linear-gradient(180deg, rgba(63, 185, 80, 0.34), rgba(63, 185, 80, 0.16));
+  border: 1px solid rgba(63, 185, 80, 0.65);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+
+.cs-glass-toast {
+  background: linear-gradient(180deg, rgba(24, 26, 32, 0.92), rgba(14, 15, 19, 0.95));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  clip-path: var(--glass-chamfer-sm);
+}
+
+.cs-chamfer-sm {
+  clip-path: var(--glass-chamfer-sm);
+}
+
+/* RangeSlider styling */
+.cs-range-slider {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
 }
 
 /* High-density Command Table rows (zero WebGL2, zero layout shift) */
 .cmd-list-wrap {
-  background: rgba(20, 20, 24, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: rgba(18, 19, 23, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  clip-path: var(--glass-chamfer);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   contain: layout paint style;
 }
 
@@ -172,12 +216,12 @@ body {
 .row-marquee-track {
   display: inline-flex;
   width: max-content;
-  animation: row-marquee 16s linear infinite !important;
-  will-change: transform;
+  will-change: auto;
 }
 
 .cmd-row:hover .row-marquee-track {
-  animation-play-state: paused !important;
+  animation: row-marquee 16s linear infinite;
+  will-change: transform;
 }
 
 .cmd-row {
@@ -192,7 +236,7 @@ body {
   background: rgba(255, 255, 255, 0.015);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  transition: background-color 0.12s ease;
 }
 
 .cmd-row:hover {
@@ -200,28 +244,26 @@ body {
 }
 
 .cmd-row.is-active {
-  background: rgba(255, 255, 255, 0.11);
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.48), 0 0 22px rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 .cmd-row.bot-possible {
-  box-shadow: inset 3px 0 0 #d29922;
+  box-shadow: inset 3px 0 0 var(--cs-amber);
 }
 
 .cmd-row.bot-fake {
-  box-shadow: inset 3px 0 0 #f85149;
+  box-shadow: inset 3px 0 0 var(--cs-red);
 }
 
 .cmd-row.is-active.bot-possible,
 .cmd-row.is-active.bot-fake {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.48), 0 0 22px rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 .bot-dot {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
   display: inline-block;
   flex-shrink: 0;
 }
@@ -232,84 +274,49 @@ body {
   letter-spacing: 0.3px;
   line-height: 1.2;
   padding: 2px 5px;
-  border-radius: 999px;
   flex-shrink: 0;
   text-transform: uppercase;
 }
 
 .bot-pill-demo {
-  background: rgba(46, 160, 67, 0.18);
+  background: rgba(63, 185, 80, 0.16);
   color: #7ee787;
-  border: 1px solid rgba(63, 185, 80, 0.35);
+  border: 1px solid rgba(63, 185, 80, 0.38);
 }
 
 .bot-pill-possible {
-  background: rgba(210, 153, 34, 0.18);
+  background: rgba(210, 153, 34, 0.16);
   color: #f2cc60;
-  border: 1px solid rgba(210, 153, 34, 0.38);
+  border: 1px solid rgba(210, 153, 34, 0.4);
 }
 
 .bot-pill-fake {
-  background: rgba(248, 81, 73, 0.18);
+  background: rgba(248, 81, 73, 0.16);
   color: #ffa198;
-  border: 1px solid rgba(248, 81, 73, 0.4);
+  border: 1px solid rgba(248, 81, 73, 0.42);
 }
 
-/* Sticky Inspector Panel */
-.inspector-pane {
-  position: sticky;
-  top: 14px;
-  max-height: calc(100dvh - 28px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: linear-gradient(180deg, rgba(28, 28, 34, 0.8), rgba(18, 18, 22, 0.88));
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-}
-
-/* Zero-rAF CSS Glass Badge */
+/* Zero-rAF CSS HUD Badge */
 .css-glass-badge {
   position: relative;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.28);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.css-glass-badge::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-120%);
-  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%);
-  animation: badge-shimmer 3.2s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes badge-shimmer {
-  0%, 55% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(140%);
-  }
-}
-
-/* Lightweight CSS Liquid Glass buttons & pill groups */
+/* Lightweight button groups */
 .css-glass-pill-group {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  clip-path: var(--glass-chamfer-sm);
   overflow: clip;
 }
 
@@ -321,16 +328,12 @@ body {
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.25s var(--spring-snappy);
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .css-glass-pill-item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
-}
-
-.css-glass-pill-item:active {
-  transform: scale(0.93);
 }
 
 .css-glass-pill-sep {
@@ -347,120 +350,81 @@ body {
   width: 100%;
   height: 36px;
   padding: 0 14px;
-  border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.24);
+  clip-path: var(--glass-chamfer-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   color: #f4f4f6;
-  transition:
-    transform 0.3s var(--spring-snappy),
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease;
+  transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .css-glass-btn:hover {
-  transform: translateY(-1px) scale(1.02);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.28);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
 }
 
 .css-glass-btn:active {
-  transform: scale(0.94);
-  transition-duration: 0.09s;
+  transform: scale(0.96);
 }
 
 .css-glass-btn-accent {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
-  border-color: rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(0, 0, 0, 0.32);
+  border-color: rgba(63, 185, 80, 0.45);
+  background: linear-gradient(180deg, rgba(63, 185, 80, 0.22), rgba(63, 185, 80, 0.08));
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
 .css-glass-btn-accent:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1));
-  border-color: rgba(255, 255, 255, 0.54);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 22px rgba(255, 255, 255, 0.08);
+  border-color: rgba(63, 185, 80, 0.7);
+  background: linear-gradient(180deg, rgba(63, 185, 80, 0.3), rgba(63, 185, 80, 0.12));
 }
 
 .css-glass-btn-success {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.1)) !important;
-  border-color: rgba(255, 255, 255, 0.52) !important;
+  background: linear-gradient(180deg, rgba(63, 185, 80, 0.32), rgba(63, 185, 80, 0.16)) !important;
+  border-color: rgba(63, 185, 80, 0.75) !important;
   color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
 .css-glass-btn:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline: 1px solid var(--cs-green);
   outline-offset: 2px;
-}
-
-/* Click-point radial liquid ripple */
-.lg-ripple-host {
-  position: relative;
-  overflow: clip;
-}
-
-.lg-ripple {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 20;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.4) 0%,
-    rgba(255, 255, 255, 0.16) 45%,
-    rgba(255, 255, 255, 0) 72%
-  );
-  transform: translate(-50%, -50%) scale(0);
-  opacity: 0.95;
-  animation: lg-ripple-expand 0.52s var(--spring-smooth) forwards;
-}
-
-@keyframes lg-ripple-expand {
-  to {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0;
-  }
 }
 
 @keyframes random-server-glow {
   0% {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 0 rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 1px rgba(63, 185, 80, 0.3);
   }
-  25% {
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 48px rgba(255, 255, 255, 0.45);
+  30% {
+    box-shadow: 0 0 0 2px rgba(63, 185, 80, 0.85), 0 0 28px rgba(63, 185, 80, 0.3);
   }
   100% {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 0 rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 0 rgba(63, 185, 80, 0);
   }
 }
 
 .random-server-glow {
-  animation: random-server-glow 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: random-server-glow 0.85s ease-out both;
 }
 
 .tactile-press {
-  transition: transform 0.32s var(--spring-snappy);
+  transition: transform 0.12s ease;
 }
 
 .tactile-press:active {
-  transform: scale(0.94);
-  transition-duration: 0.09s;
+  transform: scale(0.95);
 }
 
 /* Steam Overlay 800x600 Turbo Mode */
 @media (max-width: 820px), (max-height: 650px) {
-  .glass-toolbar,
-  .spotlight-card,
-  .inspector-pane {
+  .cs-glass-card,
+  .cs-glass-tablist,
+  .cs-glass-input,
+  .cs-glass-toast {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background: rgba(20, 20, 24, 0.94);
+    background: rgba(18, 19, 23, 0.94);
   }
   .cmd-row {
     height: 52px;
@@ -471,21 +435,22 @@ body {
   }
 }
 
-.reduce-motion *:not(.weapon-lava-1):not(.weapon-lava-2):not(.weapon-lava-3):not(.row-marquee-track),
+.reduce-motion *,
 .reduce-motion *::before,
 .reduce-motion *::after {
   animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg-ripple,
-  .css-glass-badge::after {
+  .cmd-row:hover .row-marquee-track,
+  .random-server-glow {
     animation: none !important;
   }
   .tactile-press,
-  .css-glass-btn,
-  .spotlight-card {
+  .cs-glass-btn,
+  .css-glass-btn {
     transition: none !important;
     transform: none !important;
   }

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo } from 'react'
 
 interface WeaponSvgProps {
   className?: string
@@ -59,100 +59,39 @@ function GrenadeSvg({ className = '' }: WeaponSvgProps) {
 }
 
 /**
- * 6-color CS 1.6 weapon objects placed directly behind the top-right GlassCard
- * (inspired by liquidglass.onemorethink.dev/docs/card) so they peek around the edges
- * and refract softly inside the frosted glass.
+ * Static CS 1.6 weapon silhouettes positioned behind the hero search area.
+ * Zero requestAnimationFrame loops and zero CSS drop-shadow filters for smooth 60fps UI.
  */
 export const CardWeaponGlow = memo(function CardWeaponGlow() {
-  const itemRefs = useRef<(HTMLSpanElement | null)[]>([])
-
-  useEffect(() => {
-    // Give each weapon random initial phases and incommensurable frequencies so paths never repeat or pause
-    const configs = Array.from({ length: 6 }, () => ({
-      px1: Math.random() * Math.PI * 2,
-      px2: Math.random() * Math.PI * 2,
-      py1: Math.random() * Math.PI * 2,
-      py2: Math.random() * Math.PI * 2,
-      pr: Math.random() * Math.PI * 2,
-      fx1: 0.22 + Math.random() * 0.16,
-      fx2: 0.13 + Math.random() * 0.11,
-      fy1: 0.25 + Math.random() * 0.18,
-      fy2: 0.14 + Math.random() * 0.12,
-      fr: 0.18 + Math.random() * 0.15,
-      ax: 24 + Math.random() * 20,
-      ay: 16 + Math.random() * 14,
-      ar: 9 + Math.random() * 8,
-    }))
-
-    let rafId = 0
-    const start = performance.now()
-
-    const tick = (now: number) => {
-      const t = (now - start) / 1000
-      for (let i = 0; i < configs.length; i += 1) {
-        const el = itemRefs.current[i]
-        if (!el) continue
-        const c = configs[i]
-        const x = Math.sin(t * c.fx1 + c.px1) * c.ax + Math.cos(t * c.fx2 + c.px2) * (c.ax * 0.45)
-        const y = Math.sin(t * c.fy1 + c.py1) * c.ay + Math.cos(t * c.fy2 + c.py2) * (c.ay * 0.45)
-        const rot = Math.sin(t * c.fr + c.pr) * c.ar
-        el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg)`
-      }
-      rafId = window.requestAnimationFrame(tick)
-    }
-
-    rafId = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(rafId)
-  }, [])
-
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-x-4 -inset-y-6 z-0 overflow-visible select-none"
+      className="pointer-events-none absolute -inset-x-4 -inset-y-6 z-0 overflow-visible select-none opacity-80"
     >
-      <span
-        ref={(el) => { itemRefs.current[0] = el }}
-        className="absolute top-[8%] left-[4%] will-change-transform"
-      >
-        <Ak47Svg className="h-11 w-auto text-[#a855f7]/65 drop-shadow-[0_0_18px_rgba(168,85,247,0.75)] sm:h-14" />
+      <span className="absolute top-[8%] left-[4%] -rotate-6">
+        <Ak47Svg className="h-11 w-auto text-white/[0.08] sm:h-14" />
       </span>
-      <span
-        ref={(el) => { itemRefs.current[1] = el }}
-        className="absolute bottom-[6%] left-[12%] will-change-transform"
-      >
-        <AwpSvg className="h-11 w-auto text-[#3b82f6]/65 drop-shadow-[0_0_18px_rgba(59,130,246,0.75)] sm:h-14" />
+      <span className="absolute bottom-[6%] left-[12%] rotate-3">
+        <AwpSvg className="h-11 w-auto text-[#3fb950]/[0.09] sm:h-14" />
       </span>
-      <span
-        ref={(el) => { itemRefs.current[2] = el }}
-        className="absolute top-[4%] left-[42%] will-change-transform"
-      >
-        <M4a1Svg className="h-11 w-auto text-[#f97316]/60 drop-shadow-[0_0_18px_rgba(249,115,22,0.7)] sm:h-14" />
+      <span className="absolute top-[4%] left-[42%] rotate-6">
+        <M4a1Svg className="h-11 w-auto text-white/[0.07] sm:h-14" />
       </span>
-      <span
-        ref={(el) => { itemRefs.current[3] = el }}
-        className="absolute bottom-[8%] left-[48%] will-change-transform"
-      >
-        <KnifeSvg className="h-9 w-auto text-[#22c55e]/65 drop-shadow-[0_0_16px_rgba(34,197,94,0.72)] sm:h-11" />
+      <span className="absolute bottom-[8%] left-[48%] -rotate-12">
+        <KnifeSvg className="h-9 w-auto text-[#d29922]/[0.09] sm:h-11" />
       </span>
-      <span
-        ref={(el) => { itemRefs.current[4] = el }}
-        className="absolute top-[18%] right-[6%] will-change-transform"
-      >
-        <DeagleSvg className="h-10 w-auto text-[#ef4444]/65 drop-shadow-[0_0_18px_rgba(239,68,68,0.75)] sm:h-13" />
+      <span className="absolute top-[18%] right-[6%] rotate-12">
+        <DeagleSvg className="h-10 w-auto text-[#f85149]/[0.09] sm:h-13" />
       </span>
-      <span
-        ref={(el) => { itemRefs.current[5] = el }}
-        className="absolute right-[12%] bottom-[8%] will-change-transform"
-      >
-        <GrenadeSvg className="h-10 w-auto text-[#eab308]/65 drop-shadow-[0_0_18px_rgba(234,179,8,0.75)] sm:h-12" />
+      <span className="absolute right-[12%] bottom-[8%] -rotate-6">
+        <GrenadeSvg className="h-10 w-auto text-[#3fb950]/[0.08] sm:h-12" />
       </span>
     </div>
   )
 })
 
 /**
- * Ambient 6-color CS 1.6 weapon silhouettes behind the main Liquid Glass UI.
- * Static, GPU-friendly layer so scrolling and animations stay smooth.
+ * Ambient static CS 1.6 weapon silhouettes behind the UI.
  */
 export const WeaponBackdrop = memo(function WeaponBackdrop() {
   return (
@@ -160,12 +99,12 @@ export const WeaponBackdrop = memo(function WeaponBackdrop() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     >
-      <Ak47Svg className="absolute top-[14%] left-[5%] w-44 -rotate-12 text-[#a855f7]/22 blur-[1px] drop-shadow-[0_0_28px_rgba(168,85,247,0.4)] sm:w-60" />
-      <AwpSvg className="absolute bottom-[16%] left-[4%] w-52 rotate-6 text-[#3b82f6]/22 blur-[1px] drop-shadow-[0_0_28px_rgba(59,130,246,0.4)] sm:w-72" />
-      <M4a1Svg className="absolute top-[10%] left-[44%] w-44 rotate-6 text-[#f97316]/20 blur-[1px] drop-shadow-[0_0_26px_rgba(249,115,22,0.38)] sm:w-56" />
-      <KnifeSvg className="absolute bottom-[14%] left-[42%] w-36 -rotate-15 text-[#22c55e]/22 blur-[1px] drop-shadow-[0_0_26px_rgba(34,197,94,0.4)] sm:w-44" />
-      <DeagleSvg className="absolute top-[42%] right-[5%] w-28 rotate-12 text-[#ef4444]/24 blur-[1px] drop-shadow-[0_0_26px_rgba(239,68,68,0.42)] sm:w-36" />
-      <GrenadeSvg className="absolute right-[10%] bottom-[16%] w-20 -rotate-12 text-[#eab308]/24 blur-[1px] drop-shadow-[0_0_26px_rgba(234,179,8,0.42)] sm:w-28" />
+      <Ak47Svg className="absolute top-[14%] left-[5%] w-44 -rotate-12 text-white/[0.04] sm:w-60" />
+      <AwpSvg className="absolute bottom-[16%] left-[4%] w-52 rotate-6 text-[#3fb950]/[0.05] sm:w-72" />
+      <M4a1Svg className="absolute top-[10%] left-[44%] w-44 rotate-6 text-white/[0.04] sm:w-56" />
+      <KnifeSvg className="absolute bottom-[14%] left-[42%] w-36 -rotate-15 text-[#d29922]/[0.05] sm:w-44" />
+      <DeagleSvg className="absolute top-[42%] right-[5%] w-28 rotate-12 text-[#f85149]/[0.05] sm:w-36" />
+      <GrenadeSvg className="absolute right-[10%] bottom-[16%] w-20 -rotate-12 text-[#3fb950]/[0.05] sm:w-28" />
     </div>
   )
 })

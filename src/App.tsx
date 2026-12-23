@@ -1615,7 +1615,7 @@ function ServerInspectorContent({
                                   type="button"
                                   onClick={() => setInspectedHour(hr)}
                                   onMouseEnter={() => setInspectedHour(hr)}
-                                  title={`${String(hr).padStart(2, '0')}:00 МСК — ${seen ? `~${Math.round(val)}/${maxSlots} игр.` : 'нет данных'}${hasBotHr ? ' (боты)' : suspNight ? ' (ночью битком — возможны боты)' : ''}`}
+                                  title={`${String(hr).padStart(2, '0')}:00 МСК — ${seen ? `~${Math.round(val)}/${maxSlots} игр.` : 'нет данных'}${hasBotHr ? ` (боты${srv.bot_hour_reasons?.[String(hr)] ? `: ${srv.bot_hour_reasons[String(hr)]}` : ''})` : suspNight ? ' (ночью битком — возможны боты)' : ''}`}
                                   className={`flex-1 cursor-pointer rounded-t-sm transition-all ${barColor} ${
                                     hr === activeHr
                                       ? 'ring-1 ring-white'
@@ -1663,6 +1663,11 @@ function ServerInspectorContent({
                                       ? 'живой онлайн'
                                       : 'мало игроков'}
                             </span>
+                            {activeHasBot && srv.bot_hour_reasons?.[String(activeHr)] && (
+                              <span className="w-full break-words border-t border-white/8 pt-1 text-[9.5px] text-amber-200/90">
+                                Причина: {srv.bot_hour_reasons[String(activeHr)]}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </>

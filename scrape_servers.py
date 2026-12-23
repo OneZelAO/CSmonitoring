@@ -712,6 +712,7 @@ def classify_bots(
     max_players: int,
     players: List[Dict[str, Any]],
     actual_players_count: int,
+    min_bots: int = 3,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Classify server bot presence into ('fake' | 'possible' | 'demo' | None, bot_note)."""
     n = actual_players_count
@@ -746,14 +747,18 @@ def classify_bots(
     if bot_prefix_count >= 5 or (m > 0 and bot_prefix_count * 2 >= m and bot_prefix_count >= 2):
         return "fake", f"Игроков с префиксом [BOT]: {bot_prefix_count} из {m}"
 
-    gen_nick_count = sum(1 for p in non_hltv if is_generated_bot_nick(p.get("name", "")))
+    gen_nicks = [str(p.get("name", "")).strip() for p in non_hltv if is_generated_bot_nick(p.get("name", ""))]
+    gen_nick_count = len(gen_nicks)
     if gen_nick_count >= 5 and m > 0 and (gen_nick_count / m) >= 0.80:
-        return "fake", f"Генератор ников ботов: {gen_nick_count} из {m}"
+        sample = ", ".join(gen_nicks[:3])
+        return "fake", f"Генератор ников ({gen_nick_count} из {m}): {sample}"
 
-    if bot_prefix_count >= 1:
-        return "possible", f"Игроков с префиксом [BOT]: {bot_prefix_count}"
-    if gen_nick_count >= 2:
-        return "possible", f"Подозрительные ники (генератор): {gen_nick_count} из {m}"
+    if bot_prefix_count >= min_bots:
+        sample = ", ".join(str(p.get("name", "")).strip() for p in bot_prefixed[:3])
+        return "possible", f"Префикс [BOT] ({bot_prefix_count}): {sample}"
+    if gen_nick_count >= min_bots:
+        sample = ", ".join(gen_nicks[:3])
+        return "possible", f"Подозрительные ники ({gen_nick_count}): {sample}"
 
     if m >= 6:
         scores = [int(p.get("score", 0) or 0) for p in non_hltv]
@@ -788,9 +793,9 @@ def classify_bots(
             if diffs and quantized >= len(diffs) * 0.75:
                 return "possible", "Ровный шаг времени входа (возможен плагин FakeFull)"
 
-    if info_bots >= 3:
+    if info_bots >= min_bots:
         return "possible", f"Играющих ботов в A2S_INFO: {info_bots}"
-    if info_players >= 6 and n > 0 and (info_players - info_bots - n) >= 3:
+    if info_players >= 6 and n > 0 and (info_players - info_bots - n) >= min_bots:
         return "possible", f"Расхождение списка игроков: {info_players} vs {n}"
 
     # 3. Check legit HLTV / Demo spectator bots
@@ -834,7 +839,7 @@ def parse_timeleft_seconds(raw: Any) -> Optional[int]:
 
 
 def inspect_a2s_rules(
-    addr: Tuple[str, int], timeout: float = 0.7
+    addr: Tuple[str, int], timeout: float = 0.7, min_bots: int = 3
 ) -> Tuple[Optional[int], Optional[str], Optional[str], Optional[str]]:
     """Query A2S_RULES once to compute map elapsed seconds, bot/redirect CVARs, and sv_contact."""
     if not HAS_A2S:
@@ -886,7 +891,7 @@ def inspect_a2s_rules(
             plugin_status = "fake"
             plugin_note = f"Бот-плагин в A2S_RULES ({bk}={bval})"
             break
-        if 1 <= bval <= 4 and not plugin_status:
+        if min_bots <= bval <= 4 and not plugin_status:
             plugin_status = "possible"
             plugin_note = f"Бот-плагин в A2S_RULES ({bk}={bval})"
 
@@ -950,7 +955,9 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
                 or (old_m not in ("", "unknown") and cur_m not in ("", "unknown") and old_m != cur_m)
             )
             if need_rules:
-                elapsed_sec, r_status, r_note, sv_contact = inspect_a2s_rules(addr, timeout=0.7)
+                _h_msk = (datetime.now(timezone.utc) + timedelta(hours=3)).hour
+                _min_bots = 4 if (_h_msk >= 23 or _h_msk < 8) else 3
+                elapsed_sec, r_status, r_note, sv_contact = inspect_a2s_rules(addr, timeout=0.7, min_bots=_min_bots)
                 if elapsed_sec is not None and elapsed_sec >= 0:
                     srv["_rules_map_changed_at"] = (
                         datetime.now(timezone.utc) - timedelta(seconds=elapsed_sec)
@@ -999,8 +1006,10 @@ def _probe_single_a2s(srv: Dict[str, Any], prev_cache: Dict[str, Dict[str, Any]]
         if players_ok or srv["players"] == 0:
             if detect_has_hltv(info_bots, plist):
                 srv["has_hltv"] = True
+            _h_msk = (datetime.now(timezone.utc) + timedelta(hours=3)).hour
+            _min_bots = 4 if (_h_msk >= 23 or _h_msk < 8) else 3
             bot_status, bot_note = classify_bots(
-                srv["players"], info_bots, srv["max_players"], plist, actual_players_count
+                srv["players"], info_bots, srv["max_players"], plist, actual_players_count, min_bots=_min_bots
             )
             r_b_status = srv.pop("_rules_bot_status", None)
             r_b_note = srv.pop("_rules_bot_note", None)
@@ -1403,8 +1412,22 @@ def update_hourly_profile(
         and sum(sw_hist) == 0
     )
 
+    raw_reasons = old_srv.get("bot_hour_reasons")
+    bot_reasons: Dict[str, str] = (
+        {str(k): str(v) for k, v in raw_reasons.items() if str(v).strip()}
+        if isinstance(raw_reasons, dict)
+        else {}
+    )
+
     if is_bot_now or night_flat_suspect:
         bot_mask |= (1 << h_msk)
+        reason_txt = (
+            str(srv.get("bot_note") or "").strip()
+            if is_bot_now
+            else f"Ровный онлайн {players}/{srv.get('max_players', 32)} >1 ч без смены карты"
+        )
+        if reason_txt:
+            bot_reasons[str(h_msk)] = reason_txt[:140]
         if h_msk in night_hours:
             if not old_srv.get("night_bots_at") or old_srv.get("night_bots_cleared_at"):
                 srv["night_bots_at"] = now_msk.strftime("%H:%M МСК")
@@ -1425,10 +1448,13 @@ def update_hourly_profile(
                 srv["night_bots_cleared_at"] = now_msk.strftime("%H:%M МСК")
         elif old_ts > 0 and (now_ts - old_ts) >= 48 * 3600:
             bot_mask = 0
+            bot_reasons = {}
 
     srv["hourly_avg"] = hourly_avg
     srv["hourly_seen_mask"] = seen_mask
     srv["bot_hours_mask"] = bot_mask
+    if bot_reasons:
+        srv["bot_hour_reasons"] = bot_reasons
 
     # Compute exact or hourly bot window (only when bots were actually observed)
     nb_at = str(srv.get("night_bots_at") or "").replace(" МСК", "").strip()

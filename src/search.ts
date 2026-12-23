@@ -57,6 +57,7 @@ export interface ServerItem {
   night_bots_at?: string
   night_bots_cleared_at?: string
   bot_window?: string
+  bot_hour_reasons?: Record<string, string>
   top_fraggers?: TopFraggerEntry[]
   frag_is_test?: boolean
   trust_factors?: TrustFactors

@@ -970,10 +970,8 @@ function ServerInspectorContent({
   allServers,
   similarServers,
   isFav,
-  isHiddenIp,
   reduceMotion,
   onToggleFav,
-  onToggleHideIp,
   onSelectSimilar,
   onOpenEmbed,
   onRecordRecent,
@@ -1245,17 +1243,6 @@ function ServerInspectorContent({
                   <span className="bot-pill bot-pill-demo">HLTV</span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => onToggleHideIp(srv.ip)}
-                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
-                  isHiddenIp
-                    ? 'border-white/40 bg-white/15 text-white'
-                    : 'border-white/15 bg-white/[0.05] text-neutral-300 hover:border-red-400/40 hover:text-red-300'
-                }`}
-              >
-                {isHiddenIp ? '✓ Скрыт (вернуть)' : '🚫 Скрыть'}
-              </button>
             </div>
 
             {/* Trust Score Bar */}
@@ -1545,10 +1532,18 @@ function ServerInspectorContent({
 
                     {hAvg && (
                       <>
+                        <div className="text-[9.5px] text-neutral-400">
+                          Средний онлайн по времени суток (из {maxSlots} слотов):
+                        </div>
                         <div className="grid grid-cols-4 gap-1 text-center text-[9.5px]">
                           {periodStats.map((ps) => (
                             <div
                               key={ps.label}
+                              title={
+                                ps.avg !== null
+                                  ? `Средний онлайн (${ps.label}): ~${ps.avg} из ${maxSlots} игроков`
+                                  : `Нет данных за период ${ps.label}`
+                              }
                               className={`rounded-lg border px-1 py-1 ${
                                 ps.hasBot
                                   ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
@@ -1762,7 +1757,6 @@ export default function App() {
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
   const [selectedMode, setSelectedMode] = useState<ModeId | null>(null)
   const [activePage, setActivePage] = useState<ActivePage>('servers')
-  const [botsHelpOpen, setBotsHelpOpen] = useState(false)
   const [isTurbo, setIsTurbo] = useState(false)
   const [hasInteracted, setHasInteracted] = useState<boolean>(() =>
     window.location.hash.startsWith('#server='),
@@ -2237,10 +2231,9 @@ export default function App() {
       <div className="bg-ambient" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-32 sm:px-5 sm:pt-6 sm:pb-24">
-        {/* Top-right Liquid Glass Stats Card (with 6-color CS 1.6 weapons moving behind) + Settings */}
+        {/* Top-right Liquid Glass Stats Card + Settings */}
         <div className="flex items-start justify-end gap-2.5">
-          <div className="relative isolate flex-1 sm:flex-none">
-            <CardWeaponGlow />
+          <div className="relative flex-1 sm:flex-none">
             <div className="relative z-10 w-full rounded-[24px] border border-white/25 bg-[#141418]/35 px-4 py-2.5 text-xs text-neutral-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-[2px] backdrop-saturate-150 sm:min-w-[275px]">
               {loadError ? (
                 <div className="text-[11px] text-neutral-400">{loadError}</div>
@@ -2290,10 +2283,11 @@ export default function App() {
 
         {/* 1. Floating Search-First Hero (Centered Start Screen -> Top Bar on Action) */}
         <div
-          className={`flex flex-col items-center gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`relative isolate flex flex-col items-center gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isStartScreen ? 'my-auto pb-12' : ''
           }`}
         >
+          <CardWeaponGlow />
           {/* Clickable Liquid Glass Logo -> Home */}
           <button
             type="button"
@@ -2613,28 +2607,7 @@ export default function App() {
                   <span>Сервер</span>
                   <span className="text-right">Игроки</span>
                   <span />
-                  <GlassPopover open={botsHelpOpen} onOpenChange={setBotsHelpOpen} from="top">
-                    <GlassPopoverTrigger className="mx-auto h-5 w-5 min-w-0 px-0 text-[10px] font-bold">
-                      ?
-                    </GlassPopoverTrigger>
-                    <GlassPopoverContent over="edge" side="bottom" align="end" className="w-64 p-3">
-                      <div className="flex flex-col gap-2 text-[11px]">
-                        <div className="font-bold text-white">Индикаторы ботов</div>
-                        <div className="flex items-center gap-2">
-                          <span className="bot-dot shrink-0" style={{ backgroundColor: '#3fb950' }} />
-                          <span className="text-[#7ee787]">Демо (HLTV) — служебный бот записи демо</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="bot-dot shrink-0" style={{ backgroundColor: '#d29922' }} />
-                          <span className="text-[#f2cc60]">Возможны боты — часть игроков похожа на ботов</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="bot-dot shrink-0" style={{ backgroundColor: '#f85149' }} />
-                          <span className="text-[#ffa198]">Фейк-онлайн — поддельный онлайн</span>
-                        </div>
-                      </div>
-                    </GlassPopoverContent>
-                  </GlassPopover>
+                  <span />
                 </div>
 
                 <div>

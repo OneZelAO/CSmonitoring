@@ -79,9 +79,9 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
       fy1: 0.25 + Math.random() * 0.18,
       fy2: 0.14 + Math.random() * 0.12,
       fr: 0.18 + Math.random() * 0.15,
-      ax: 16 + Math.random() * 12,
-      ay: 14 + Math.random() * 10,
-      ar: 8 + Math.random() * 7,
+      ax: 24 + Math.random() * 20,
+      ay: 16 + Math.random() * 14,
+      ar: 9 + Math.random() * 8,
     }))
 
     let rafId = 0
@@ -108,25 +108,43 @@ export const CardWeaponGlow = memo(function CardWeaponGlow() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-3 z-0 flex items-center justify-between gap-1 overflow-visible px-1 select-none"
+      className="pointer-events-none absolute -inset-x-4 -inset-y-6 z-0 overflow-visible select-none"
     >
-      <span ref={(el) => { itemRefs.current[0] = el }} className="shrink-0 will-change-transform">
-        <Ak47Svg className="h-5 w-auto text-[#a855f7] drop-shadow-[0_0_6px_rgba(168,85,247,0.8)]" />
+      <span
+        ref={(el) => { itemRefs.current[0] = el }}
+        className="absolute top-[8%] left-[4%] will-change-transform"
+      >
+        <Ak47Svg className="h-11 w-auto text-[#a855f7]/65 drop-shadow-[0_0_18px_rgba(168,85,247,0.75)] sm:h-14" />
       </span>
-      <span ref={(el) => { itemRefs.current[1] = el }} className="shrink-0 will-change-transform">
-        <AwpSvg className="h-5 w-auto text-[#3b82f6] drop-shadow-[0_0_6px_rgba(59,130,246,0.8)]" />
+      <span
+        ref={(el) => { itemRefs.current[1] = el }}
+        className="absolute bottom-[6%] left-[12%] will-change-transform"
+      >
+        <AwpSvg className="h-11 w-auto text-[#3b82f6]/65 drop-shadow-[0_0_18px_rgba(59,130,246,0.75)] sm:h-14" />
       </span>
-      <span ref={(el) => { itemRefs.current[2] = el }} className="shrink-0 will-change-transform">
-        <M4a1Svg className="h-5 w-auto text-[#f97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.8)]" />
+      <span
+        ref={(el) => { itemRefs.current[2] = el }}
+        className="absolute top-[4%] left-[42%] will-change-transform"
+      >
+        <M4a1Svg className="h-11 w-auto text-[#f97316]/60 drop-shadow-[0_0_18px_rgba(249,115,22,0.7)] sm:h-14" />
       </span>
-      <span ref={(el) => { itemRefs.current[3] = el }} className="shrink-0 will-change-transform">
-        <KnifeSvg className="h-4 w-auto text-[#22c55e] drop-shadow-[0_0_6px_rgba(34,197,94,0.8)]" />
+      <span
+        ref={(el) => { itemRefs.current[3] = el }}
+        className="absolute bottom-[8%] left-[48%] will-change-transform"
+      >
+        <KnifeSvg className="h-9 w-auto text-[#22c55e]/65 drop-shadow-[0_0_16px_rgba(34,197,94,0.72)] sm:h-11" />
       </span>
-      <span ref={(el) => { itemRefs.current[4] = el }} className="shrink-0 will-change-transform">
-        <DeagleSvg className="h-5 w-auto text-[#ef4444] drop-shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
+      <span
+        ref={(el) => { itemRefs.current[4] = el }}
+        className="absolute top-[18%] right-[6%] will-change-transform"
+      >
+        <DeagleSvg className="h-10 w-auto text-[#ef4444]/65 drop-shadow-[0_0_18px_rgba(239,68,68,0.75)] sm:h-13" />
       </span>
-      <span ref={(el) => { itemRefs.current[5] = el }} className="shrink-0 will-change-transform">
-        <GrenadeSvg className="h-5 w-auto text-[#eab308] drop-shadow-[0_0_6px_rgba(234,179,8,0.8)]" />
+      <span
+        ref={(el) => { itemRefs.current[5] = el }}
+        className="absolute right-[12%] bottom-[8%] will-change-transform"
+      >
+        <GrenadeSvg className="h-10 w-auto text-[#eab308]/65 drop-shadow-[0_0_18px_rgba(234,179,8,0.75)] sm:h-12" />
       </span>
     </div>
   )

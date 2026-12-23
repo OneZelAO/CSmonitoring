@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import type { ServerItem } from '../search'
 import type { RecentServerEntry, WatchlistHit } from '../lib/features'
-import { GlassButton, GlassCard, toast } from './css-glass-ui'
-import { DownloadVdfIcon } from './CsIcons'
+import { GlassButton, GlassCard } from './liquid-glass'
+import { toast } from './liquid-glass/glass-toast'
 
 const CONSOLE_PRESETS = [
   {
@@ -72,10 +72,9 @@ export function GuideView() {
           <a
             href="./MasterServers.vdf"
             download="MasterServers.vdf"
-            className="inline-flex items-center justify-center gap-1.5 cs-chamfer-sm border border-[#3fb950]/45 bg-[#3fb950]/15 px-4 py-2 text-xs font-semibold text-white transition hover:border-[#3fb950]/75 hover:bg-[#3fb950]/25"
+            className="inline-flex items-center justify-center rounded-full border border-white/30 bg-white/12 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
           >
-            <DownloadVdfIcon size={14} className="text-[#3fb950]" />
-            Скачать MasterServers.vdf
+            ⬇ Скачать MasterServers.vdf
           </a>
         </div>
       </GlassCard>

@@ -12,11 +12,11 @@ export interface WeaponModelItem {
 }
 
 export const WEAPON_CATEGORIES: { key: WeaponCategory; label: string; file: string }[] = [
-  { key: 'deagle', label: 'Deagle', file: '/models_deagle.json' },
-  { key: 'm4a1', label: 'Эмка (M4A1)', file: '/models_m4a1.json' },
-  { key: 'usp', label: 'USP', file: '/models_usp.json' },
-  { key: 'ak47', label: 'Калаш (AK-47)', file: '/models_ak47.json' },
-  { key: 'c4', label: 'Бомба (C4)', file: '/models_c4.json' },
+  { key: 'deagle', label: 'Deagle', file: './models_deagle.json' },
+  { key: 'm4a1', label: 'Эмка (M4A1)', file: './models_m4a1.json' },
+  { key: 'usp', label: 'USP', file: './models_usp.json' },
+  { key: 'ak47', label: 'Калаш (AK-47)', file: './models_ak47.json' },
+  { key: 'c4', label: 'Бомба (C4)', file: './models_c4.json' },
 ]
 
 interface ModelsGalleryProps {

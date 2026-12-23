@@ -12,30 +12,57 @@ import {
   GlassButton,
   GlassCard,
   GlassCounter,
-  GlassLayer,
-  GlassSlideToConfirm,
-  GlassStyles,
-  GlassSwap,
-  GlassTabs,
-  type GlassTabOption,
-} from '@/components/liquid-glass'
-import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
-import {
   GlassDialog,
   GlassDialogClose,
   GlassDialogContent,
   GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
-} from '@/components/liquid-glass/glass-dialog'
-import {
   GlassPopover,
   GlassPopoverContent,
   GlassPopoverTrigger,
-} from '@/components/liquid-glass/glass-popover'
-import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
-import { Switch } from '@/components/liquid-glass/controls/Switch'
-import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
+  GlassSlideToConfirm,
+  GlassSwap,
+  GlassTabs,
+  GlassToaster,
+  RangeSlider,
+  Switch,
+  toast,
+  type GlassTabOption,
+} from '@/components/css-glass-ui'
+import {
+  Ak47Icon,
+  AwpIcon,
+  BoostBoltIcon,
+  BotSkullIcon,
+  C4Icon,
+  ClockHudIcon,
+  CopyClipIcon,
+  CrosshairIcon,
+  DeagleIcon,
+  DiceIcon,
+  DownloadVdfIcon,
+  GearHudIcon,
+  GrenadeIcon,
+  KnifeIcon,
+  M4a1Icon,
+  ManualBookIcon,
+  MoonIcon,
+  NoteHudIcon,
+  SearchScopeIcon,
+  ServerStackIcon,
+  ShareLinkIcon,
+  ShieldCheckIcon,
+  SquadIcon,
+  StarBadgeIcon,
+  TagWidgetIcon,
+  TrendChartIcon,
+  TrophyHudIcon,
+  UspIcon,
+  VipCrownIcon,
+  WarningTriIcon,
+} from '@/components/CsIcons'
+import { ModelsGallery, WEAPON_CATEGORIES, type WeaponCategory } from './components/ModelsGallery'
 import { scoreServer, type BotStatus, type ServerItem } from './search'
 import { GuideView, PulseView, WatchlistView } from './components/ExtraModals'
 import { MapPreview } from './components/MapPreview'
@@ -85,7 +112,15 @@ const DEFAULT_SETTINGS: MonitorSettings = {
 
 const COUNTRY_TABS: readonly GlassTabOption<CountryTab>[] = [
   { value: 'ALL', label: 'Все' },
-  { value: 'FAV', label: '⭐ Избранное' },
+  {
+    value: 'FAV',
+    label: (
+      <span className="inline-flex items-center gap-1">
+        <StarBadgeIcon size={12} filled className="text-[#d29922]" />
+        Избранное
+      </span>
+    ),
+  },
   { value: 'RU', label: 'RU' },
   { value: 'UA', label: 'UA' },
   { value: 'BY', label: 'BY' },
@@ -94,7 +129,15 @@ const COUNTRY_TABS: readonly GlassTabOption<CountryTab>[] = [
 ]
 
 const SORT_TABS: readonly GlassTabOption<SortMode>[] = [
-  { value: 'random', label: '🎲 Случайно' },
+  {
+    value: 'random',
+    label: (
+      <span className="inline-flex items-center gap-1">
+        <DiceIcon size={12} />
+        Случайно
+      </span>
+    ),
+  },
   { value: 'players', label: 'По онлайну' },
   { value: 'slots', label: 'По слотам' },
 ]
@@ -563,7 +606,8 @@ function ServerDescriptionCard({ srv }: { srv: ServerItem }) {
   return (
     <GlassCard material="clear" className="rounded-3xl p-4">
       <div className="mb-2 flex items-center gap-2 text-xs font-bold text-neutral-100">
-        <span>📝 Описание и плюшки сервера</span>
+        <NoteHudIcon size={14} className="text-neutral-300" />
+        <span>Описание и плюшки сервера</span>
       </div>
       {perks.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1.5">
@@ -587,7 +631,7 @@ function ServerDescriptionCard({ srv }: { srv: ServerItem }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 text-[10.5px] font-medium text-sky-300 transition hover:border-sky-400/50 hover:bg-sky-400/20 hover:text-sky-200"
             >
-              <span>🔗</span>
+              <ShareLinkIcon size={12} />
               <span>{formatLinkLabel(url)}</span>
             </a>
           ))}
@@ -748,7 +792,10 @@ function OnlineSparkline({ history, maxPlayers }: { history?: number[]; maxPlaye
   return (
     <div className="mt-2.5 border-t border-white/8 pt-2">
       <div className="mb-1 flex items-center justify-between text-[10px] text-neutral-400">
-        <span>📈 Динамика онлайна за 24 ч</span>
+        <span className="inline-flex items-center gap-1.5">
+          <TrendChartIcon size={12} className="text-[#3fb950]" />
+          Динамика онлайна за 24 ч
+        </span>
         <span className="font-mono text-neutral-500">
           мин {Math.min(...pts)} • макс {Math.max(...pts)}
         </span>
@@ -775,12 +822,7 @@ function OnlineSparkline({ history, maxPlayers }: { history?: number[]; maxPlaye
 }
 
 function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  )
+  return <SearchScopeIcon size={16} />
 }
 
 interface CommandRowProps {
@@ -972,11 +1014,11 @@ const CommandRow = memo(function CommandRow({
           onToggleFav(srv.ip)
         }}
         title={isFav ? 'Убрать из избранного' : 'В избранное'}
-        className={`tactile-press text-center text-sm ${
-          isFav ? 'text-white' : 'text-neutral-500 hover:text-neutral-200'
+        className={`tactile-press inline-flex items-center justify-center ${
+          isFav ? 'text-[#d29922]' : 'text-neutral-500 hover:text-neutral-200'
         }`}
       >
-        {isFav ? '★' : '☆'}
+        <StarBadgeIcon size={14} filled={isFav} />
       </button>
     </div>
   )
@@ -1015,6 +1057,7 @@ function ServerInspectorContent({
 }: InspectorContentProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [inspectedHour, setInspectedHour] = useState<number | null>(null)
+  const [monitoringTab, setMonitoringTab] = useState<'sites' | 'promo'>('sites')
 
   const isOnline = (srv.max_players || 0) > 0
   const pct = isOnline ? Math.min(100, Math.round((srv.players / srv.max_players) * 100)) : 0
@@ -1023,16 +1066,7 @@ function ServerInspectorContent({
   const handleActionConnect = async () => {
     onRecordRecent(srv)
     const url = `steam://connect/${encodeURIComponent(srv.ip)}`
-    if (!reduceMotion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      sweepPage({
-        at: { x: 0.5, y: 0.85 },
-        from: 'bottom',
-        colors: ['#FFFFFF', '#D4D4D8', '#18181B', '#FFFFFF'],
-        work: new Promise<void>((resolve) => window.setTimeout(resolve, 260)),
-        change: () => {},
-      })
-    }
-    await new Promise<void>((resolve) => window.setTimeout(resolve, reduceMotion ? 60 : 280))
+    await new Promise<void>((resolve) => window.setTimeout(resolve, reduceMotion ? 40 : 120))
     window.location.href = url
     toast.success({ title: 'Подключение через Steam', description: srv.ip })
   }
@@ -1078,7 +1112,10 @@ function ServerInspectorContent({
                   }}
                   className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
                 >
-                  <span>{isFav ? '★ Убрать из избранного' : '☆ В избранное'}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <StarBadgeIcon size={13} filled={isFav} className={isFav ? 'text-[#d29922]' : 'text-neutral-400'} />
+                    {isFav ? 'Убрать из избранного' : 'В избранное'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1090,7 +1127,10 @@ function ServerInspectorContent({
                   }}
                   className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
                 >
-                  <span>🔗 Поделиться ссылкой</span>
+                  <span className="inline-flex items-center gap-2">
+                    <ShareLinkIcon size={13} className="text-neutral-400" />
+                    Поделиться ссылкой
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1100,7 +1140,10 @@ function ServerInspectorContent({
                   }}
                   className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-200 hover:bg-white/10 hover:text-white"
                 >
-                  <span>🏷 Виджет админу</span>
+                  <span className="inline-flex items-center gap-2">
+                    <TagWidgetIcon size={13} className="text-neutral-400" />
+                    Виджет админу
+                  </span>
                 </button>
                 {similarServers.length > 0 && (
                   <div className="mt-1 border-t border-white/10 pt-1.5">
@@ -1274,7 +1317,10 @@ function ServerInspectorContent({
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="font-semibold text-neutral-200">🔍 Проверка сервера</span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-200">
+                  <ShieldCheckIcon size={13} className="text-[#3fb950]" />
+                  Проверка сервера
+                </span>
                 {hasHltvBadge(srv) && (
                   <span className="bot-pill bot-pill-demo">HLTV</span>
                 )}
@@ -1297,7 +1343,10 @@ function ServerInspectorContent({
               </div>
               {(srv.bot_window || srv.night_bots_at) && (
                 <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-amber-300/95">
-                  <span>🤖 Боты на сервере:</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <BotSkullIcon size={12} className="text-[#d29922]" />
+                    Боты на сервере:
+                  </span>
                   <span className="font-mono font-semibold">
                     {srv.bot_window || `с ${srv.night_bots_at}`}
                   </span>
@@ -1348,7 +1397,10 @@ function ServerInspectorContent({
                               : '#f85149',
                     }}
                   />
-                  <span>⏱ Удержание:</span>
+                  <span className="inline-flex items-center gap-1">
+                    <ClockHudIcon size={11} className="text-neutral-400" />
+                    Удержание:
+                  </span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <strong className="text-right text-neutral-100">
@@ -1418,7 +1470,10 @@ function ServerInspectorContent({
                             : '#3fb950',
                     }}
                   />
-                  <span>🛡 Фейк-коннекты:</span>
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheckIcon size={11} className="text-neutral-400" />
+                    Фейк-коннекты:
+                  </span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <strong className="text-right text-neutral-100">
@@ -1454,31 +1509,258 @@ function ServerInspectorContent({
                 )}
               </div>
 
-              <div className="flex min-h-8 flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
-                <span className="flex items-center gap-2 text-neutral-400">
-                  <span
-                    className="bot-dot shrink-0"
-                    style={{ backgroundColor: sourcesList.length > 1 ? '#3fb950' : '#71717a' }}
-                  />
-                  <span>Мониторинги (инфо):</span>
-                </span>
-                <div className="flex flex-wrap items-center justify-end gap-1">
-                  {sourcesList.length > 0 ? (
-                    sourcesList.map((srcName) => (
-                      <span
-                        key={srcName}
-                        className="rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-neutral-200"
-                      >
-                        {srcName}
+              {(() => {
+                // Build normalized list of monitoring entries from srv.monitorings or fallback srv.source
+                const rawKeys = (srv.source || '')
+                  .split(',')
+                  .map((x) => x.trim().toLowerCase())
+                  .filter(Boolean)
+                const hasStructured = Array.isArray(srv.monitorings) && srv.monitorings.length > 0
+                const monitoringEntries = hasStructured
+                  ? srv.monitorings!.map((m) => ({
+                      source: m.source.toLowerCase(),
+                      label: m.label || sourceLabels[m.source.toLowerCase()] || m.source.toUpperCase(),
+                      url: m.url,
+                      rank: m.rank,
+                      promo: m.promo || [],
+                      promo_active: Boolean(m.promo_active || (m.promo && m.promo.length > 0)),
+                      promo_first_seen: m.promo_first_seen,
+                      promo_last_seen: m.promo_last_seen,
+                      promo_label: m.promo_label,
+                    }))
+                  : rawKeys.map((key) => ({
+                      source: key,
+                      label: sourceLabels[key] || key.toUpperCase(),
+                      url: key === 'gamemonitoring' && srv.gm_id ? `https://gamemonitoring.net/servers/${srv.gm_id}` : undefined,
+                      rank: undefined as number | undefined,
+                      promo: [] as string[],
+                      promo_active: false,
+                      promo_first_seen: undefined as string | undefined,
+                      promo_last_seen: undefined as string | undefined,
+                      promo_label: undefined as string | undefined,
+                    }))
+                const promoEntries = monitoringEntries.filter((m) => m.promo_active || m.promo.length > 0)
+
+                // Compare server feature tags against allServers rarity
+                const FEATURE_LABELS: Record<string, string> = {
+                  free_vip: 'Free VIP',
+                  vip: 'VIP',
+                  skins: 'Скины',
+                  parachute: 'Парашют',
+                  '1000fps': '1000 FPS / ReHLDS',
+                  no_bots: 'Без ботов',
+                  girls_vip: 'VIP девушкам',
+                  double_jump: '2× прыжок',
+                  damager: 'Дамагер',
+                  rs: 'ResetScore',
+                }
+                const srvTags = (srv.auto_tags || []).filter((t) => t in FEATURE_LABELS)
+                const totalBase = Math.max(1, allServers.length)
+                const featureStats = srvTags.map((tag) => {
+                  let count = 0
+                  for (const other of allServers) {
+                    if (other.auto_tags?.includes(tag)) count += 1
+                  }
+                  const sharePct = Math.round((count / totalBase) * 100)
+                  return { tag, label: FEATURE_LABELS[tag], sharePct, rare: sharePct > 0 && sharePct < 25 }
+                })
+
+                const fmtShortDate = (iso?: string) => {
+                  if (!iso) return ''
+                  const d = new Date(iso)
+                  if (Number.isNaN(d.getTime())) return ''
+                  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`
+                }
+
+                const hasAvgDiff =
+                  typeof srv.promo_baseline_avg === 'number' && typeof srv.promo_active_avg === 'number'
+                const avgDiff = hasAvgDiff
+                  ? Math.round((srv.promo_active_avg! - srv.promo_baseline_avg!) * 10) / 10
+                  : 0
+
+                return (
+                  <div className="cs-chamfer-sm flex flex-col gap-2 border border-white/10 bg-black/30 p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-neutral-300 font-semibold">
+                        <span
+                          className="bot-dot shrink-0"
+                          style={{
+                            backgroundColor:
+                              promoEntries.length > 0 ? '#d29922' : sourcesList.length > 1 ? '#3fb950' : '#71717a',
+                          }}
+                        />
+                        Мониторинги ({monitoringEntries.length})
                       </span>
-                    ))
-                  ) : (
-                    <span className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-400">
-                      Локальная база
-                    </span>
-                  )}
-                </div>
-              </div>
+                      <div className="cs-chamfer-sm inline-flex border border-white/12 bg-black/40 p-0.5 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() => setMonitoringTab('sites')}
+                          className={`cs-chamfer-sm px-2 py-0.5 font-semibold transition ${
+                            monitoringTab === 'sites'
+                              ? 'bg-white/18 text-white'
+                              : 'text-neutral-400 hover:text-neutral-200'
+                          }`}
+                        >
+                          Площадки
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMonitoringTab('promo')}
+                          className={`cs-chamfer-sm inline-flex items-center gap-1 px-2 py-0.5 font-semibold transition ${
+                            monitoringTab === 'promo'
+                              ? promoEntries.length > 0
+                                ? 'bg-[#d29922]/25 text-[#f2cc60]'
+                                : 'bg-white/18 text-white'
+                              : 'text-neutral-400 hover:text-neutral-200'
+                          }`}
+                        >
+                          <BoostBoltIcon size={10} className={promoEntries.length > 0 ? 'text-[#3fb950]' : ''} />
+                          Буст / VIP
+                          {promoEntries.length > 0 && (
+                            <span className="ml-0.5 rounded bg-[#3fb950]/25 px-1 font-mono text-[9px] text-[#7ee787]">
+                              {promoEntries.length}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {monitoringTab === 'sites' ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {monitoringEntries.length > 0 ? (
+                          monitoringEntries.map((m) => {
+                            const hasBoost = m.promo.includes('boost')
+                            const hasVip = m.promo.includes('vip')
+                            const hasTop = m.promo.includes('top')
+                            const chip = (
+                              <span
+                                className={`cs-chamfer-sm inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] transition ${
+                                  hasBoost
+                                    ? 'border-[#3fb950]/45 bg-[#3fb950]/12 text-[#b4f1be]'
+                                    : hasVip || hasTop
+                                      ? 'border-[#d29922]/45 bg-[#d29922]/12 text-[#f2cc60]'
+                                      : 'border-white/15 bg-white/[0.05] text-neutral-200'
+                                }`}
+                              >
+                                <span>{m.label}</span>
+                                {typeof m.rank === 'number' && m.rank < 9999 && (
+                                  <span className="text-[9px] text-neutral-400">#{m.rank}</span>
+                                )}
+                                {hasBoost && (
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#3fb950]">
+                                    <BoostBoltIcon size={9} />
+                                    Boost
+                                  </span>
+                                )}
+                                {hasVip && (
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#d29922]">
+                                    <VipCrownIcon size={9} />
+                                    VIP
+                                  </span>
+                                )}
+                                {!hasBoost && !hasVip && hasTop && (
+                                  <span className="text-[9px] font-bold text-[#d29922]">TOP</span>
+                                )}
+                              </span>
+                            )
+                            return m.url ? (
+                              <a
+                                key={m.source}
+                                href={m.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:opacity-90"
+                                title={`Открыть на ${m.label}`}
+                              >
+                                {chip}
+                              </a>
+                            ) : (
+                              <span key={m.source}>{chip}</span>
+                            )
+                          })
+                        ) : (
+                          <span className="cs-chamfer-sm border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-neutral-400">
+                            Локальная база
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1.5 text-[10.5px]">
+                        {promoEntries.length > 0 ? (
+                          <>
+                            {promoEntries.map((m) => (
+                              <div
+                                key={m.source}
+                                className="cs-chamfer-sm flex items-center justify-between gap-2 border border-white/10 bg-white/[0.04] px-2 py-1"
+                              >
+                                <span className="inline-flex items-center gap-1.5 font-medium text-neutral-100">
+                                  {m.promo.includes('boost') ? (
+                                    <BoostBoltIcon size={11} className="text-[#3fb950]" />
+                                  ) : (
+                                    <VipCrownIcon size={11} className="text-[#d29922]" />
+                                  )}
+                                  {m.label}
+                                  {m.promo_label && (
+                                    <span className="font-mono text-[9.5px] text-neutral-300">· {m.promo_label}</span>
+                                  )}
+                                </span>
+                                <span className="font-mono text-[9.5px] text-neutral-400">
+                                  {m.promo_first_seen ? `с ${fmtShortDate(m.promo_first_seen)}` : 'активен'}
+                                </span>
+                              </div>
+                            ))}
+                            {hasAvgDiff && (
+                              <div className="flex items-center justify-between rounded border border-white/8 bg-black/30 px-2 py-1 text-[10px]">
+                                <span className="text-neutral-400">Приток онлайна (ср.):</span>
+                                <span
+                                  className={`font-mono font-bold ${
+                                    avgDiff > 0 ? 'text-[#7ee787]' : avgDiff < 0 ? 'text-[#ffa198]' : 'text-neutral-300'
+                                  }`}
+                                >
+                                  {srv.promo_baseline_avg} → {srv.promo_active_avg} ({avgDiff >= 0 ? `+${avgDiff}` : avgDiff})
+                                </span>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div className="cs-chamfer-sm border border-white/8 bg-white/[0.025] px-2.5 py-1.5 text-neutral-400">
+                            <span className="font-semibold text-neutral-200">Буст не обнаружен</span>
+                            <div className="mt-0.5 text-[9.5px] text-neutral-500">
+                              {hasStructured
+                                ? 'На найденных площадках платные метки Boost / VIP сейчас не зафиксированы.'
+                                : 'Подробные метки Boost / VIP появятся после следующего обновления базы скрапером.'}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {featureStats.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 border-t border-white/8 pt-1.5">
+                        <span className="mr-0.5 text-[9.5px] text-neutral-500">Фичи:</span>
+                        {featureStats.map((f) => (
+                          <span
+                            key={f.tag}
+                            title={
+                              f.rare
+                                ? `Редкая фича — есть примерно у ${f.sharePct}% серверов в базе`
+                                : `Есть примерно у ${f.sharePct}% серверов в базе`
+                            }
+                            className={`cs-chamfer-sm border px-1.5 py-0.5 text-[9.5px] font-medium ${
+                              f.rare
+                                ? 'border-[#3fb950]/45 bg-[#3fb950]/10 text-[#b4f1be]'
+                                : 'border-white/10 bg-white/[0.04] text-neutral-300'
+                            }`}
+                          >
+                            {f.label}
+                            {f.rare && <span className="ml-1 font-mono text-[8.5px] text-[#7ee787]">{f.sharePct}%</span>}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
 
               <div className="flex min-h-8 flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-1">
                 <span className="flex items-center gap-2 text-neutral-400">
@@ -1547,7 +1829,10 @@ function ServerInspectorContent({
                 return (
                   <div className="flex flex-col gap-2 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-neutral-400">🕒 Играбельное окно:</span>
+                      <span className="inline-flex items-center gap-1.5 text-neutral-400">
+                        <ClockHudIcon size={12} />
+                        Играбельное окно:
+                      </span>
                       <strong className="text-right text-neutral-100">
                         {srv.prime_window ? srv.prime_window : 'Сбор профиля'}
                         {srv.obs_days ? ` · ${srv.obs_days} дн.` : ''}
@@ -1555,8 +1840,9 @@ function ServerInspectorContent({
                     </div>
                     {(srv.online_rise_at || srv.peak_hour_msk !== undefined) && (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-neutral-400">
-                        <span>
-                          📈 {srv.online_rise_at ? `Оживает с ${srv.online_rise_at}` : 'Рост онлайна'}
+                        <span className="inline-flex items-center gap-1">
+                          <TrendChartIcon size={11} className="text-[#3fb950]" />
+                          {srv.online_rise_at ? `Оживает с ${srv.online_rise_at}` : 'Рост онлайна'}
                         </span>
                         {srv.peak_hour_msk !== undefined && (
                           <span className="font-mono text-neutral-300">
@@ -1656,9 +1942,19 @@ function ServerInspectorContent({
                               {!activeSeen
                                 ? 'ожидание замера'
                                 : activeHasBot
-                                  ? '🤖 фиксировались боты'
+                                  ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      <BotSkullIcon size={11} />
+                                      фиксировались боты
+                                    </span>
+                                  )
                                   : activeSuspNight
-                                    ? '⚠️ ночью битком (возможны боты)'
+                                    ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        <WarningTriIcon size={11} />
+                                        ночью битком (возможны боты)
+                                      </span>
+                                    )
                                     : activeVal >= 8
                                       ? 'живой онлайн'
                                       : 'мало игроков'}
@@ -1676,12 +1972,14 @@ function ServerInspectorContent({
                     {srv.night_bots_at && (
                       <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-1.5 text-[10px]">
                         {srv.night_bots_cleared_at ? (
-                          <span className="text-emerald-300/90">
-                            🌙 Ночью были боты (с {srv.night_bots_at}), с {srv.night_bots_cleared_at} — чисто
+                          <span className="inline-flex items-center gap-1.5 text-emerald-300/90">
+                            <MoonIcon size={12} />
+                            Ночью были боты (с {srv.night_bots_at}), с {srv.night_bots_cleared_at} — чисто
                           </span>
                         ) : (
-                          <span className="text-amber-300">
-                            🤖 Ночной режим с ботами (замечено с {srv.night_bots_at})
+                          <span className="inline-flex items-center gap-1.5 text-amber-300">
+                            <BotSkullIcon size={12} />
+                            Ночной режим с ботами (замечено с {srv.night_bots_at})
                           </span>
                         )}
                       </div>
@@ -1697,7 +1995,10 @@ function ServerInspectorContent({
       {Array.isArray(srv.top_fraggers) && srv.top_fraggers.length > 0 && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-neutral-300">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="font-semibold text-neutral-200">🏆 Топы по фрагам за неделю</span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-200">
+              <TrophyHudIcon size={13} className="text-[#d29922]" />
+              Топы по фрагам за неделю
+            </span>
             <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10px] text-neutral-400">
               {srv.frag_is_test ? 'Тест до Пн 08:00 МСК' : 'Обновление: раз в неделю (Пн 08:00)'}
             </span>
@@ -1763,10 +2064,11 @@ function ServerInspectorContent({
           type="button"
           data-glass-pick=""
           onClick={() => void handleCopy()}
-          className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-[15px] font-semibold text-white outline-none transition-[background-color,scale] duration-150 select-none hover:bg-white/15 active:scale-[0.97]"
+          className="cs-chamfer-sm inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 border border-white/15 bg-white/10 px-4 text-sm font-semibold text-white outline-none transition-[background-color,transform] duration-150 select-none hover:bg-white/15 active:scale-[0.97]"
         >
-          <span className="truncate font-mono text-[13px] sm:text-[14px]">
-            📋 Скопировать connect {srv.ip}
+          <CopyClipIcon size={14} className="text-neutral-300" />
+          <span className="truncate font-mono text-[12.5px] sm:text-[13px]">
+            Скопировать connect {srv.ip}
           </span>
         </button>
       </div>
@@ -1798,6 +2100,8 @@ export default function App() {
   const [watchlistNicks, setWatchlistNicks] = useState<string[]>(loadWatchlistNicks)
   const [selectedMode, setSelectedMode] = useState<ModeId | null>(null)
   const [activePage, setActivePage] = useState<ActivePage>('servers')
+  const [appMode, setAppMode] = useState<'servers' | 'models'>('servers')
+  const [selectedWeapon, setSelectedWeapon] = useState<WeaponCategory | null>(null)
   const [isTurbo, setIsTurbo] = useState(false)
   const [hasInteracted, setHasInteracted] = useState<boolean>(() =>
     window.location.hash.startsWith('#server='),
@@ -1805,7 +2109,6 @@ export default function App() {
   const [sessionSeed, setSessionSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
   const [randomFlashKey, setRandomFlashKey] = useState<number>(0)
   const prevWatchHitsRef = useRef<Set<string>>(new Set())
-  const isSweepingRef = useRef(false)
 
   const toolbarRef = useRef<HTMLDivElement | null>(null)
   const inspectorWrapRef = useRef<HTMLDivElement | null>(null)
@@ -1822,41 +2125,77 @@ export default function App() {
 
   const fetchServersBase = useCallback(async (showToastMsg = false) => {
     setRefreshing(true)
-    try {
-      const base = import.meta.env.BASE_URL || './'
-      const ts = Date.now()
-      const urls = [
-        `https://raw.githubusercontent.com/OneZelAO/CSmonitoring/main/servers.json?t=${ts}`,
-        `${base}servers.json?t=${ts}`,
-      ]
-      const results = await Promise.allSettled(
-        urls.map(async (url) => {
-          const r = await fetch(url, { cache: 'no-store' })
-          if (!r.ok) throw new Error(`HTTP ${r.status}`)
-          return r.json()
-        }),
-      )
-      type Payload = { servers?: ServerItem[]; updated_at?: string }
-      const payloads: Payload[] = results
-        .filter((res): res is PromiseFulfilledResult<Payload> => res.status === 'fulfilled' && Boolean(res.value))
-        .map((res) => res.value)
-        .filter((p) => Array.isArray(p.servers))
+    const base = import.meta.env.BASE_URL || './'
+    const localUrl = `${base}servers.json`
+    const remoteUrl = 'https://raw.githubusercontent.com/OneZelAO/CSmonitoring/main/servers.json'
+    type Payload = { servers?: ServerItem[]; updated_at?: string }
 
-      if (payloads.length === 0) throw new Error('No valid servers.json payload')
+    const parseTimestamp = (p?: Payload | null) => {
+      if (!p?.updated_at) return 0
+      const parsed = Date.parse(p.updated_at)
+      return Number.isNaN(parsed) ? 0 : parsed
+    }
 
-      payloads.sort((a, b) => {
-        const ta = a.updated_at ? Date.parse(a.updated_at) : 0
-        const tb = b.updated_at ? Date.parse(b.updated_at) : 0
-        return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta)
-      })
-      const data = payloads[0]
+    const applyPayload = (data: Payload, toastAfter = false) => {
       const list: ServerItem[] = Array.isArray(data.servers) ? data.servers : []
       setServers(list)
       setUpdatedAt(data.updated_at || '')
       setNowTick(Date.now())
       setLoadError('')
-      if (showToastMsg) {
+      if (toastAfter) {
         toast.success({ title: 'База обновлена', description: `Серверов: ${list.length}` })
+      }
+    }
+
+    try {
+      if (showToastMsg) {
+        // Manual refresh: fetch latest from GitHub first, fall back to local
+        let data: Payload | null = null
+        try {
+          const r = await fetch(`${remoteUrl}?t=${Date.now()}`, { cache: 'no-store' })
+          if (r.ok) data = (await r.json()) as Payload
+        } catch {
+          // ignore network error and fall back
+        }
+        if (!data || !Array.isArray(data.servers)) {
+          const rLocal = await fetch(localUrl, { cache: 'default' })
+          if (rLocal.ok) data = (await rLocal.json()) as Payload
+        }
+        if (!data || !Array.isArray(data.servers)) throw new Error('No valid servers.json payload')
+        applyPayload(data, true)
+      } else {
+        // Initial / background load: stale-while-revalidate (local first for instant paint)
+        let localData: Payload | null = null
+        try {
+          const rLocal = await fetch(localUrl, { cache: 'default' })
+          if (rLocal.ok) {
+            const parsed = (await rLocal.json()) as Payload
+            if (Array.isArray(parsed.servers)) {
+              localData = parsed
+              applyPayload(parsed, false)
+            }
+          }
+        } catch {
+          // continue to remote fetch
+        }
+
+        // Background revalidate from GitHub (only apply if newer or local failed)
+        try {
+          const rRemote = await fetch(remoteUrl, { cache: 'no-cache' })
+          if (rRemote.ok) {
+            const remoteData = (await rRemote.json()) as Payload
+            if (Array.isArray(remoteData.servers)) {
+              if (!localData || parseTimestamp(remoteData) > parseTimestamp(localData)) {
+                applyPayload(remoteData, false)
+              }
+              return
+            }
+          }
+        } catch {
+          // keep localData if available
+        }
+
+        if (!localData) throw new Error('No valid servers.json payload')
       }
     } catch (err) {
       console.error(err)
@@ -1948,35 +2287,6 @@ export default function App() {
       if (raf) cancelAnimationFrame(raf)
     }
   }, [])
-
-  // Delegated click-point liquid ripple
-  useEffect(() => {
-    if (settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return
-      const target = (e.target as HTMLElement | null)?.closest('button, [role="radio"]') as HTMLElement | null
-      if (!target || (target as HTMLButtonElement).disabled) return
-
-      const rect = target.getBoundingClientRect()
-      if (!rect.width || !rect.height) return
-      target.classList.add('lg-ripple-host')
-
-      const size = Math.max(rect.width, rect.height) * 2.2
-      const ripple = document.createElement('span')
-      ripple.className = 'lg-ripple'
-      ripple.style.width = `${size}px`
-      ripple.style.height = `${size}px`
-      ripple.style.left = `${e.clientX - rect.left}px`
-      ripple.style.top = `${e.clientY - rect.top}px`
-
-      target.appendChild(ripple)
-      const cleanup = () => ripple.remove()
-      ripple.addEventListener('animationend', cleanup, { once: true })
-      window.setTimeout(cleanup, 580)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [settings.reduceMotion])
 
   const favSet = useMemo(() => new Set(favorites), [favorites])
   const hiddenIpSet = useMemo(() => new Set(hiddenIps), [hiddenIps])
@@ -2076,7 +2386,7 @@ export default function App() {
 
   const exportFavoritesVdf = useCallback(() => {
     if (!favorites.length) {
-      toast.error({ title: 'Избранное пусто', description: 'Отметьте серверы звёздочкой ★' })
+      toast.error({ title: 'Избранное пусто', description: 'Отметьте серверы звёздочкой' })
       return
     }
     const entries = favorites
@@ -2229,43 +2539,29 @@ export default function App() {
     setRandomFlashKey((k) => k + 1)
     if (activePage !== 'servers') setActivePage('servers')
     if (window.innerWidth < 900) setMobileInspectorOpen(true)
-    toast.success({ title: '🎲 Случайный сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
+    toast.success({ title: 'Случайный сервер', description: `${pick.name} (${pick.players}/${pick.max_players})` })
 
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         const rowEl = document.querySelector(`.cmd-row[data-ip="${CSS.escape(pick.ip)}"]`) as HTMLElement | null
         rowEl?.scrollIntoView({ block: 'center' })
-
-        if (effectiveReduceMotion || isSweepingRef.current) return
-        const originEl = inspectorWrapRef.current && inspectorWrapRef.current.offsetParent !== null
-          ? inspectorWrapRef.current
-          : rowEl
-        if (!originEl) return
-
-        isSweepingRef.current = true
-        sweepPage({
-          ...sweepFrom(originEl, 'center'),
-          colors: ['#FFFFFF', '#F4F4F5', '#D4D4D8', '#FFFFFF'],
-          work: new Promise<void>((resolve) => window.setTimeout(resolve, 120)),
-          change: () => {},
-        })
-        window.setTimeout(() => {
-          isSweepingRef.current = false
-        }, 520)
       })
     })
-  }, [matches, activePage, selectedIp, effectiveReduceMotion])
+  }, [matches, activePage, selectedIp])
 
   const isStartScreen =
+    appMode === 'servers' &&
     activePage === 'servers' &&
     !hasInteracted &&
     !query.trim() &&
     selectedMode === null &&
     countryTab === 'ALL'
 
+  const isModelsStartScreen =
+    appMode === 'models' && selectedWeapon === null && !query.trim()
+
   return (
     <div className={effectiveReduceMotion ? 'reduce-motion' : ''}>
-      <GlassStyles />
       <GlassToaster side="bottom" align="center" />
 
       <div className="scroll-progress" aria-hidden="true" />
@@ -2273,9 +2569,10 @@ export default function App() {
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col gap-4 overflow-x-hidden px-3 pt-4 pb-32 sm:px-5 sm:pt-6 sm:pb-24">
         {/* Top-right Liquid Glass Stats Card + Settings */}
+        {appMode === 'servers' && (
         <div className="flex items-start justify-end gap-2.5">
           <div className="relative flex-1 sm:flex-none">
-            <div className="relative z-10 w-full rounded-[24px] border border-white/25 bg-[#141418]/35 px-4 py-2.5 text-xs text-neutral-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_16px_36px_rgba(0,0,0,0.45)] backdrop-blur-[2px] backdrop-saturate-150 sm:min-w-[275px]">
+            <div className="cs-glass-card relative z-10 w-full px-4 py-2.5 text-xs text-neutral-100 sm:min-w-[275px]">
               {loadError ? (
                 <div className="text-[11px] text-neutral-400">{loadError}</div>
               ) : (
@@ -2299,9 +2596,10 @@ export default function App() {
                   <a
                     href="./MasterServers.vdf"
                     download="MasterServers.vdf"
-                    className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 bg-white/[0.1] px-2.5 py-0.5 text-[11px] font-medium text-neutral-100 transition hover:border-white/45 hover:bg-white/[0.18]"
+                    className="cs-chamfer-sm inline-flex w-fit items-center gap-1.5 border border-[#3fb950]/35 bg-[#3fb950]/12 px-2.5 py-0.5 text-[11px] font-medium text-neutral-100 transition hover:border-[#3fb950]/65 hover:bg-[#3fb950]/22"
                   >
-                    ⬇ Чистый мастер-сервер (.vdf)
+                    <DownloadVdfIcon size={12} className="text-[#3fb950]" />
+                    Чистый мастер-сервер (.vdf)
                   </a>
                 </div>
               )}
@@ -2312,20 +2610,22 @@ export default function App() {
             material="clear"
             className={`relative z-10 shrink-0 ${
               settings.hideEmpty || settings.hideFull || settings.hideBotsMode !== 'off' || settings.minPlayers > 0
-                ? 'border border-white/40 bg-white/15 text-white'
+                ? 'border-[#3fb950]/60 bg-[#3fb950]/18 text-white'
                 : 'text-neutral-300'
             }`}
             onClick={() => setSettingsOpen(true)}
             title="Настройки, страна и фильтры"
+            aria-label="Настройки, страна и фильтры"
           >
-            ⚙
+            <GearHudIcon size={15} />
           </GlassButton>
         </div>
+        )}
 
         {/* 1. Floating Search-First Hero (Centered Start Screen -> Top Bar on Action) */}
         <div
           className={`relative isolate flex flex-col items-center gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isStartScreen ? 'my-auto pb-12' : ''
+            isStartScreen || isModelsStartScreen ? 'my-auto pb-12' : ''
           }`}
         >
           <CardWeaponGlow />
@@ -2345,32 +2645,19 @@ export default function App() {
                 window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
               }
             }}
-            className={`group flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.05] text-white backdrop-blur-md transition-all duration-300 hover:border-white/35 hover:bg-white/[0.1] active:scale-[0.98] ${
+            className={`cs-chamfer-sm group flex items-center gap-2.5 border border-white/18 bg-white/[0.06] text-white backdrop-blur-[8px] transition-[border-color,background-color,transform] duration-200 hover:border-white/38 hover:bg-white/[0.1] active:scale-[0.98] ${
               isStartScreen
-                ? 'mb-1 px-4 py-2 shadow-[0_0_28px_rgba(255,255,255,0.08)]'
-                : 'px-3 py-1 shadow-[0_0_16px_rgba(255,255,255,0.05)]'
+                ? 'mb-1 px-4 py-2'
+                : 'px-3 py-1'
             }`}
             title="На главную"
           >
             <span
-              className={`flex shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition-transform duration-300 group-hover:scale-105 ${
+              className={`cs-chamfer-sm flex shrink-0 items-center justify-center border border-[#3fb950]/45 bg-[#3fb950]/14 text-[#3fb950] transition-transform duration-200 group-hover:scale-105 ${
                 isStartScreen ? 'h-7 w-7' : 'h-5 w-5'
               }`}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={isStartScreen ? 'h-4 w-4' : 'h-3 w-3'}
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="7" />
-                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-              </svg>
+              <CrosshairIcon size={isStartScreen ? 16 : 12} />
             </span>
             <span
               className={`font-extrabold tracking-[0.16em] text-white/95 transition-all duration-300 ${
@@ -2385,12 +2672,8 @@ export default function App() {
           <div className="flex w-full max-w-[740px] flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center">
             <div
               ref={toolbarRef}
-              data-glass-host=""
-              className="relative flex h-12 min-h-12 w-full shrink-0 min-w-0 items-center gap-3 rounded-full border border-white/25 bg-white/[0.08] px-4 sm:w-auto sm:flex-1 sm:px-5 text-sm text-white shadow-[0_0_32px_rgba(255,255,255,0.08)] transition-[border-color,box-shadow] focus-within:border-white/60 focus-within:shadow-[0_0_36px_rgba(255,255,255,0.16)]"
+              className="cs-glass-input relative flex h-12 min-h-12 w-full shrink-0 min-w-0 items-center gap-3 px-4 sm:w-auto sm:flex-1 sm:px-5 text-sm text-white transition-[border-color]"
             >
-              {!effectiveReduceMotion && (
-                <GlassLayer material="clear" tint={0.74} blur={3.5} swell={false} droplet="none" />
-              )}
               <span className="relative z-10 flex shrink-0 items-center text-neutral-300">
                 <SearchIcon />
               </span>
@@ -2400,10 +2683,16 @@ export default function App() {
                 onChange={(e) => {
                   const val = e.target.value
                   setQuery(val)
-                  if (val.trim()) setHasInteracted(true)
-                  if (activePage !== 'servers') setActivePage('servers')
+                  if (appMode === 'servers') {
+                    if (val.trim()) setHasInteracted(true)
+                    if (activePage !== 'servers') setActivePage('servers')
+                  }
                 }}
-                placeholder="Впиши название, карту, режим или @ник_друга..."
+                placeholder={
+                  appMode === 'models'
+                    ? 'Поиск моделей оружия (название, автор)...'
+                    : 'Впиши название, карту, режим или @ник_друга...'
+                }
                 className="relative z-10 h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-white outline-none placeholder:font-normal placeholder:text-neutral-400"
               />
               {query && (
@@ -2412,7 +2701,7 @@ export default function App() {
                   aria-label="Очистить"
                   onClick={() => {
                     setQuery('')
-                    if (selectedMode === null && countryTab === 'ALL') {
+                    if (appMode === 'servers' && selectedMode === null && countryTab === 'ALL') {
                       setHasInteracted(false)
                     }
                   }}
@@ -2421,20 +2710,91 @@ export default function App() {
                   ×
                 </button>
               )}
+
+              {/* Mode switch (рубильник) inside search bar on the right */}
+              <div
+                role="group"
+                aria-label="Переключатель режима: Серверы или Модели"
+                className="relative z-10 ml-1 flex shrink-0 items-center rounded-full border border-white/15 bg-black/45 p-0.5 text-[11px]"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppMode('servers')
+                    setQuery('')
+                  }}
+                  className={`rounded-full px-2.5 py-1 font-medium transition ${
+                    appMode === 'servers'
+                      ? 'bg-white text-neutral-950 shadow-sm'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  Серверы
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppMode('models')
+                    setQuery('')
+                    setSelectedWeapon(null)
+                  }}
+                  className={`rounded-full px-2.5 py-1 font-medium transition ${
+                    appMode === 'models'
+                      ? 'bg-[#3fb950] text-neutral-950 font-semibold shadow-sm'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  Модели
+                </button>
+              </div>
             </div>
 
-            <GlassButton
-              size="lg"
-              material="clear"
-              className="shrink-0 justify-center border border-white/35 bg-white/14 font-semibold text-white shadow-[0_0_24px_rgba(255,255,255,0.1)]"
-              onClick={handleRandomServer}
-              title="Анимация и случайный живой сервер"
-            >
-              🎲 Случайный сервер
-            </GlassButton>
+            {appMode === 'servers' && (
+              <GlassButton
+                size="lg"
+                material="clear"
+                className="shrink-0 justify-center border border-[#3fb950]/45 bg-[#3fb950]/14 font-semibold text-white hover:border-[#3fb950]/75 hover:bg-[#3fb950]/24"
+                onClick={handleRandomServer}
+                title="Случайный живой сервер"
+              >
+                <DiceIcon size={15} className="text-[#3fb950]" />
+                Случайный сервер
+              </GlassButton>
+            )}
           </div>
 
+          {/* 5 Weapon Silhouette Buttons (models mode, left-to-right under search bar) */}
+          {appMode === 'models' && (
+            <div className="flex w-full max-w-[700px] flex-wrap items-center justify-center gap-2 pt-1">
+              {WEAPON_CATEGORIES.map((w) => {
+                const isActive = selectedWeapon === w.key
+                return (
+                  <button
+                    key={w.key}
+                    type="button"
+                    title={w.label}
+                    aria-label={w.label}
+                    aria-pressed={isActive}
+                    onClick={() => setSelectedWeapon((prev) => (prev === w.key ? null : w.key))}
+                    className={`flex h-11 min-w-[68px] items-center justify-center rounded-xl border px-3.5 transition ${
+                      isActive
+                        ? 'border-[#3fb950] bg-[#3fb950]/20 text-white shadow-[0_0_16px_rgba(63,185,80,0.28)]'
+                        : 'border-white/15 bg-white/[0.05] text-neutral-300 hover:border-white/35 hover:bg-white/[0.1] hover:text-white'
+                    }`}
+                  >
+                    {w.key === 'deagle' && <DeagleIcon size={20} />}
+                    {w.key === 'm4a1' && <M4a1Icon size={20} />}
+                    {w.key === 'usp' && <UspIcon size={20} />}
+                    {w.key === 'ak47' && <Ak47Icon size={20} />}
+                    {w.key === 'c4' && <C4Icon size={20} />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
           {/* Centered Search Hints (desktop/tablet) */}
+          {appMode === 'servers' && (
           <div className="hidden flex-wrap items-center justify-center gap-1.5 text-[11px] text-neutral-400 sm:flex">
             <span>Попробуй:</span>
             {[
@@ -2463,9 +2823,10 @@ export default function App() {
               </button>
             ))}
           </div>
+          )}
 
           {/* Direct Mode Pills: single row, narrower than the 740px search bar */}
-          {activePage === 'servers' && (
+          {appMode === 'servers' && activePage === 'servers' && (
             <div className="no-scrollbar flex w-full max-w-[700px] flex-nowrap items-center justify-start gap-1 overflow-x-auto pb-0.5 sm:justify-center">
               <button
                 type="button"
@@ -2474,16 +2835,24 @@ export default function App() {
                   setSelectedMode(null)
                   if (countryTab === 'FAV') setCountryTab('ALL')
                 }}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition sm:px-2 sm:text-[10.5px] ${
+                className={`cs-chamfer-sm shrink-0 px-2.5 py-1 text-[11px] font-semibold transition sm:px-2 sm:text-[10.5px] ${
                   !isStartScreen && selectedMode === null && countryTab !== 'FAV'
-                    ? 'bg-white text-neutral-950 shadow-[0_0_16px_rgba(255,255,255,0.28)]'
-                    : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
+                    ? 'bg-white text-neutral-950'
+                    : 'border border-white/15 bg-white/[0.06] text-neutral-300 hover:border-white/32 hover:text-white'
                 }`}
               >
                 Все
               </button>
               {CS_MODES.map((mode) => {
                 const activeMode = selectedMode === mode.id
+                const modeIcon =
+                  mode.id === 'public' ? <Ak47Icon size={10} /> :
+                  mode.id === 'classic' ? <M4a1Icon size={10} /> :
+                  mode.id === 'awp' ? <AwpIcon size={10} /> :
+                  mode.id === 'knife' ? <KnifeIcon size={10} /> :
+                  mode.id === 'csdm' ? <DeagleIcon size={10} /> :
+                  mode.id === 'gungame' ? <GrenadeIcon size={11} /> :
+                  null
                 return (
                   <button
                     key={mode.id}
@@ -2493,12 +2862,13 @@ export default function App() {
                       if (countryTab === 'FAV') setCountryTab('ALL')
                       setSelectedMode(activeMode ? null : mode.id)
                     }}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition sm:px-2 sm:text-[10.5px] ${
+                    className={`cs-chamfer-sm inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition sm:px-2.5 sm:text-[10.5px] ${
                       activeMode
-                        ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
-                        : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
+                        ? 'bg-white text-neutral-950 font-semibold'
+                        : 'border border-white/15 bg-white/[0.06] text-neutral-300 hover:border-white/32 hover:text-white'
                     }`}
                   >
+                    {modeIcon && <span className={activeMode ? 'text-neutral-900' : 'text-neutral-300/90'}>{modeIcon}</span>}
                     {mode.label}
                   </button>
                 )
@@ -2510,19 +2880,20 @@ export default function App() {
                   setSelectedMode(null)
                   setCountryTab((prev) => (prev === 'FAV' ? 'ALL' : 'FAV'))
                 }}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition sm:px-2 sm:text-[10.5px] ${
+                className={`cs-chamfer-sm inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition sm:px-2.5 sm:text-[10.5px] ${
                   countryTab === 'FAV'
-                    ? 'bg-white text-neutral-950 font-semibold shadow-[0_0_16px_rgba(255,255,255,0.28)]'
-                    : 'border border-white/12 bg-white/[0.05] text-neutral-300 hover:border-white/30 hover:text-white'
+                    ? 'bg-[#d29922]/25 border border-[#d29922]/70 text-white font-semibold'
+                    : 'border border-white/15 bg-white/[0.06] text-neutral-300 hover:border-[#d29922]/45 hover:text-white'
                 }`}
               >
+                <StarBadgeIcon size={11} filled={countryTab === 'FAV'} className="text-[#d29922]" />
                 Избранное
               </button>
             </div>
           )}
 
           {/* Honest Random LiquidGlass pill (decorative, non-interactive) */}
-          {activePage === 'servers' && (
+          {appMode === 'servers' && activePage === 'servers' && (
             <div className="mt-1 flex justify-center">
               <GlassButton
                 size="sm"
@@ -2537,7 +2908,11 @@ export default function App() {
           )}
         </div>
 
-        {!isStartScreen && (
+        {appMode === 'models' && (
+          <ModelsGallery selectedWeapon={selectedWeapon} query={query} />
+        )}
+
+        {appMode === 'servers' && !isStartScreen && (
         <div className="flex flex-col gap-3">
 
         {activePage === 'pulse' ? (
@@ -2739,30 +3114,61 @@ export default function App() {
       </div>
 
       {/* Floating Bottom GlassDock Navigation */}
+      {appMode === 'servers' && (
       <nav
         aria-label="Основная навигация"
         className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex justify-center px-2"
       >
-        <div className="pointer-events-auto w-fit max-w-[calc(100vw-1rem)] overflow-visible rounded-full shadow-[0_14px_40px_rgba(0,0,0,0.6)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="pointer-events-auto w-fit max-w-[calc(100vw-1rem)] overflow-visible shadow-[0_14px_36px_rgba(0,0,0,0.55)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <GlassTabs
             aria-label="Разделы мониторинга"
             size="sm"
             options={[
-              { value: 'servers', label: '🎮 Серверы' },
-              { value: 'pulse', label: '📊 Пульс' },
+              {
+                value: 'servers',
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ServerStackIcon size={13} />
+                    Серверы
+                  </span>
+                ),
+              },
+              {
+                value: 'pulse',
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <TrendChartIcon size={13} />
+                    Пульс
+                  </span>
+                ),
+              },
               {
                 value: 'friends',
-                label: watchlistHits.length > 0 ? `👥 Друзья (${watchlistHits.length})` : '👥 Друзья',
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <SquadIcon size={13} />
+                    {watchlistHits.length > 0 ? `Друзья (${watchlistHits.length})` : 'Друзья'}
+                  </span>
+                ),
               },
-              { value: 'guide', label: '📖 Гайд' },
+              {
+                value: 'guide',
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ManualBookIcon size={13} />
+                    Гайд
+                  </span>
+                ),
+              },
             ]}
             value={activePage}
             onValueChange={setActivePage}
-            highlightClassName="bg-white/20 border border-white/35 text-white font-semibold shadow-[0_0_16px_rgba(255,255,255,0.16)]"
+            highlightClassName="bg-white/16 border border-[#3fb950]/50 text-white font-semibold"
             className="whitespace-nowrap text-[11px] text-neutral-300 sm:text-xs"
           />
         </div>
       </nav>
+      )}
 
       {/* Mobile / Steam Overlay Inspector Drawer (< 900px) */}
       <GlassDialog open={mobileInspectorOpen && Boolean(selectedMatch)} onOpenChange={setMobileInspectorOpen}>
@@ -2952,7 +3358,8 @@ export default function App() {
                 className="tactile-press justify-center text-neutral-200"
                 onClick={exportFavoritesVdf}
               >
-                ⭐ Экспорт избранного (.vdf)
+                <StarBadgeIcon size={13} filled className="text-[#d29922]" />
+                Экспорт избранного (.vdf)
               </GlassButton>
 
               <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
@@ -2965,7 +3372,8 @@ export default function App() {
                     setActivePage('pulse')
                   }}
                 >
-                  📊 Пульс
+                  <TrendChartIcon size={13} />
+                  Пульс
                 </GlassButton>
                 <GlassButton
                   size="sm"
@@ -2976,7 +3384,8 @@ export default function App() {
                     setActivePage('guide')
                   }}
                 >
-                  📖 Гайд
+                  <ManualBookIcon size={13} />
+                  Гайд
                 </GlassButton>
                 <a
                   href={buildAddServerIssueUrl()}
